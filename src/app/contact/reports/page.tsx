@@ -6,17 +6,8 @@ import { useFetch } from "@/hooks/useFetch";
 import { ElderApi, ReportApi } from "@/lib/api/endpoints";
 import { AsyncView } from "@/components/ui/AsyncView";
 import { Select } from "@/components/ui/Select";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { ReportBody } from "@/components/domain/ReportBody";
 import type { ElderSummary, ReportRecord } from "@/types/api";
-
-const REPORT_LABEL: Record<string, string> = {
-  ALERT_HISTORY: "Alert History",
-  FALL_EVENT_HISTORY: "Fall Event History",
-  DEVICE_CONNECTIVITY: "Device Connectivity",
-  HEART_RATE_TREND: "Heart Rate Trend",
-  SPO2_TREND: "SpO₂ Trend",
-  MEDICATION_ADHERENCE: "Medication Adherence",
-};
 
 /** docs/13 §29 Trusted Contact Reports — authorized summaries only, per the elder's consent settings. */
 export default function ContactReportsPage() {
@@ -54,11 +45,8 @@ export default function ContactReportsPage() {
         >
           {(items) => (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {items.map((report) => (
-                <Card key={report.id}>
-                  <CardHeader title={REPORT_LABEL[report.type] ?? report.type} icon={FileText} />
-                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-caption text-neutral-600">{JSON.stringify(report.data, null, 2)}</pre>
-                </Card>
+              {items.map((report: ReportRecord) => (
+                <ReportBody key={report.id} report={report} />
               ))}
             </div>
           )}

@@ -7,18 +7,8 @@ import { useFetch } from "@/hooks/useFetch";
 import { ElderApi, ReportApi } from "@/lib/api/endpoints";
 import { AsyncView } from "@/components/ui/AsyncView";
 import { Select } from "@/components/ui/Select";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { ChartContainer } from "@/components/ui/ChartContainer";
+import { ReportBody } from "@/components/domain/ReportBody";
 import type { ElderSummary, ReportRecord } from "@/types/api";
-
-const REPORT_LABEL: Record<string, string> = {
-  HEART_RATE_TREND: "Heart Rate Trend",
-  SPO2_TREND: "SpO₂ Trend",
-  FALL_EVENT_HISTORY: "Fall Event History",
-  ALERT_HISTORY: "Alert History",
-  MEDICATION_ADHERENCE: "Medication Adherence",
-  DEVICE_CONNECTIVITY: "Device Connectivity",
-};
 
 /** docs/13 §26 Caregiver Reports. */
 export default function CaregiverReportsPage() {
@@ -48,28 +38,13 @@ export default function CaregiverReportsPage() {
         <AsyncView data={reports} isLoading={isLoading} error={error} onRetry={reload} isEmpty={(items) => items.length === 0} emptyIcon={FileText}>
           {(items) => (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {items.map((report) => (
-                <ReportCard key={report.id} report={report} />
+              {items.map((report: ReportRecord) => (
+                <ReportBody key={report.id} report={report} />
               ))}
             </div>
           )}
         </AsyncView>
       )}
     </div>
-  );
-}
-
-function ReportCard({ report }: { report: ReportRecord }) {
-  const label = REPORT_LABEL[report.type] ?? report.type;
-
-  if ((report.type === "HEART_RATE_TREND" || report.type === "SPO2_TREND") && Array.isArray(report.data.points)) {
-    return <ChartContainer title={label} points={report.data.points as { timestamp: string; value: number | null }[]} unit={report.type === "HEART_RATE_TREND" ? " BPM" : "%"} />;
-  }
-
-  return (
-    <Card>
-      <CardHeader title={label} icon={FileText} />
-      <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-caption text-neutral-600">{JSON.stringify(report.data, null, 2)}</pre>
-    </Card>
   );
 }
