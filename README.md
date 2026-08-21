@@ -38,6 +38,10 @@ See [`.env.example`](./.env.example) for the full list. Notably:
 - `DATABASE_URL` — Neon PostgreSQL connection string (`?sslmode=require`). Never commit a real value.
 - `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` — generate with `openssl rand -hex 32`.
 - `THINGSPEAK_*` — server-side only; the frontend never sees these.
+- `TELEMETRY_MODE` — `mock` (default) generates plausible telemetry in-process so the full
+  alert/dashboard/reports pipeline can be tested with no wearable and no ThingSpeak account; set to
+  `thingspeak` once the ESP8266 prototype is uploading to a real channel. Nothing else in the app
+  changes when switching — see `src/integrations/thingspeak/provider.ts`.
 - Alert escalation timers, device staleness thresholds, and telemetry polling interval are all
   configurable here rather than hard-coded (per docs/14 §14, docs/06 §13).
 
