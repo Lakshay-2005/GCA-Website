@@ -16,4 +16,9 @@ export const DeviceController = {
   assign: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.assign(auth(req), req.params.deviceId as string, req.body))),
   unassign: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.unassign(auth(req), req.params.deviceId as string))),
   status: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.status(auth(req), req.params.deviceId as string))),
+  update: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.update(auth(req), req.params.deviceId as string, req.body))),
+  setStatus: asyncHandler(async (req, res) =>
+    sendSuccess(res, await DeviceService.setStatus(auth(req), req.params.deviceId as string, req.body.status)),
+  ),
+  remove: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.remove(auth(req), req.params.deviceId as string))),
 };

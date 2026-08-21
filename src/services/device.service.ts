@@ -137,4 +137,79 @@ export const DeviceService = {
   async status(auth: AuthContext, deviceId: string) {
     return this.get(auth, deviceId);
   },
+
+  async update(auth: AuthContext, deviceId: string, input: { firmwareVersion?: string }) {
+    if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can edit device metadata.");
+
+    const device = await prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw AppError.notFound("Device not found.");
+    if (device.elderId) {
+      await assertElderAccess(auth, device.elderId, ["CAREGIVER"]);
+    } else if (device.registeredByUserId !== auth.userId) {
+      throw AppError.forbidden("Only the registering caregiver can edit this device.");
+    }
+
+    const updated = await prisma.device.update({ where: { id: deviceId }, data: { firmwareVersion: input.firmwareVersion } });
+    await AuditService.record({ actorUserId: auth.userId, action: "device.update", resourceType: "Device", resourceId: deviceId });
+
+    if (device.elderId) emitToElderWatchers(device.elderId, "device.updated", deviceView(updated));
+    return deviceView(updated);
+  },
+
+  /** Manual enable/disable (docs/13 §24) — independent of the automatic ACTIVE/STALE/OFFLINE freshness states. */
+  async setStatus(auth: AuthContext, deviceId: string, status: "ACTIVE" | "DISABLED") {
+    if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can change device status.");
+
+    const device = await prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw AppError.notFound("Device not found.");
+    if (device.elderId) {
+      await assertElderAccess(auth, device.elderId, ["CAREGIVER"]);
+    } else if (device.registeredByUserId !== auth.userId) {
+      throw AppError.forbidden("Only the registering caregiver can change this device's status.");
+    }
+
+    const nextStatus = status === "DISABLED" ? "DISABLED" : device.elderId ? "ACTIVE" : "REGISTERED";
+    const updated = await prisma.device.update({ where: { id: deviceId }, data: { status: nextStatus } });
+
+    await AuditService.record({
+      actorUserId: auth.userId,
+      action: status === "DISABLED" ? "device.disable" : "device.enable",
+      resourceType: "Device",
+      resourceId: deviceId,
+    });
+
+    if (device.elderId) emitToElderWatchers(device.elderId, "device.updated", deviceView(updated));
+    return deviceView(updated);
+  },
+
+  /**
+   * Deregisters a device. Devices that have ever collected telemetry or
+   * generated alerts are never hard-deleted (docs/17 §37 — data deletion must
+   * not destroy audit/health history); use `setStatus("DISABLED")` for those.
+   * Only a never-assigned, history-free registration can be fully removed.
+   */
+  async remove(auth: AuthContext, deviceId: string) {
+    if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can remove devices.");
+
+    const device = await prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw AppError.notFound("Device not found.");
+    if (device.registeredByUserId !== auth.userId) {
+      throw AppError.forbidden("Only the registering caregiver can remove this device.");
+    }
+    if (device.elderId) {
+      throw AppError.conflict("Unassign this device from its elder before deleting it.");
+    }
+
+    const [readingCount, alertCount] = await Promise.all([
+      prisma.telemetryReading.count({ where: { deviceId } }),
+      prisma.alert.count({ where: { deviceId } }),
+    ]);
+    if (readingCount > 0 || alertCount > 0) {
+      throw AppError.conflict("This device has telemetry or alert history and cannot be deleted. Disable it instead.");
+    }
+
+    await prisma.device.delete({ where: { id: deviceId } });
+    await AuditService.record({ actorUserId: auth.userId, action: "device.remove", resourceType: "Device", resourceId: deviceId });
+    return { id: deviceId, deleted: true };
+  },
 };

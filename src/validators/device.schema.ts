@@ -14,3 +14,11 @@ export const assignDeviceSchema = z.object({
     channelId: z.string().min(1),
   }),
 });
+
+export const updateDeviceSchema = z.object({
+  firmwareVersion: z.string().max(60).optional(),
+});
+
+export const setDeviceStatusSchema = z.object({
+  status: z.enum(["ACTIVE", "DISABLED"]),
+});

@@ -2,7 +2,13 @@ import { Router } from "express";
 import { DeviceController } from "../../controllers/device.controller";
 import { authenticate } from "../../middleware/auth.middleware";
 import { validate } from "../../middleware/validate.middleware";
-import { assignDeviceSchema, deviceIdParamSchema, registerDeviceSchema } from "../../validators/device.schema";
+import {
+  assignDeviceSchema,
+  deviceIdParamSchema,
+  registerDeviceSchema,
+  setDeviceStatusSchema,
+  updateDeviceSchema,
+} from "../../validators/device.schema";
 
 const router = Router();
 router.use(authenticate);
@@ -13,5 +19,8 @@ router.get("/:deviceId", validate({ params: deviceIdParamSchema }), DeviceContro
 router.get("/:deviceId/status", validate({ params: deviceIdParamSchema }), DeviceController.status);
 router.post("/:deviceId/assign", validate({ params: deviceIdParamSchema, body: assignDeviceSchema }), DeviceController.assign);
 router.post("/:deviceId/unassign", validate({ params: deviceIdParamSchema }), DeviceController.unassign);
+router.patch("/:deviceId", validate({ params: deviceIdParamSchema, body: updateDeviceSchema }), DeviceController.update);
+router.patch("/:deviceId/status", validate({ params: deviceIdParamSchema, body: setDeviceStatusSchema }), DeviceController.setStatus);
+router.delete("/:deviceId", validate({ params: deviceIdParamSchema }), DeviceController.remove);
 
 export default router;
