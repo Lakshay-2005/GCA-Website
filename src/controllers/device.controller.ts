@@ -21,4 +21,5 @@ export const DeviceController = {
     sendSuccess(res, await DeviceService.setStatus(auth(req), req.params.deviceId as string, req.body.status)),
   ),
   remove: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.remove(auth(req), req.params.deviceId as string))),
+  simulate: asyncHandler(async (req, res) => sendSuccess(res, await DeviceService.simulate(auth(req), req.params.deviceId as string, req.body))),
 };

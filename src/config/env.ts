@@ -16,6 +16,9 @@ const envSchema = z.object({
   JWT_ACCESS_TTL: z.string().default("15m"),
   JWT_REFRESH_TTL: z.string().default("30d"),
 
+  // "mock" (default) generates plausible telemetry in-process so the full alert/dashboard
+  // pipeline can be tested before hardware is connected; "thingspeak" polls the real API below.
+  TELEMETRY_MODE: z.enum(["mock", "thingspeak"]).default("mock"),
   THINGSPEAK_BASE_URL: z.string().default("https://api.thingspeak.com"),
   THINGSPEAK_READ_API_KEY: z.string().optional(),
   THINGSPEAK_POLL_INTERVAL_MS: z.coerce.number().default(20000),

@@ -1,8 +1,10 @@
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/AppError";
 import { assertElderAccess, hasConsent } from "./access.service";
+import { AlertService } from "./alert.service";
+import { emitToElderWatchers } from "../realtime/socket";
 import { env } from "../config/env";
-import type { AuthContext } from "../types/domain";
+import type { AuthContext, NormalizedTelemetry } from "../types/domain";
 import type { DeviceFreshness } from "../types/domain";
 
 /** Derives device online/stale/offline state from telemetry recency (docs/16 §22, docs/12 §12). */
@@ -117,5 +119,48 @@ export const TelemetryService = {
         },
       }),
     ]);
+  },
+
+  /**
+   * Applies one normalized telemetry sample end-to-end: persists it, emits the
+   * realtime event, and raises a FALL alert when reported. This is the single
+   * ingestion path shared by the ThingSpeak/mock polling job and the
+   * development "simulate telemetry" endpoint (docs/16 §13, §20), so the two
+   * can never drift apart in behavior.
+   */
+  async ingest(device: { id: string; elderId: string }, telemetry: NormalizedTelemetry) {
+    const recordedAt = new Date(telemetry.timestamp);
+    await this.recordReading(device.id, device.elderId, {
+      heartRate: telemetry.heartRate,
+      spo2: telemetry.spo2,
+      fallStatus: telemetry.fallStatus,
+      wifiRssi: telemetry.wifiRssi,
+      recordedAt,
+    });
+
+    emitToElderWatchers(device.elderId, "telemetry.updated", {
+      elderId: device.elderId,
+      deviceId: device.id,
+      heartRate: telemetry.heartRate,
+      spo2: telemetry.spo2,
+      fallStatus: telemetry.fallStatus,
+      wifiRssi: telemetry.wifiRssi,
+      timestamp: telemetry.timestamp,
+      freshness: deriveDeviceFreshness(recordedAt),
+    });
+
+    // Current-prototype fall signal → GCA emergency alert (docs/14 §7-8; final
+    // fall-detection algorithm is out of scope and owned by the algorithm team).
+    if (telemetry.fallStatus) {
+      await AlertService.createAlert({
+        elderId: device.elderId,
+        deviceId: device.id,
+        type: "FALL",
+        severity: "EMERGENCY",
+        triggerSource: "HARDWARE_FALL",
+        sensorSnapshot: telemetry as never,
+        dedupeKey: `FALL:${device.elderId}`,
+      });
+    }
   },
 };

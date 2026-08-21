@@ -22,3 +22,10 @@ export const updateDeviceSchema = z.object({
 export const setDeviceStatusSchema = z.object({
   status: z.enum(["ACTIVE", "DISABLED"]),
 });
+
+export const simulateTelemetrySchema = z.object({
+  heartRate: z.number().int().min(20).max(220).optional(),
+  spo2: z.number().int().min(50).max(100).optional(),
+  fallStatus: z.boolean().optional(),
+  wifiRssi: z.number().int().min(-120).max(0).optional(),
+});

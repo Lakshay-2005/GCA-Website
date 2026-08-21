@@ -1,10 +1,11 @@
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/AppError";
 import { assertElderAccess } from "./access.service";
-import { deriveDeviceFreshness } from "./telemetry.service";
+import { deriveDeviceFreshness, TelemetryService } from "./telemetry.service";
 import { AuditService } from "./audit.service";
 import { emitToElderWatchers } from "../realtime/socket";
-import type { AuthContext } from "../types/domain";
+import { env } from "../config/env";
+import type { AuthContext, NormalizedTelemetry } from "../types/domain";
 
 function deviceView(device: {
   id: string;
@@ -24,6 +25,7 @@ function deviceView(device: {
     lastTelemetryAt: device.lastTelemetryAt,
     lastWifiRssi: device.lastWifiRssi,
     freshness: deriveDeviceFreshness(device.lastTelemetryAt),
+    telemetryMode: env.TELEMETRY_MODE,
   };
 }
 
@@ -211,5 +213,43 @@ export const DeviceService = {
     await prisma.device.delete({ where: { id: deviceId } });
     await AuditService.record({ actorUserId: auth.userId, action: "device.remove", resourceType: "Device", resourceId: deviceId });
     return { id: deviceId, deleted: true };
+  },
+
+  /**
+   * Development-only: applies a hand-picked telemetry sample through the same
+   * ingestion path the polling job uses (`TelemetryService.ingest`), so a
+   * caregiver can exercise the dashboard/alert/escalation pipeline on demand
+   * without waiting for the mock provider's random walk or having hardware
+   * attached. Disabled outside `TELEMETRY_MODE=mock` (docs/16 §20).
+   */
+  async simulate(auth: AuthContext, deviceId: string, input: { heartRate?: number; spo2?: number; fallStatus?: boolean; wifiRssi?: number }) {
+    if (env.TELEMETRY_MODE !== "mock") {
+      throw AppError.forbidden("Telemetry simulation is only available while TELEMETRY_MODE=mock.");
+    }
+    if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can simulate telemetry.");
+
+    const device = await prisma.device.findUnique({ where: { id: deviceId } });
+    if (!device) throw AppError.notFound("Device not found.");
+    if (!device.elderId) throw AppError.conflict("Assign this device to an elder before simulating telemetry.");
+    await assertElderAccess(auth, device.elderId, ["CAREGIVER"]);
+
+    const telemetry: NormalizedTelemetry = {
+      heartRate: input.heartRate ?? device.lastHeartRate,
+      spo2: input.spo2 ?? device.lastSpo2,
+      fallStatus: input.fallStatus ?? false,
+      wifiRssi: input.wifiRssi ?? device.lastWifiRssi,
+      timestamp: new Date().toISOString(),
+    };
+
+    await TelemetryService.ingest({ id: device.id, elderId: device.elderId }, telemetry);
+    await AuditService.record({
+      actorUserId: auth.userId,
+      action: "device.simulateTelemetry",
+      resourceType: "Device",
+      resourceId: deviceId,
+      metadata: telemetry as never,
+    });
+
+    return telemetry;
   },
 };
