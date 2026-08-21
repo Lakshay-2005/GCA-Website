@@ -119,6 +119,20 @@ export interface Medication {
   doses: MedicationDose[];
 }
 
+export interface MedicationAdherence {
+  adherenceRate: number | null;
+  totalDoses: number;
+  taken: number;
+  delayed: number;
+  missed: number;
+}
+
+export interface MedicationHistory {
+  medication: Omit<Medication, "doses">;
+  doses: MedicationDose[];
+  adherence: MedicationAdherence;
+}
+
 export type NotificationType =
   | "FALL_DETECTED"
   | "SOS_TRIGGERED"

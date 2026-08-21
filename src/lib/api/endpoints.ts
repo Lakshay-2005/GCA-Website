@@ -14,6 +14,7 @@ import type {
   ElderSummary,
   LatestVitals,
   Medication,
+  MedicationHistory,
   PublicUser,
   ReportRecord,
   SystemConfiguration,
@@ -90,7 +91,8 @@ export const EmergencyApi = {
 };
 
 export const MedicationApi = {
-  list: (elderId: string) => apiClient.get<Medication[]>(`/elders/${elderId}/medications`),
+  list: (elderId: string, params?: { includeInactive?: boolean }) => apiClient.get<Medication[]>(`/elders/${elderId}/medications`, params),
+  history: (medicationId: string) => apiClient.get<MedicationHistory>(`/medications/${medicationId}/history`),
   create: (elderId: string, input: { name: string; dosage: string; instructions?: string; scheduleTimes: string[] }) =>
     apiClient.post<Medication>(`/elders/${elderId}/medications`, input),
   update: (medicationId: string, input: Record<string, unknown>) => apiClient.patch<Medication>(`/medications/${medicationId}`, input),
