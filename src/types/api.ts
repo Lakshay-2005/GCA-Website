@@ -192,7 +192,16 @@ export interface CaregiverDashboard {
     highestActiveSeverity: AlertSeverity | null;
     device: { id: string; status: DeviceStatus; freshness: DeviceFreshness; lastHeartRate: number | null; lastSpo2: number | null; lastTelemetryAt: string | null } | null;
   }[];
-  summary: { totalElders: number; emergencyAlerts: number; criticalAlerts: number; devicesOffline: number };
+  summary: { totalElders: number; emergencyAlerts: number; criticalAlerts: number; devicesOffline: number; medicationsNeedingAttention: number };
+  recentActivity: {
+    id: string;
+    elderId: string;
+    elderName: string;
+    type: AlertType;
+    severity: AlertSeverity;
+    status: AlertStatus;
+    detectedAt: string;
+  }[];
 }
 
 export interface ElderDashboard {

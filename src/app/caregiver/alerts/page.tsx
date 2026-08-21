@@ -16,7 +16,7 @@ export default function CaregiverAlertsPage() {
   const searchParams = useSearchParams();
   const elderId = searchParams.get("elderId") ?? undefined;
   const [status, setStatus] = useState("");
-  const [severity, setSeverity] = useState("");
+  const [severity, setSeverity] = useState(searchParams.get("severity") ?? "");
 
   const { data, isLoading, error, reload } = useFetch<Alert[]>(
     () => AlertApi.list({ elderId, status: status || undefined, severity: severity || undefined, page: 1, limit: 50 }),
