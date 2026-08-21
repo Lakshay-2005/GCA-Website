@@ -10,7 +10,13 @@ function auth(req: Request) {
 }
 
 export const MedicationController = {
-  list: asyncHandler(async (req, res) => sendSuccess(res, await MedicationService.list(auth(req), req.params.elderId as string))),
+  list: asyncHandler(async (req, res) =>
+    sendSuccess(
+      res,
+      await MedicationService.list(auth(req), req.params.elderId as string, { includeInactive: req.query.includeInactive === "true" }),
+    ),
+  ),
+  history: asyncHandler(async (req, res) => sendSuccess(res, await MedicationService.history(auth(req), req.params.medicationId as string))),
   create: asyncHandler(async (req, res) => sendSuccess(res, await MedicationService.create(auth(req), req.params.elderId as string, req.body), 201)),
   update: asyncHandler(async (req, res) => sendSuccess(res, await MedicationService.update(auth(req), req.params.medicationId as string, req.body))),
   remove: asyncHandler(async (req, res) => {

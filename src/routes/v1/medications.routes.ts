@@ -7,6 +7,7 @@ import { confirmMedicationSchema, medicationIdParamSchema, updateMedicationSchem
 const router = Router();
 router.use(authenticate);
 
+router.get("/:medicationId/history", validate({ params: medicationIdParamSchema }), MedicationController.history);
 router.patch("/:medicationId", validate({ params: medicationIdParamSchema, body: updateMedicationSchema }), MedicationController.update);
 router.delete("/:medicationId", validate({ params: medicationIdParamSchema }), MedicationController.remove);
 router.post("/:medicationId/confirm", validate({ params: medicationIdParamSchema, body: confirmMedicationSchema }), MedicationController.confirm);

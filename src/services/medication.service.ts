@@ -3,6 +3,7 @@ import { AppError } from "../errors/AppError";
 import { assertElderAccess, hasConsent } from "./access.service";
 import { AuditService } from "./audit.service";
 import { NotificationService } from "./notification.service";
+import { AlertService } from "./alert.service";
 import type { AuthContext } from "../types/domain";
 
 const MISSED_GRACE_MS = 60 * 60 * 1000; // 1 hour past schedule without confirmation => MISSED
@@ -59,6 +60,15 @@ export async function refreshDoseStatuses() {
       });
     } else if (now > scheduledMs + MISSED_GRACE_MS) {
       await prisma.medicationDose.update({ where: { id: dose.id }, data: { status: "MISSED" } });
+
+      await AlertService.createAlert({
+        elderId: dose.medication.elderId,
+        type: "MEDICATION_MISSED",
+        severity: "WARNING",
+        dedupeKey: `MEDICATION_MISSED:${dose.id}`,
+        sensorSnapshot: { medicationId: dose.medication.id, medicationName: dose.medication.name, scheduledFor: dose.scheduledFor.toISOString() },
+      });
+
       const caregivers = await prisma.caregiverRelationship.findMany({ where: { elderId: dose.medication.elderId, status: "ACTIVE" } });
       for (const rel of caregivers) {
         await NotificationService.create({
@@ -74,20 +84,55 @@ export async function refreshDoseStatuses() {
 }
 
 export const MedicationService = {
-  async list(auth: AuthContext, elderId: string) {
+  async list(auth: AuthContext, elderId: string, options: { includeInactive?: boolean } = {}) {
     const access = await assertElderAccess(auth, elderId, ["SELF", "CAREGIVER", "TRUSTED_CONTACT"]);
     if (access.relation === "TRUSTED_CONTACT") {
       await assertConsentOrThrow(elderId, auth.userId);
     }
+    // Only caregivers ever need to see disabled medications (to re-enable them); elders/trusted contacts always see active only.
+    const includeInactive = Boolean(options.includeInactive) && access.relation === "CAREGIVER";
+    const where = includeInactive ? { elderId } : { elderId, isActive: true };
 
-    const medications = await prisma.medication.findMany({ where: { elderId, isActive: true } });
-    for (const m of medications) await ensureTodayDoses(m.id, m.scheduleTimes);
+    const activeMedications = await prisma.medication.findMany({ where: { elderId, isActive: true } });
+    for (const m of activeMedications) await ensureTodayDoses(m.id, m.scheduleTimes);
 
     return prisma.medication.findMany({
-      where: { elderId, isActive: true },
+      where,
       include: { doses: { orderBy: { scheduledFor: "desc" }, take: 10 } },
       orderBy: { createdAt: "asc" },
     });
+  },
+
+  /** Full dose history + adherence summary for one medication (docs/13 §21). */
+  async history(auth: AuthContext, medicationId: string) {
+    const medication = await prisma.medication.findUnique({ where: { id: medicationId } });
+    if (!medication) throw AppError.notFound("Medication not found.");
+    const access = await assertElderAccess(auth, medication.elderId, ["SELF", "CAREGIVER", "TRUSTED_CONTACT"]);
+    if (access.relation === "TRUSTED_CONTACT") {
+      await assertConsentOrThrow(medication.elderId, auth.userId);
+    }
+
+    const doses = await prisma.medicationDose.findMany({
+      where: { medicationId },
+      orderBy: { scheduledFor: "desc" },
+      take: 200,
+    });
+
+    const decided = doses.filter((d) => d.status === "TAKEN" || d.status === "DELAYED" || d.status === "MISSED");
+    const takenOrDelayed = decided.filter((d) => d.status === "TAKEN" || d.status === "DELAYED").length;
+    const adherenceRate = decided.length > 0 ? Math.round((takenOrDelayed / decided.length) * 100) : null;
+
+    return {
+      medication,
+      doses,
+      adherence: {
+        adherenceRate,
+        totalDoses: decided.length,
+        taken: doses.filter((d) => d.status === "TAKEN").length,
+        delayed: doses.filter((d) => d.status === "DELAYED").length,
+        missed: doses.filter((d) => d.status === "MISSED").length,
+      },
+    };
   },
 
   async create(auth: AuthContext, elderId: string, input: { name: string; dosage: string; instructions?: string; scheduleTimes: string[] }) {
