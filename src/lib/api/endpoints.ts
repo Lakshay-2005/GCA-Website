@@ -69,6 +69,9 @@ export const DeviceApi = {
   assign: (deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string } }) =>
     apiClient.post<DeviceView>(`/devices/${deviceId}/assign`, input),
   unassign: (deviceId: string) => apiClient.post<DeviceView>(`/devices/${deviceId}/unassign`),
+  update: (deviceId: string, input: { firmwareVersion?: string }) => apiClient.patch<DeviceView>(`/devices/${deviceId}`, input),
+  setStatus: (deviceId: string, status: "ACTIVE" | "DISABLED") => apiClient.patch<DeviceView>(`/devices/${deviceId}/status`, { status }),
+  remove: (deviceId: string) => apiClient.delete<{ id: string; deleted: boolean }>(`/devices/${deviceId}`),
 };
 
 export const AlertApi = {

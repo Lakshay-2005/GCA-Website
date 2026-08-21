@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { LinkIcon, Unlink, Watch, Wifi } from "lucide-react";
+import { Ban, CheckCircle2, LinkIcon, Pencil, Trash2, Unlink, Watch, Wifi } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { DeviceApi, ElderApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
@@ -11,6 +12,8 @@ import { DeviceFreshnessBadge } from "@/components/ui/StatusIndicator";
 import { Select } from "@/components/ui/Select";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { timeAgo } from "@/lib/utils";
 import type { DeviceView, ElderSummary } from "@/types/api";
@@ -18,12 +21,16 @@ import type { DeviceView, ElderSummary } from "@/types/api";
 /** docs/13 §25 Device Details. Battery percentage intentionally omitted — not part of current hardware telemetry. */
 export default function CaregiverDeviceDetailsPage({ params }: { params: { deviceId: string } }) {
   const { deviceId } = params;
+  const router = useRouter();
   const { data: device, isLoading, error, reload } = useFetch<DeviceView>(() => DeviceApi.get(deviceId), [deviceId]);
   const { data: elders } = useFetch<ElderSummary[]>(() => ElderApi.list(), []);
   const { showToast } = useToast();
   const [elderId, setElderId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
+  const [unassignOpen, setUnassignOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   async function handleAssign() {
     setIsAssigning(true);
@@ -38,13 +45,14 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
     }
   }
 
-  async function handleUnassign() {
+  async function toggleEnabled(deviceData: DeviceView) {
+    const next = deviceData.status === "DISABLED" ? "ACTIVE" : "DISABLED";
     try {
-      await DeviceApi.unassign(deviceId);
-      showToast("Device unassigned.", "success");
+      await DeviceApi.setStatus(deviceId, next);
+      showToast(next === "DISABLED" ? "Device disabled." : "Device enabled.", "success");
       reload();
-    } catch {
-      showToast("Could not unassign device.", "error");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not update device status.", "error");
     }
   }
 
@@ -56,20 +64,48 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
         {(deviceData) => (
           <>
             <Card>
-              <CardHeader title={deviceData.deviceIdentifier} icon={Watch} action={<DeviceFreshnessBadge freshness={deviceData.freshness} />} />
+              <CardHeader
+                title={deviceData.deviceIdentifier}
+                icon={Watch}
+                action={<DeviceFreshnessBadge freshness={deviceData.freshness} />}
+              />
               <div className="grid grid-cols-2 gap-3 text-secondary text-neutral-700">
-                <p>Status: <span className="font-medium text-neutral-900">{deviceData.status}</span></p>
+                <p>
+                  Status: <span className="font-medium text-neutral-900">{deviceData.status}</span>
+                </p>
                 <p className="flex items-center gap-1.5">
                   <Wifi className="h-3.5 w-3.5 text-neutral-400" strokeWidth={2} aria-hidden="true" />
                   {deviceData.lastWifiRssi ?? "—"} dBm
                 </p>
                 <p>Last telemetry: {timeAgo(deviceData.lastTelemetryAt)}</p>
+                <p>Firmware: {deviceData.firmwareVersion ?? "—"}</p>
                 <p>Elder: {deviceData.elderId ?? "Unassigned"}</p>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
+                <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  Edit Metadata
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => toggleEnabled(deviceData)}>
+                  {deviceData.status === "DISABLED" ? (
+                    <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <Ban className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  )}
+                  {deviceData.status === "DISABLED" ? "Enable" : "Disable"}
+                </Button>
+                {!deviceData.elderId && (
+                  <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+                    <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    Delete Device
+                  </Button>
+                )}
               </div>
             </Card>
 
             {deviceData.elderId ? (
-              <Button variant="destructive" onClick={handleUnassign} className="self-start">
+              <Button variant="destructive" onClick={() => setUnassignOpen(true)} className="self-start">
                 <Unlink className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 Unassign Device
               </Button>
@@ -90,9 +126,102 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
                 </div>
               </Card>
             )}
+
+            <EditDeviceModal isOpen={editOpen} device={deviceData} onClose={() => setEditOpen(false)} onSaved={reload} />
+
+            <ConfirmDialog
+              isOpen={unassignOpen}
+              onClose={() => setUnassignOpen(false)}
+              title="Unassign this device?"
+              confirmLabel="Unassign"
+              description="The elder will stop receiving telemetry-based monitoring from this device until it (or another device) is reassigned. Historical telemetry and alerts already recorded are kept."
+              onConfirm={async () => {
+                try {
+                  await DeviceApi.unassign(deviceId);
+                  showToast("Device unassigned.", "success");
+                  reload();
+                } catch (err) {
+                  showToast(err instanceof ApiClientError ? err.message : "Could not unassign device.", "error");
+                  throw err;
+                }
+              }}
+            />
+
+            <ConfirmDialog
+              isOpen={deleteOpen}
+              onClose={() => setDeleteOpen(false)}
+              title="Delete this device?"
+              confirmLabel="Delete Device"
+              description="This permanently removes the device registration. Only devices with no telemetry or alert history can be deleted — devices with history should be disabled instead."
+              onConfirm={async () => {
+                try {
+                  await DeviceApi.remove(deviceId);
+                  showToast("Device deleted.", "success");
+                  router.push("/caregiver/devices");
+                } catch (err) {
+                  showToast(err instanceof ApiClientError ? err.message : "Could not delete this device.", "error");
+                  throw err;
+                }
+              }}
+            />
           </>
         )}
       </AsyncView>
     </div>
+  );
+}
+
+function EditDeviceModal({
+  isOpen,
+  device,
+  onClose,
+  onSaved,
+}: {
+  isOpen: boolean;
+  device: DeviceView;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [firmwareVersion, setFirmwareVersion] = useState(device.firmwareVersion ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { showToast } = useToast();
+
+  async function handleSubmit() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await DeviceApi.update(device.id, { firmwareVersion: firmwareVersion || undefined });
+      showToast("Device updated.", "success");
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not save changes.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Edit Device Metadata"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={handleSubmit} isLoading={isSubmitting}>
+            Save Changes
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Input label="Firmware Version" value={firmwareVersion} onChange={(e) => setFirmwareVersion(e.target.value)} placeholder="e.g. 1.2.0" />
+        {error && <p className="text-secondary text-emergency">{error}</p>}
+      </div>
+    </Modal>
   );
 }
