@@ -9,7 +9,6 @@ import { AsyncView } from "@/components/ui/AsyncView";
 import { Table } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -80,16 +79,18 @@ export default function AdminUsersPage() {
                 header: "",
                 render: (u) =>
                   u.role === "ADMIN" || u.status === "DELETED" ? null : (
-                    <div className="flex items-center justify-end gap-2">
-                      <IconButton label="Edit user" onClick={() => setEditTarget(u)} icon={<Pencil className="h-4 w-4" strokeWidth={2} />} />
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => setEditTarget(u)}>
+                        <Pencil className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                        Edit
+                      </Button>
                       <Button variant={u.status === "ACTIVE" ? "destructive" : "secondary"} size="sm" onClick={() => toggleStatus(u)}>
                         {u.status === "ACTIVE" ? "Disable" : "Enable"}
                       </Button>
-                      <IconButton
-                        label="Delete user"
-                        onClick={() => setDeleteTarget(u)}
-                        icon={<Trash2 className="h-4 w-4 text-emergency" strokeWidth={2} />}
-                      />
+                      <Button variant="emergency" size="sm" onClick={() => setDeleteTarget(u)}>
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                        Delete
+                      </Button>
                     </div>
                   ),
               },
