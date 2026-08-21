@@ -215,7 +215,8 @@ export interface AdminUserView {
   name: string;
   email: string;
   role: UserRole;
-  status: AccountStatus;
+  phone: string | null;
+  status: AccountStatus | "DELETED";
   createdAt: string;
 }
 

@@ -112,8 +112,14 @@ export const VoiceApi = {
 
 export const AdminApi = {
   systemHealth: () => apiClient.get<SystemHealth>("/admin/system-health"),
-  listUsers: (params: { page?: number; limit?: number; role?: string }) => apiClient.get<AdminUserView[]>("/admin/users", params),
+  listUsers: (params: { page?: number; limit?: number; role?: string; includeDeleted?: boolean }) =>
+    apiClient.get<AdminUserView[]>("/admin/users", params),
+  createUser: (input: { name: string; email: string; password: string; role: "CAREGIVER" | "TRUSTED_CONTACT" | "ADMIN"; phone?: string }) =>
+    apiClient.post<AdminUserView>("/admin/users", input),
+  updateUser: (userId: string, input: { name?: string; email?: string; phone?: string }) =>
+    apiClient.patch<AdminUserView>(`/admin/users/${userId}`, input),
   setUserStatus: (userId: string, status: "ACTIVE" | "DISABLED") => apiClient.patch<AdminUserView>(`/admin/users/${userId}/status`, { status }),
+  deleteUser: (userId: string) => apiClient.delete<{ id: string; deleted: boolean }>(`/admin/users/${userId}`),
   deviceInfrastructure: () => apiClient.get<AdminDeviceView[]>("/admin/devices"),
   auditLogs: (params: { page?: number; limit?: number }) => apiClient.get<AuditLogEntry[]>("/audit-logs", params),
   configuration: () => apiClient.get<SystemConfiguration>("/admin/configuration"),
