@@ -1,0 +1,13 @@
+{
+  "name": "Geriatric Care Assistant",
+  "short_name": "GCA",
+  "description": "A privacy-first elderly monitoring platform for caregivers, elders, and trusted contacts.",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,120 @@
+import { apiClient } from "./client";
+import type {
+  AdminDeviceView,
+  AdminUserView,
+  Alert,
+  AlertTimelineEvent,
+  AppNotification,
+  AuditLogEntry,
+  AuthResult,
+  CaregiverDashboard,
+  ConsentEntry,
+  DeviceView,
+  ElderDashboard,
+  ElderSummary,
+  LatestVitals,
+  Medication,
+  PublicUser,
+  ReportRecord,
+  SystemConfiguration,
+  SystemHealth,
+  TrustedContactDashboardEntry,
+  TrustedContactView,
+  VoiceProcessResult,
+} from "@/types/api";
+
+/** Thin, typed wrappers around every GCA REST endpoint the frontend uses (docs/09 API Specification). */
+
+export const AuthApi = {
+  login: (email: string, password: string) => apiClient.post<AuthResult>("/auth/login", { email, password }, { skipAuth: true }),
+  register: (input: { name: string; email: string; password: string; role: "ELDER" | "CAREGIVER" | "TRUSTED_CONTACT"; phone?: string }) =>
+    apiClient.post<AuthResult>("/auth/register", input, { skipAuth: true }),
+  logout: (refreshToken: string) => apiClient.post("/auth/logout", { refreshToken }),
+  me: () => apiClient.get<PublicUser>("/auth/me"),
+  updateMe: (input: Partial<Pick<PublicUser, "name" | "phone" | "preferredLanguage">>) => apiClient.patch<PublicUser>("/users/me", input),
+  forgotPassword: (email: string) => apiClient.post<{ message: string }>("/auth/forgot-password", { email }, { skipAuth: true }),
+  resetPassword: (token: string, password: string) => apiClient.post<{ reset: boolean }>("/auth/reset-password", { token, password }, { skipAuth: true }),
+};
+
+export const ElderApi = {
+  list: () => apiClient.get<ElderSummary[]>("/elders"),
+  get: (elderId: string) => apiClient.get<ElderSummary>(`/elders/${elderId}`),
+  update: (elderId: string, input: Record<string, unknown>) => apiClient.patch<ElderSummary>(`/elders/${elderId}`, input),
+  createByCaregiver: (input: { name: string; email: string; password: string; phone?: string }) =>
+    apiClient.post<ElderSummary>("/caregiver/elders", input),
+  caregiverDashboard: () => apiClient.get<CaregiverDashboard>("/caregiver/dashboard"),
+  elderDashboard: (elderId: string) => apiClient.get<ElderDashboard>(`/elders/${elderId}/dashboard`),
+  trustedContactDashboard: () => apiClient.get<TrustedContactDashboardEntry[]>("/trusted-contact/dashboard"),
+  listTrustedContacts: (elderId: string) => apiClient.get<TrustedContactView[]>(`/elders/${elderId}/trusted-contacts`),
+  addTrustedContact: (elderId: string, input: { email: string; relationshipLabel: string; isPrimaryEmergencyContact?: boolean }) =>
+    apiClient.post(`/elders/${elderId}/trusted-contacts`, input),
+  removeTrustedContact: (contactId: string) => apiClient.delete(`/trusted-contacts/${contactId}`),
+  getAccessPolicy: (elderId: string) => apiClient.get<ConsentEntry[]>(`/elders/${elderId}/access`),
+  updateAccessPolicy: (elderId: string, granteeUserId: string, updates: { category: string; isGranted: boolean }[]) =>
+    apiClient.patch(`/elders/${elderId}/access`, { granteeUserId, updates }),
+  contactCaregiver: (elderId: string, message?: string) => apiClient.post<{ notified: number }>(`/elders/${elderId}/contact-caregiver`, { message }),
+};
+
+export const TelemetryApi = {
+  latest: (elderId: string) => apiClient.get<LatestVitals>(`/elders/${elderId}/vitals/latest`),
+  history: (elderId: string, params: { from?: string; to?: string; page?: number; limit?: number }) =>
+    apiClient.get(`/elders/${elderId}/vitals/history`, params),
+  status: (elderId: string) => apiClient.get(`/elders/${elderId}/telemetry/status`),
+};
+
+export const DeviceApi = {
+  list: () => apiClient.get<DeviceView[]>("/devices"),
+  get: (deviceId: string) => apiClient.get<DeviceView>(`/devices/${deviceId}`),
+  register: (input: { deviceIdentifier: string; firmwareVersion?: string }) => apiClient.post<DeviceView>("/devices", input),
+  assign: (deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string } }) =>
+    apiClient.post<DeviceView>(`/devices/${deviceId}/assign`, input),
+  unassign: (deviceId: string) => apiClient.post<DeviceView>(`/devices/${deviceId}/unassign`),
+};
+
+export const AlertApi = {
+  list: (params: { elderId?: string; status?: string; severity?: string; type?: string; page?: number; limit?: number }) =>
+    apiClient.get<Alert[]>("/alerts", params),
+  get: (alertId: string) => apiClient.get<Alert>(`/alerts/${alertId}`),
+  acknowledge: (alertId: string) => apiClient.post<Alert>(`/alerts/${alertId}/acknowledge`),
+  resolve: (alertId: string, resolutionNote?: string) => apiClient.post<Alert>(`/alerts/${alertId}/resolve`, { resolutionNote }),
+  falsePositive: (alertId: string, reason?: string) => apiClient.post<Alert>(`/alerts/${alertId}/false-positive`, { reason }),
+  timeline: (alertId: string) => apiClient.get<AlertTimelineEvent[]>(`/alerts/${alertId}/timeline`),
+};
+
+export const EmergencyApi = {
+  triggerSos: (elderId?: string) => apiClient.post<Alert>("/emergencies/sos", { elderId, source: "WEB_SOS" }),
+  getActive: (elderId: string) => apiClient.get<Alert | null>(`/elders/${elderId}/emergency`),
+};
+
+export const MedicationApi = {
+  list: (elderId: string) => apiClient.get<Medication[]>(`/elders/${elderId}/medications`),
+  create: (elderId: string, input: { name: string; dosage: string; instructions?: string; scheduleTimes: string[] }) =>
+    apiClient.post<Medication>(`/elders/${elderId}/medications`, input),
+  update: (medicationId: string, input: Record<string, unknown>) => apiClient.patch<Medication>(`/medications/${medicationId}`, input),
+  remove: (medicationId: string) => apiClient.delete(`/medications/${medicationId}`),
+  confirm: (medicationId: string, doseId?: string) => apiClient.post(`/medications/${medicationId}/confirm`, { doseId }),
+};
+
+export const NotificationApi = {
+  list: (params: { page?: number; limit?: number; unreadOnly?: boolean }) => apiClient.get<AppNotification[]>("/notifications", params),
+  markRead: (notificationId: string) => apiClient.patch(`/notifications/${notificationId}/read`),
+  markAllRead: () => apiClient.post("/notifications/read-all"),
+};
+
+export const ReportApi = {
+  listForElder: (elderId: string, params?: { from?: string; to?: string }) => apiClient.get<ReportRecord[]>(`/elders/${elderId}/reports`, params),
+  get: (reportId: string) => apiClient.get<ReportRecord>(`/reports/${reportId}`),
+};
+
+export const VoiceApi = {
+  process: (input: { text: string; language: "EN" | "HI"; elderId?: string }) => apiClient.post<VoiceProcessResult>("/voice/process", input),
+};
+
+export const AdminApi = {
+  systemHealth: () => apiClient.get<SystemHealth>("/admin/system-health"),
+  listUsers: (params: { page?: number; limit?: number; role?: string }) => apiClient.get<AdminUserView[]>("/admin/users", params),
+  setUserStatus: (userId: string, status: "ACTIVE" | "DISABLED") => apiClient.patch<AdminUserView>(`/admin/users/${userId}/status`, { status }),
+  deviceInfrastructure: () => apiClient.get<AdminDeviceView[]>("/admin/devices"),
+  auditLogs: (params: { page?: number; limit?: number }) => apiClient.get<AuditLogEntry[]>("/audit-logs", params),
+  configuration: () => apiClient.get<SystemConfiguration>("/admin/configuration"),
+};
