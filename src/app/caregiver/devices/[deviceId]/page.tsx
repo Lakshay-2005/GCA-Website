@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Ban, CheckCircle2, LinkIcon, Pencil, Trash2, Unlink, Watch, Wifi } from "lucide-react";
+import { Ban, CheckCircle2, FlaskConical, LinkIcon, Pencil, Trash2, Unlink, Watch, Wifi } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { DeviceApi, ElderApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
@@ -127,6 +127,8 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
               </Card>
             )}
 
+            {deviceData.elderId && deviceData.telemetryMode === "mock" && <SimulateTelemetryCard deviceId={deviceId} onApplied={reload} />}
+
             <EditDeviceModal isOpen={editOpen} device={deviceData} onClose={() => setEditOpen(false)} onSaved={reload} />
 
             <ConfirmDialog
@@ -223,5 +225,56 @@ function EditDeviceModal({
         {error && <p className="text-secondary text-emergency">{error}</p>}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Dev/demo-only panel (docs/16 §20): lets a caregiver push a hand-picked telemetry
+ * sample through the real ingestion pipeline — same alert/escalation/dashboard
+ * path as the mock poller — without waiting for hardware or the random walk.
+ * Only rendered when the backend is running in TELEMETRY_MODE=mock.
+ */
+function SimulateTelemetryCard({ deviceId, onApplied }: { deviceId: string; onApplied: () => void }) {
+  const [heartRate, setHeartRate] = useState("72");
+  const [spo2, setSpo2] = useState("97");
+  const [wifiRssi, setWifiRssi] = useState("-55");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { showToast } = useToast();
+
+  async function apply(fallStatus: boolean) {
+    setIsSubmitting(true);
+    try {
+      await DeviceApi.simulate(deviceId, {
+        heartRate: heartRate ? Number(heartRate) : undefined,
+        spo2: spo2 ? Number(spo2) : undefined,
+        wifiRssi: wifiRssi ? Number(wifiRssi) : undefined,
+        fallStatus,
+      });
+      showToast(fallStatus ? "Simulated fall event applied." : "Simulated telemetry applied.", "success");
+      onApplied();
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not apply simulated telemetry.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Simulate Telemetry" icon={FlaskConical} subtitle="Development mode — test the pipeline without physical hardware" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Input label="Heart Rate (BPM)" type="number" value={heartRate} onChange={(e) => setHeartRate(e.target.value)} />
+        <Input label="SpO₂ (%)" type="number" value={spo2} onChange={(e) => setSpo2(e.target.value)} />
+        <Input label="Wi-Fi RSSI (dBm)" type="number" value={wifiRssi} onChange={(e) => setWifiRssi(e.target.value)} />
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="primary" size="sm" onClick={() => apply(false)} isLoading={isSubmitting}>
+          Apply Reading
+        </Button>
+        <Button variant="destructive" size="sm" onClick={() => apply(true)} isLoading={isSubmitting}>
+          Simulate Fall Event
+        </Button>
+      </div>
+    </Card>
   );
 }

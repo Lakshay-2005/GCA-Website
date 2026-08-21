@@ -73,6 +73,11 @@ export const DeviceApi = {
   update: (deviceId: string, input: { firmwareVersion?: string }) => apiClient.patch<DeviceView>(`/devices/${deviceId}`, input),
   setStatus: (deviceId: string, status: "ACTIVE" | "DISABLED") => apiClient.patch<DeviceView>(`/devices/${deviceId}/status`, { status }),
   remove: (deviceId: string) => apiClient.delete<{ id: string; deleted: boolean }>(`/devices/${deviceId}`),
+  simulate: (deviceId: string, input: { heartRate?: number; spo2?: number; fallStatus?: boolean; wifiRssi?: number }) =>
+    apiClient.post<{ heartRate: number | null; spo2: number | null; fallStatus: boolean; wifiRssi: number | null; timestamp: string }>(
+      `/devices/${deviceId}/simulate`,
+      input,
+    ),
 };
 
 export const AlertApi = {

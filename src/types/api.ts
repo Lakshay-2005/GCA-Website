@@ -96,6 +96,7 @@ export interface DeviceView {
   lastWifiRssi: number | null;
   freshness: DeviceFreshness;
   telemetrySource?: { type: "THINGSPEAK"; channelId: string } | null;
+  telemetryMode: "mock" | "thingspeak";
 }
 
 export type MedicationDoseStatus = "UPCOMING" | "DUE" | "TAKEN" | "DELAYED" | "MISSED";
