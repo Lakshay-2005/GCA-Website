@@ -10,10 +10,40 @@ router.use(authenticate, requireRole("ADMIN"));
 
 router.get("/system-health", AdminController.systemHealth);
 router.get("/users", AdminController.listUsers);
+router.post(
+  "/users",
+  validate({
+    body: z.object({
+      name: z.string().min(1).max(120),
+      email: z.string().email(),
+      password: z.string().min(8).max(128),
+      role: z.enum(["CAREGIVER", "TRUSTED_CONTACT", "ADMIN"]),
+      phone: z.string().max(32).optional(),
+    }),
+  }),
+  AdminController.createUser,
+);
+router.patch(
+  "/users/:userId",
+  validate({
+    params: z.object({ userId: z.string().uuid() }),
+    body: z.object({
+      name: z.string().min(1).max(120).optional(),
+      email: z.string().email().optional(),
+      phone: z.string().max(32).optional(),
+    }),
+  }),
+  AdminController.updateUser,
+);
 router.patch(
   "/users/:userId/status",
   validate({ params: z.object({ userId: z.string().uuid() }), body: z.object({ status: z.enum(["ACTIVE", "DISABLED"]) }) }),
   AdminController.setUserStatus,
+);
+router.delete(
+  "/users/:userId",
+  validate({ params: z.object({ userId: z.string().uuid() }) }),
+  AdminController.deleteUser,
 );
 router.get("/devices", AdminController.deviceInfrastructure);
 router.get("/configuration", AdminController.getConfiguration);

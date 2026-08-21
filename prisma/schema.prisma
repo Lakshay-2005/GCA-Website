@@ -178,6 +178,7 @@ model User {
   phone        String?
   status       AccountStatus @default(ACTIVE)
   preferredLanguage VoiceLanguage @default(EN)
+  deletedAt    DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
