@@ -6,6 +6,16 @@ import { NotificationService } from "./notification.service";
 import { hashPassword } from "../utils/password";
 import { deriveDeviceFreshness } from "./telemetry.service";
 import type { AuthContext } from "../types/domain";
+import type { AlertSeverity } from "@prisma/client";
+
+const SEVERITY_RANK: Record<AlertSeverity, number> = { INFORMATIONAL: 0, WARNING: 1, CRITICAL: 2, EMERGENCY: 3 };
+
+function highestSeverity(severities: AlertSeverity[]): AlertSeverity | null {
+  return severities.reduce<AlertSeverity | null>(
+    (highest, s) => (highest === null || SEVERITY_RANK[s] > SEVERITY_RANK[highest] ? s : highest),
+    null,
+  );
+}
 
 function elderSummary(elder: {
   id: string;
@@ -132,7 +142,7 @@ export const ElderService = {
         id: r.elder.id,
         name: r.elder.user.name,
         activeAlertCount: r.elder.alerts.length,
-        highestActiveSeverity: r.elder.alerts.map((a) => a.severity).sort().pop() ?? null,
+        highestActiveSeverity: highestSeverity(r.elder.alerts.map((a) => a.severity)),
         device: device
           ? {
               id: device.id,
@@ -147,6 +157,21 @@ export const ElderService = {
     });
 
     const allActiveAlerts = relationships.flatMap((r) => r.elder.alerts);
+    const elderIds = elders.map((e) => e.id);
+
+    const [recentAlerts, medicationsNeedingAttention] = elderIds.length
+      ? await Promise.all([
+          prisma.alert.findMany({
+            where: { elderId: { in: elderIds } },
+            orderBy: { detectedAt: "desc" },
+            take: 8,
+            include: { elder: { include: { user: true } } },
+          }),
+          prisma.medicationDose.count({
+            where: { medication: { elderId: { in: elderIds }, isActive: true }, status: { in: ["DUE", "MISSED"] } },
+          }),
+        ])
+      : [[], 0];
 
     return {
       elders,
@@ -155,7 +180,17 @@ export const ElderService = {
         emergencyAlerts: allActiveAlerts.filter((a) => a.severity === "EMERGENCY").length,
         criticalAlerts: allActiveAlerts.filter((a) => a.severity === "CRITICAL").length,
         devicesOffline: elders.filter((e) => e.device?.freshness === "OFFLINE").length,
+        medicationsNeedingAttention,
       },
+      recentActivity: recentAlerts.map((a) => ({
+        id: a.id,
+        elderId: a.elderId,
+        elderName: a.elder.user.name,
+        type: a.type,
+        severity: a.severity,
+        status: a.status,
+        detectedAt: a.detectedAt,
+      })),
     };
   },
 
