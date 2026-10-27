@@ -131,3 +131,12 @@ The wearable has its own GSM modem. The protocol is implemented in `firmware/lib
 **Known gap.** Step 2 confirms that ThingSpeak stored the event, not that the backend processed it. If ThingSpeak works but the backend is down, the device sends no SMS. The backend catches up from feed history when it restarts (up to `THINGSPEAK_FETCH_RESULTS` entries, about 33 minutes at 20 s spacing). A direct authenticated device→backend acknowledgement would close this gap. It is not implemented because it would require putting a long-lived backend credential on an extractable device.
 
 **What no fallback covers:** loss of power, battery or sensor failure, no GSM coverage, a SIM without credit, Wi-Fi and GSM failing at the same time, or nobody answering. GCA does **not** contact emergency services.
+
+## Elder "I'm OK" cancellation
+
+`POST /api/v1/alerts/:alertId/cancel` lets the elder (and only the elder) close their own open **FALL** or **SOS** alert. The alert becomes `CANCELLED` (terminal), so pending escalation stops. Caregivers, and trusted contacts if they had already been notified, receive an informational in-app notice that the elder reported they are OK. Other alert types return 403; a closed alert returns 409.
+
+## Dose skip and snooze
+
+- `POST /api/v1/medications/:id/skip` `{ doseId }`: the elder or a caregiver records a deliberate skip. `SKIPPED` doses never become `MISSED`, so no missed-dose alert is raised; adherence reports count them as not taken.
+- `POST /api/v1/medications/:id/snooze` `{ doseId, minutes (5–30, default 10) }`: holds the reminder and re-sends it once when the snooze ends. The snooze is capped at the missed-dose deadline (scheduled time + 1 hour), so it can never postpone the caregiver alert.

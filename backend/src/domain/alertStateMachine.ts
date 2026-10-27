@@ -1,4 +1,4 @@
-import type { AlertSeverity, AlertStatus } from "@prisma/client";
+import type { AlertSeverity, AlertStatus, AlertType } from "@prisma/client";
 
 /**
  * Alert lifecycle (docs/SMS_AND_ESCALATION.md).
@@ -9,6 +9,7 @@ import type { AlertSeverity, AlertStatus } from "@prisma/client";
  *
  *   Any open state ──resolve──▶ RESOLVED
  *   Any open state ──false positive──▶ FALSE_POSITIVE
+ *   Open FALL/SOS ──elder "I'm OK"──▶ CANCELLED
  *
  * Acknowledgement never closes an alert. Only RESOLVED / FALSE_POSITIVE /
  * CANCELLED are terminal, and no transition leaves a terminal state, so late
@@ -39,6 +40,7 @@ export const ALLOWED_FROM = {
   escalateToTrustedContacts: ["NOTIFIED"],
   resolve: OPEN_STATUSES,
   falsePositive: OPEN_STATUSES,
+  elderCancel: OPEN_STATUSES,
 } as const satisfies Record<string, readonly AlertStatus[]>;
 
 export type AlertAction = keyof typeof ALLOWED_FROM;
@@ -75,3 +77,6 @@ export function isEscalationDue(
     alert.ackDeadlineAt.getTime() <= now.getTime()
   );
 }
+
+/** Alert types the elder may cancel themselves ("I'm OK" / "I did not fall"). */
+export const ELDER_CANCELLABLE_TYPES: readonly AlertType[] = ["FALL", "SOS"];

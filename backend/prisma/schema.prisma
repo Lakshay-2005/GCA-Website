@@ -155,6 +155,8 @@ enum MedicationDoseStatus {
   TAKEN
   DELAYED
   MISSED
+  /// The elder or caregiver deliberately skipped this dose (never raises a missed-dose alert).
+  SKIPPED
 }
 
 enum ConsentCategory {
@@ -587,6 +589,8 @@ model MedicationDose {
   confirmedAt       DateTime?
   confirmedByUserId String?
   confirmedBy       User?                @relation("MedicationDoseConfirmedBy", fields: [confirmedByUserId], references: [id])
+  /// While set and in the future, the DUE reminder is held; when it passes the reminder is sent again.
+  snoozedUntil      DateTime?
   createdAt         DateTime             @default(now())
 
   @@unique([medicationId, scheduledFor])

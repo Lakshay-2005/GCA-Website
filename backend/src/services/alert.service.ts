@@ -12,6 +12,7 @@ import { isVisibleToTrustedContact, toTrustedContactAlert } from "./alertView";
 import { emitAlertEvent } from "../realtime/socket";
 import {
   ALLOWED_FROM,
+  ELDER_CANCELLABLE_TYPES,
   OPEN_STATUSES,
   TRUSTED_CONTACT_VISIBLE_SEVERITIES,
   ackDeadlineFrom,
@@ -528,6 +529,49 @@ export const AlertService = {
     });
     const updated = await prisma.alert.findUniqueOrThrow({ where: { id: alertId } });
     publish(target === "RESOLVED" ? "alert.resolved" : "alert.updated", updated);
+    return updated;
+  },
+
+  /**
+   * The elder says they are OK ("I did not fall" / "I'm OK, cancel help").
+   * Closes an open FALL or SOS alert as CANCELLED, which also stops any
+   * pending escalation, and tells everyone already notified to stand down.
+   */
+  async cancelByElder(auth: AuthContext, alertId: string) {
+    const alert = await loadAlert(alertId);
+    await assertElderAccess(auth, alert.elderId, ["SELF"]);
+    if (!ELDER_CANCELLABLE_TYPES.includes(alert.type)) throw AppError.forbidden("Only fall and help alerts can be cancelled by the elder.");
+    const now = new Date();
+    const claim = await prisma.alert.updateMany({
+      where: { id: alertId, status: { in: [...ALLOWED_FROM.elderCancel] } },
+      data: { status: "CANCELLED", resolvedAt: now, resolvedByUserId: auth.userId, resolutionNote: "Elder reported they are OK." },
+    });
+    if (claim.count !== 1) throw AppError.conflict("This alert has already been closed.");
+
+    await addTimelineEvent(alertId, "CANCELLED_BY_ELDER", `${alert.elder.user.name} reported they are OK and cancelled the alert.`, { actorUserId: auth.userId, at: now });
+    await AuditService.record({ actorUserId: auth.userId, action: "alert.cancelByElder", resourceType: "Alert", resourceId: alertId });
+
+    const recipients = [
+      ...(alert.caregiverNotifiedAt ? await activeCaregivers(alert.elderId) : []),
+      ...(alert.trustedContactNotifiedAt ? await activeTrustedContacts(alert.elderId) : []),
+    ];
+    for (const r of recipients) {
+      try {
+        await NotificationService.create({
+          recipientUserId: r.id,
+          alertId,
+          type: NOTIFICATION_TYPE_BY_ALERT_TYPE[alert.type],
+          severity: "INFORMATIONAL",
+          title: `${alert.elder.user.name} says they are OK`,
+          body: `${ALERT_LABEL[alert.type]} was cancelled by ${alert.elder.user.name}. No action is needed.`,
+        });
+      } catch (err) {
+        logger.error({ err, alertId, recipientUserId: r.id }, "Failed to notify about elder cancellation");
+      }
+    }
+
+    const updated = await prisma.alert.findUniqueOrThrow({ where: { id: alertId } });
+    publish("alert.resolved", updated);
     return updated;
   },
 
