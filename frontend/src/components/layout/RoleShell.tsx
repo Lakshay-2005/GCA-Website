@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import { useAuth, ROLE_HOME } from "@/lib/auth/AuthContext";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { Sidebar } from "./Sidebar";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
-import { Spinner } from "../ui/Spinner";
-import { RealtimeIndicator } from "./RealtimeIndicator";
+import { CommandPalette } from "./CommandPalette";
+import { LogoMark } from "../brand/Logo";
 import { getSocket } from "@/lib/realtime/socket";
 import type { UserRole } from "@/types/api";
 
@@ -16,23 +17,21 @@ import type { UserRole } from "@/types/api";
  * Enforces role-based routing on the client for navigation/UX purposes only.
  * The backend remains the sole authority on authorization (docs/13 §3, §91) —
  * this redirect is a UX convenience, never a security boundary.
+ *
+ * Layout: phones and tablets get an app shell (top bar + floating tab bar);
+ * laptops get a sidebar workspace. Theme follows the viewer's choice for every
+ * role; data-role selects the elder-friendly typeface.
  */
-/**
- * Each role gets a related but distinct workspace: elders and trusted contacts
- * use the calm light theme; caregivers and admins work in a dark operational
- * console. Set on <html> so portalled dialogs share the theme.
- */
-const ROLE_THEME: Record<UserRole, "light" | "dark"> = { ELDER: "light", TRUSTED_CONTACT: "light", CAREGIVER: "dark", ADMIN: "dark" };
-
 export function RoleShell({ role, children }: { role: UserRole; children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = ROLE_THEME[role];
+    root.dataset.role = role;
     return () => {
-      delete root.dataset.theme;
+      delete root.dataset.role;
     };
   }, [role]);
 
@@ -51,8 +50,10 @@ export function RoleShell({ role, children }: { role: UserRole; children: ReactN
 
   if (isLoading || !user || user.role !== role) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Spinner size="lg" className="text-primary" />
+      <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Loading">
+        <motion.div animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}>
+          <LogoMark className="h-12 w-12" />
+        </motion.div>
       </div>
     );
   }
@@ -61,6 +62,7 @@ export function RoleShell({ role, children }: { role: UserRole; children: ReactN
   const rootPath = items[0]?.href ?? "/";
   const notificationsHref = `${rootPath}/notifications`;
   const profileHref = `${rootPath}/profile`;
+  const elderly = role === "ELDER" || role === "TRUSTED_CONTACT";
 
   return (
     <div className="flex min-h-screen bg-neutral-50">
@@ -70,16 +72,22 @@ export function RoleShell({ role, children }: { role: UserRole; children: ReactN
       >
         Skip to content
       </a>
-      <Sidebar items={items} profileHref={profileHref} />
+      <Sidebar items={items} profileHref={profileHref} notificationsHref={notificationsHref} />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <Header notificationsHref={notificationsHref} profileHref={profileHref} />
-        <div className="border-b border-neutral-200 bg-surface px-4 py-1.5 lg:hidden">
-          <RealtimeIndicator />
-        </div>
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-28 sm:px-8 sm:py-8 lg:pb-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-36 pt-5 outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-9">
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto w-full max-w-[1320px]"
+          >
+            {children}
+          </motion.div>
         </main>
-        <BottomNav items={items} />
+        <BottomNav items={items} large={elderly} />
+        {!elderly && <CommandPalette items={items} profileHref={profileHref} notificationsHref={notificationsHref} />}
       </div>
     </div>
   );

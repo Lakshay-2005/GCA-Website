@@ -2,19 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { isNavActive, type NavItem } from "@/lib/navigation";
 
-/** Bottom navigation for mobile (docs/13 §47, docs/12 §21). Hidden on tablet/desktop where Sidebar takes over. */
-export function BottomNav({ items }: { items: NavItem[] }) {
+/** Floating frosted tab bar for phones and tablets (<1024px), clear of the home indicator. */
+export function BottomNav({ items, large = false }: { items: NavItem[]; large?: boolean }) {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
-    >
-      <div className="mx-auto flex max-w-lg items-stretch justify-around px-1">
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="glass mx-auto flex max-w-md items-stretch rounded-[26px] border border-neutral-200/70 p-1.5 shadow-bar">
         {items.map((item) => {
           const isActive = isNavActive(pathname, item.href, item.href === items[0]?.href);
           const Icon = item.icon;
@@ -23,17 +21,32 @@ export function BottomNav({ items }: { items: NavItem[] }) {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className="flex min-h-touch flex-1 flex-col items-center justify-center gap-1 py-2 text-caption transition-colors"
+              className={cn(
+                "pressable relative flex flex-1 flex-col items-center justify-center gap-1 rounded-[20px]",
+                large ? "min-h-[64px]" : "min-h-[56px]",
+              )}
             >
+              {isActive && (
+                <motion.span
+                  layoutId="tab-active"
+                  className="absolute inset-0 rounded-[20px] bg-primary-light"
+                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                />
+              )}
+              <Icon
+                className={cn("relative transition-colors", large ? "h-6 w-6" : "h-[22px] w-[22px]", isActive ? "text-primary" : "text-neutral-500")}
+                strokeWidth={isActive ? 2.4 : 2}
+                aria-hidden="true"
+              />
               <span
                 className={cn(
-                  "flex h-8 w-11 items-center justify-center rounded-pill transition-colors",
-                  isActive ? "bg-primary-light text-primary" : "text-neutral-400",
+                  "relative leading-none transition-colors",
+                  large ? "text-[14px]" : "text-[11.5px]",
+                  isActive ? "font-bold text-primary" : "font-medium text-neutral-500",
                 )}
               >
-                <Icon className="h-5 w-5" strokeWidth={isActive ? 2.25 : 2} aria-hidden="true" />
+                {item.label}
               </span>
-              <span className={cn("leading-none", isActive ? "font-semibold text-primary" : "text-neutral-500")}>{item.label}</span>
             </Link>
           );
         })}

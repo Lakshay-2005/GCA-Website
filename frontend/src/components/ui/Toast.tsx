@@ -1,62 +1,56 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
+import { Toaster, toast } from "sonner";
 import { CheckCircle2, Info, OctagonAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useTheme } from "@/lib/theme";
 
-interface ToastMessage {
-  id: number;
-  text: string;
-  variant: "success" | "error" | "info";
+type ToastVariant = "success" | "error" | "info";
+
+interface ToastOptions {
+  /** e.g. { label: "Undo", onClick } — the toast stays a little longer so it can be used. */
+  action?: { label: string; onClick: () => void };
+  duration?: number;
 }
 
-interface ToastContextValue {
-  showToast: (text: string, variant?: ToastMessage["variant"]) => void;
-}
-
-const ToastContext = createContext<ToastContextValue | null>(null);
-
-const VARIANT_CONFIG: Record<ToastMessage["variant"], { className: string; icon: typeof CheckCircle2 }> = {
-  success: { className: "bg-ink text-white", icon: CheckCircle2 },
-  error: { className: "bg-emergency text-white", icon: OctagonAlert },
-  info: { className: "bg-ink text-white", icon: Info },
+const ICONS = {
+  success: <CheckCircle2 className="h-5 w-5 text-success" strokeWidth={2.25} aria-hidden="true" />,
+  error: <OctagonAlert className="h-5 w-5 text-emergency" strokeWidth={2.25} aria-hidden="true" />,
+  info: <Info className="h-5 w-5 text-primary" strokeWidth={2.25} aria-hidden="true" />,
 };
 
+/** Toaster mounted once; sits above the phone tab bar and follows the app theme. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  const showToast = useCallback((text: string, variant: ToastMessage["variant"] = "info") => {
-    const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, text, variant }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
-  }, []);
-
+  const { resolved } = useTheme();
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <>
       {children}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6" aria-live="polite">
-        {toasts.map((toast) => {
-          const { className, icon: Icon } = VARIANT_CONFIG[toast.variant];
-          return (
-            <div
-              key={toast.id}
-              className={cn(
-                "flex items-center gap-2.5 rounded-pill px-4 py-2.5 text-secondary font-medium shadow-modal duration-200 animate-in fade-in slide-in-from-bottom-2",
-                className,
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              {toast.text}
-            </div>
-          );
-        })}
-      </div>
-    </ToastContext.Provider>
+      <Toaster
+        theme={resolved}
+        position="bottom-center"
+        offset={24}
+        mobileOffset={{ bottom: 112 }}
+        gap={10}
+        icons={{ success: ICONS.success, error: ICONS.error, info: ICONS.info }}
+        toastOptions={{
+          classNames: {
+            toast: "!rounded-2xl !border !border-neutral-200 !bg-surface !text-neutral-900 !shadow-modal !px-4 !py-3.5 !gap-3 font-medium",
+            title: "!text-[15px] !leading-snug",
+            actionButton: "!rounded-lg !bg-primary !px-3 !py-1.5 !text-[14px] !font-semibold !text-white",
+          },
+        }}
+      />
+    </>
   );
 }
 
-export function useToast(): ToastContextValue {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error("useToast must be used within a ToastProvider");
-  return ctx;
+export function useToast() {
+  const showToast = useCallback((text: string, variant: ToastVariant = "info", options: ToastOptions = {}) => {
+    const fn = variant === "success" ? toast.success : variant === "error" ? toast.error : toast.info;
+    fn(text, {
+      duration: options.duration ?? (options.action ? 6000 : 4000),
+      action: options.action ? { label: options.action.label, onClick: options.action.onClick } : undefined,
+    });
+  }, []);
+  return { showToast };
 }

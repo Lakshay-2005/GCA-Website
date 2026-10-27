@@ -152,7 +152,7 @@ export interface DeviceView {
   telemetryMode: "mock" | "thingspeak";
 }
 
-export type MedicationDoseStatus = "UPCOMING" | "DUE" | "TAKEN" | "DELAYED" | "MISSED";
+export type MedicationDoseStatus = "UPCOMING" | "DUE" | "TAKEN" | "DELAYED" | "MISSED" | "SKIPPED";
 
 export interface MedicationDose {
   id: string;
@@ -160,6 +160,8 @@ export interface MedicationDose {
   scheduledFor: string;
   status: MedicationDoseStatus;
   confirmedAt: string | null;
+  /** While in the future, the reminder is held (snoozed). */
+  snoozedUntil?: string | null;
 }
 
 export interface Medication {

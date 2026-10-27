@@ -10,7 +10,7 @@ export function LogoMark({ className }: { className?: string }) {
     <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" className={cn("h-9 w-9", className)} aria-hidden="true">
       <path
         d="M20 3.5 33 8.5V19c0 9.2-5.6 15.6-13 17.5C12.6 34.6 7 28.2 7 19V8.5L20 3.5Z"
-        fill="#2563EB"
+        fill="#4F46E5"
       />
       <path
         d="M20 3.5 33 8.5V19c0 9.2-5.6 15.6-13 17.5C12.6 34.6 7 28.2 7 19V8.5L20 3.5Z"
