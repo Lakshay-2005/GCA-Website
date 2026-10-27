@@ -2,37 +2,47 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, UserRound } from "lucide-react";
+import { motion } from "motion/react";
+import { Bell, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar } from "../ui/Avatar";
 import { RealtimeIndicator } from "./RealtimeIndicator";
+import { ThemeToggle } from "./ThemeToggle";
 import { isNavActive, type NavItem } from "@/lib/navigation";
 
-const ROLE_LABEL: Record<string, string> = {
+export const ROLE_LABEL: Record<string, string> = {
   ELDER: "Elder",
   CAREGIVER: "Caregiver",
-  TRUSTED_CONTACT: "Trusted Contact",
+  TRUSTED_CONTACT: "Trusted contact",
   ADMIN: "Administrator",
 };
 
-/** Desktop/tablet sidebar navigation (docs/13 §47, docs/11 §18). */
-export function Sidebar({ items, profileHref }: { items: NavItem[]; profileHref: string }) {
+/** Desktop sidebar (≥1024px). The active item's background slides between items. */
+export function Sidebar({ items, profileHref, notificationsHref }: { items: NavItem[]; profileHref: string; notificationsHref: string }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-
   if (!user) return null;
-  // Caregiver/admin consoles use dark chrome; elder and trusted-contact keep a calm light sidebar.
-  const light = user.role === "ELDER" || user.role === "TRUSTED_CONTACT";
+  const elderly = user.role === "ELDER" || user.role === "TRUSTED_CONTACT";
+  const showBell = !items.some((i) => i.href === notificationsHref);
 
   return (
-    <aside className={cn("sticky top-0 hidden h-screen w-64 shrink-0 flex-col lg:flex", light ? "border-r border-neutral-200 bg-surface" : "bg-ink")}>
-      <div className="px-5 pb-2 pt-6">
-        <Logo tone={light ? "light" : "dark"} />
+    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-surface lg:flex">
+      <div className="flex items-center justify-between px-6 pb-2 pt-7">
+        <Logo tone="light" />
+        {showBell && (
+          <Link
+            href={notificationsHref}
+            aria-label="Notifications"
+            className="pressable flex h-10 w-10 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+          >
+            <Bell className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          </Link>
+        )}
       </div>
 
-      <nav className="mt-4 flex flex-1 flex-col gap-0.5 px-3" aria-label="Primary">
+      <nav className="mt-6 flex flex-1 flex-col gap-1 px-4" aria-label="Primary">
         {items.map((item) => {
           const isActive = isNavActive(pathname, item.href, item.href === items[0]?.href);
           const Icon = item.icon;
@@ -42,47 +52,47 @@ export function Sidebar({ items, profileHref }: { items: NavItem[]; profileHref:
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "group relative flex min-h-touch items-center gap-3 rounded-md px-3 text-secondary font-medium transition-colors",
-                light
-                  ? isActive
-                    ? "bg-primary-light text-primary"
-                    : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-                  : isActive
-                    ? "bg-white/10 text-white"
-                    : "text-white/65 hover:bg-white/5 hover:text-white",
-                light && "text-body",
+                "group relative flex items-center gap-3 rounded-xl px-3.5 font-semibold transition-colors",
+                elderly ? "min-h-[56px] text-[18px]" : "min-h-[44px] text-[15px]",
+                isActive ? "text-primary" : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
               )}
             >
-              {isActive && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" aria-hidden="true" />}
-              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} aria-hidden="true" />
-              {item.label}
+              {isActive && (
+                <motion.span
+                  layoutId="sidebar-active"
+                  className="absolute inset-0 rounded-xl bg-primary-light"
+                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                />
+              )}
+              <Icon className={cn("relative shrink-0", elderly ? "h-6 w-6" : "h-[19px] w-[19px]")} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
+              <span className="relative">{item.label}</span>
             </Link>
           );
         })}
       </nav>
 
-      <div className="px-5 pb-3">
-        <RealtimeIndicator tone={light ? "surface" : "ink"} />
-      </div>
-      <div className={cn("border-t p-3", light ? "border-neutral-200" : "border-white/10")}>
-        <Link href={profileHref} className={cn("flex min-h-touch items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors", light ? "hover:bg-neutral-100" : "hover:bg-white/5")}>
-          <Avatar name={user.name} size="sm" />
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className={cn("truncate text-secondary font-semibold", light ? "text-neutral-900" : "text-white")}>{user.name}</p>
-            <p className={cn("truncate text-caption", light ? "text-neutral-600" : "text-white/60")}>{ROLE_LABEL[user.role] ?? user.role}</p>
-          </div>
-          <UserRound className={cn("h-4 w-4 shrink-0", light ? "text-neutral-400" : "text-white/40")} strokeWidth={2} aria-hidden="true" />
-        </Link>
-        <button
-          onClick={() => void logout()}
-          className={cn(
-            "mt-1 flex min-h-touch w-full items-center gap-2.5 rounded-md px-2 text-secondary font-medium transition-colors",
-            light ? "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" : "text-white/65 hover:bg-white/5 hover:text-white",
-          )}
-        >
-          <LogOut className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
-          Log out
-        </button>
+      <div className="flex flex-col gap-3 px-4 pb-4">
+        <div className="px-2">
+          <RealtimeIndicator />
+        </div>
+        <ThemeToggle layoutId="theme-thumb-sidebar" />
+        <div className="flex items-center gap-2 rounded-2xl border border-neutral-200/80 bg-surface-2 p-2">
+          <Link href={profileHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-neutral-100">
+            <Avatar name={user.name} size="sm" />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[14px] font-semibold text-neutral-900">{user.name}</span>
+              <span className="block truncate text-[12px] text-neutral-500">{ROLE_LABEL[user.role] ?? user.role}</span>
+            </span>
+          </Link>
+          <button
+            onClick={() => void logout()}
+            aria-label="Log out"
+            title="Log out"
+            className="pressable flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+          >
+            <LogOut className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </aside>
   );

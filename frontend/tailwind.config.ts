@@ -8,19 +8,19 @@ const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
  * Components must consume these tokens rather than arbitrary hard-coded values (§29).
  */
 const config: Config = {
-  darkMode: "media",
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
       colors: {
         // Neutrals, surfaces and status tints are CSS variables (globals.css) so the
         // caregiver and admin workspaces can run a dark theme from the same components.
-        primary: { DEFAULT: "#2563EB", hover: "#1D4ED8", light: token("primary-light") },
-        success: { DEFAULT: "#16A34A", light: token("success-light") },
-        warning: { DEFAULT: "#D97706", light: token("warning-light") },
-        emergency: { DEFAULT: "#DC2626", hover: "#B91C1C", light: token("emergency-light") },
-        info: { DEFAULT: "#0284C7", light: token("info-light") },
-        surface: token("surface"),
+        primary: { DEFAULT: token("primary"), hover: token("primary-hover"), light: token("primary-light") },
+        success: { DEFAULT: token("success"), light: token("success-light") },
+        warning: { DEFAULT: token("warning"), light: token("warning-light") },
+        emergency: { DEFAULT: token("emergency"), hover: token("emergency-hover"), light: token("emergency-light") },
+        info: { DEFAULT: token("info"), light: token("info-light") },
+        surface: { DEFAULT: token("surface"), 2: token("surface-2") },
         /** Fixed deep slate for chrome that is dark in every theme (sidebar, toasts, overlays). */
         ink: "#0F172A",
         neutral: {
@@ -37,7 +37,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Inter", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["var(--font-ui)", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        warm: ["var(--font-warm)", "var(--font-ui)", "sans-serif"],
       },
       fontSize: {
         display: ["32px", { lineHeight: "40px", fontWeight: "700", letterSpacing: "-0.02em" }],
@@ -50,8 +51,10 @@ const config: Config = {
         secondary: ["14px", { lineHeight: "20px" }],
         caption: ["12px", { lineHeight: "16px" }],
         overline: ["11px", { lineHeight: "14px", fontWeight: "600", letterSpacing: "0.06em" }],
-        "elder-body": ["19px", { lineHeight: "29px" }],
-        "elder-heading": ["27px", { lineHeight: "35px", fontWeight: "700", letterSpacing: "-0.015em" }],
+        "elder-body": ["20px", { lineHeight: "30px" }],
+        "elder-heading": ["30px", { lineHeight: "38px", fontWeight: "700", letterSpacing: "-0.015em" }],
+        "elder-display": ["40px", { lineHeight: "46px", fontWeight: "700", letterSpacing: "-0.02em" }],
+        hero: ["56px", { lineHeight: "60px", fontWeight: "700", letterSpacing: "-0.03em" }],
       },
       spacing: {
         "4xl": "64px",
@@ -59,15 +62,18 @@ const config: Config = {
       borderRadius: {
         sm: "8px",
         md: "10px",
-        card: "14px",
-        container: "20px",
+        card: "18px",
+        container: "24px",
+        sheet: "28px",
         pill: "999px",
       },
       boxShadow: {
-        xs: "0 1px 2px 0 rgb(15 23 42 / 0.04)",
-        card: "0 1px 2px 0 rgb(15 23 42 / 0.03), 0 1px 6px -2px rgb(15 23 42 / 0.06)",
-        raised: "0 4px 10px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05)",
-        modal: "0 16px 32px -8px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.08)",
+        xs: "0 1px 2px 0 rgb(24 23 21 / 0.05)",
+        card: "0 1px 2px 0 rgb(24 23 21 / 0.04), 0 2px 12px -4px rgb(24 23 21 / 0.06)",
+        raised: "0 8px 24px -8px rgb(24 23 21 / 0.14), 0 2px 6px -2px rgb(24 23 21 / 0.06)",
+        modal: "0 24px 48px -12px rgb(24 23 21 / 0.28), 0 4px 12px -4px rgb(24 23 21 / 0.1)",
+        bar: "0 10px 30px -10px rgb(24 23 21 / 0.25), 0 1px 3px rgb(24 23 21 / 0.08)",
+        "inset-hi": "inset 0 1px 0 rgb(255 255 255 / 0.18)",
       },
       minHeight: {
         touch: "44px",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { LogOut, Palette, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AuthApi } from "@/lib/api/endpoints";
 import { useToast } from "@/components/ui/Toast";
@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
 const ROLE_LABEL: Record<string, string> = {
   ELDER: "Elder",
@@ -53,6 +54,11 @@ export function ProfileSettings() {
             {ROLE_LABEL[user.role] ?? user.role}
           </p>
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Appearance" icon={Palette} subtitle="Light, dark, or follow this device" />
+        <ThemeToggle showLabels layoutId="theme-thumb-profile" className="max-w-sm" />
       </Card>
 
       <Card>

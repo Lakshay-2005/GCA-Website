@@ -31,7 +31,7 @@ export const isAlertOpen = (a: Pick<Alert, "status">) => !CLOSED.includes(a.stat
 export function alertStage(a: Alert): string {
   if (a.status === "RESOLVED") return "Resolved by a caregiver.";
   if (a.status === "FALSE_POSITIVE") return "Marked as a false alarm by a caregiver.";
-  if (a.status === "CANCELLED") return "Cancelled.";
+  if (a.status === "CANCELLED") return "Cancelled — they said they are OK.";
   const responders = [a.acknowledgedAt && "the caregiver", a.trustedContactAcknowledgedAt && "a trusted contact"].filter(Boolean);
   if (responders.length) return `Acknowledged by ${responders.join(" and ")} — still open until resolved.`;
   if (a.currentEscalationTier === "TIER_4_EMERGENCY_SERVICES") return "Nobody has acknowledged yet. GCA has not contacted emergency services.";

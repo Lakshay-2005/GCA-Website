@@ -26,6 +26,7 @@ export const AlertController = {
     sendSuccess(res, await AlertService.resolve(auth(req), req.params.alertId as string, req.body?.resolutionNote)),
   ),
 
+  cancelByElder: asyncHandler(async (req, res) => sendSuccess(res, await AlertService.cancelByElder(auth(req), req.params.alertId as string))),
   falsePositive: asyncHandler(async (req, res) =>
     sendSuccess(res, await AlertService.markFalsePositive(auth(req), req.params.alertId as string, req.body?.reason)),
   ),

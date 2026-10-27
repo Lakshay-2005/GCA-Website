@@ -73,6 +73,17 @@ export async function refreshDoseStatuses(now = new Date()) {
         timelineNote: `${dose.medication.name} scheduled for ${formatTimeInZone(dose.scheduledFor, tz)} (${tz}) was not confirmed within 1 hour.`,
       });
       emitCareEvent(dose.medication.elderId, "medication.updated", { medicationId: dose.medicationId, doseId: dose.id, status: "MISSED" });
+    } else if (dose.status === "DUE" && dose.snoozedUntil && dose.snoozedUntil.getTime() <= nowMs) {
+      // Snooze elapsed: clear it (exactly once) and remind again.
+      const claim = await prisma.medicationDose.updateMany({ where: { id: dose.id, status: "DUE", snoozedUntil: dose.snoozedUntil }, data: { snoozedUntil: null } });
+      if (claim.count !== 1) continue;
+      await NotificationService.create({
+        recipientUserId: dose.medication.elder.userId,
+        type: "MEDICATION_REMINDER",
+        title: `Reminder: ${dose.medication.name}`,
+        body: `${dose.medication.dosage}, scheduled for ${formatTimeInZone(dose.scheduledFor, tz)} — ${dose.medication.instructions ?? "as instructed"}.`,
+      });
+      emitCareEvent(dose.medication.elderId, "medication.updated", { medicationId: dose.medicationId, doseId: dose.id, status: "DUE" });
     } else if (dose.status === "UPCOMING" && nowMs >= scheduledMs - DUE_WINDOW_MS) {
       const claim = await prisma.medicationDose.updateMany({ where: { id: dose.id, status: "UPCOMING" }, data: { status: "DUE" } });
       if (claim.count !== 1) continue;
@@ -193,6 +204,49 @@ export const MedicationService = {
    * future beyond the DUE window, and can be confirmed only once — the update
    * is conditional on the dose still being unconfirmed.
    */
+  /** Loads a dose of this medication that is open and inside the DUE window (shared by skip/snooze). */
+  async openDueDose(auth: AuthContext, medicationId: string, doseId: string) {
+    const medication = await prisma.medication.findUnique({ where: { id: medicationId } });
+    if (!medication) throw AppError.notFound("Medication not found.");
+    await assertElderAccess(auth, medication.elderId, ["SELF", "CAREGIVER"]);
+    if (!medication.isActive) throw AppError.conflict("This medication is disabled.");
+    const dose = await prisma.medicationDose.findFirst({ where: { id: doseId, medicationId } });
+    if (!dose) throw AppError.notFound("That dose does not belong to this medication.");
+    if (dose.scheduledFor.getTime() > Date.now() + DUE_WINDOW_MS) throw AppError.conflict("This dose is not due yet.");
+    if (dose.status !== "UPCOMING" && dose.status !== "DUE") throw AppError.conflict("This dose has already been recorded.");
+    return { medication, dose };
+  },
+
+  /** Records a deliberate skip. Skipped doses never become MISSED, so no alert is raised. */
+  async skip(auth: AuthContext, medicationId: string, doseId: string) {
+    const { medication, dose } = await this.openDueDose(auth, medicationId, doseId);
+    const now = new Date();
+    const claim = await prisma.medicationDose.updateMany({
+      where: { id: dose.id, status: { in: ["UPCOMING", "DUE"] } },
+      data: { status: "SKIPPED", confirmedAt: now, confirmedByUserId: auth.userId, snoozedUntil: null },
+    });
+    if (claim.count !== 1) throw AppError.conflict("This dose has already been recorded.");
+    await AuditService.record({ actorUserId: auth.userId, action: "medication.skip", resourceType: "MedicationDose", resourceId: dose.id, metadata: { medicationId } });
+    emitCareEvent(medication.elderId, "medication.updated", { medicationId, doseId: dose.id, status: "SKIPPED" });
+    return prisma.medicationDose.findUniqueOrThrow({ where: { id: dose.id } });
+  },
+
+  /**
+   * Holds the reminder for `minutes` and sends it again afterwards. The missed-dose
+   * deadline does not move, so a snooze can never postpone the caregiver alert.
+   */
+  async snooze(auth: AuthContext, medicationId: string, doseId: string, minutes: number) {
+    const { medication, dose } = await this.openDueDose(auth, medicationId, doseId);
+    const missedAt = dose.scheduledFor.getTime() + MISSED_GRACE_MS;
+    const until = new Date(Math.min(Date.now() + minutes * 60_000, missedAt));
+    if (until.getTime() <= Date.now()) throw AppError.conflict("It is too late to snooze this dose.");
+    const claim = await prisma.medicationDose.updateMany({ where: { id: dose.id, status: { in: ["UPCOMING", "DUE"] } }, data: { status: "DUE", snoozedUntil: until } });
+    if (claim.count !== 1) throw AppError.conflict("This dose has already been recorded.");
+    await AuditService.record({ actorUserId: auth.userId, action: "medication.snooze", resourceType: "MedicationDose", resourceId: dose.id, metadata: { medicationId, minutes } });
+    emitCareEvent(medication.elderId, "medication.updated", { medicationId, doseId: dose.id, status: "DUE" });
+    return prisma.medicationDose.findUniqueOrThrow({ where: { id: dose.id } });
+  },
+
   async confirm(auth: AuthContext, medicationId: string, doseId?: string) {
     const medication = await prisma.medication.findUnique({ where: { id: medicationId } });
     if (!medication) throw AppError.notFound("Medication not found.");
@@ -216,7 +270,7 @@ export const MedicationService = {
     const isDelayed = now.getTime() > dose.scheduledFor.getTime() + DUE_WINDOW_MS;
     const claim = await prisma.medicationDose.updateMany({
       where: { id: dose.id, medicationId, status: { in: ["UPCOMING", "DUE", "MISSED"] } },
-      data: { status: isDelayed ? "DELAYED" : "TAKEN", confirmedAt: now, confirmedByUserId: auth.userId },
+      data: { status: isDelayed ? "DELAYED" : "TAKEN", confirmedAt: now, confirmedByUserId: auth.userId, snoozedUntil: null },
     });
     if (claim.count !== 1) throw AppError.conflict("This dose has already been confirmed.");
 

@@ -17,6 +17,7 @@ import type {
   ElderSummary,
   LatestVitals,
   Medication,
+  MedicationDose,
   MedicationHistory,
   PublicUser,
   Reminder,
@@ -93,6 +94,8 @@ export const AlertApi = {
   acknowledge: (alertId: string) => apiClient.post<Alert>(`/alerts/${alertId}/acknowledge`),
   resolve: (alertId: string, resolutionNote?: string) => apiClient.post<Alert>(`/alerts/${alertId}/resolve`, { resolutionNote }),
   falsePositive: (alertId: string, reason?: string) => apiClient.post<Alert>(`/alerts/${alertId}/false-positive`, { reason }),
+  /** Elder only: "I'm OK" — cancels their own open fall/SOS alert. */
+  cancel: (alertId: string) => apiClient.post<Alert>(`/alerts/${alertId}/cancel`),
   timeline: (alertId: string) => apiClient.get<AlertTimelineEvent[]>(`/alerts/${alertId}/timeline`),
   deliveries: (alertId: string) => apiClient.get<AlertDelivery[]>(`/alerts/${alertId}/deliveries`),
 };
@@ -111,6 +114,9 @@ export const MedicationApi = {
   update: (medicationId: string, input: Record<string, unknown>) => apiClient.patch<Medication>(`/medications/${medicationId}`, input),
   remove: (medicationId: string) => apiClient.delete(`/medications/${medicationId}`),
   confirm: (medicationId: string, doseId?: string) => apiClient.post(`/medications/${medicationId}/confirm`, { doseId }),
+  skip: (medicationId: string, doseId: string) => apiClient.post<MedicationDose>(`/medications/${medicationId}/skip`, { doseId }),
+  snooze: (medicationId: string, doseId: string, minutes = 10) =>
+    apiClient.post<MedicationDose>(`/medications/${medicationId}/snooze`, { doseId, minutes }),
 };
 
 export const NotificationApi = {

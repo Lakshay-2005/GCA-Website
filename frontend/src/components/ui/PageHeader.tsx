@@ -23,19 +23,19 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
+    <header className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         {back && (
           <Link
             href={back.href}
-            className="mb-1.5 inline-flex min-h-touch items-center gap-1 rounded-md text-secondary font-medium text-neutral-600 hover:text-neutral-900"
+            className="pressable -ml-2 mb-2 inline-flex min-h-touch items-center gap-1 rounded-full px-2 text-[15px] font-semibold text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             {back.label}
           </Link>
         )}
-        <h1 className={cn("text-neutral-900", size === "elder" ? "text-elder-heading" : "text-page-heading")}>{title}</h1>
-        {description && <p className={cn("mt-1 text-neutral-600", size === "elder" ? "text-elder-body" : "text-secondary")}>{description}</p>}
+        <h1 className={cn("text-neutral-900", size === "elder" ? "text-elder-heading sm:text-elder-display" : "text-page-heading tracking-tight sm:text-[32px] sm:leading-[38px]")}>{title}</h1>
+        {description && <p className={cn("mt-1.5 max-w-2xl text-neutral-500", size === "elder" ? "text-elder-body" : "text-[15px]")}>{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

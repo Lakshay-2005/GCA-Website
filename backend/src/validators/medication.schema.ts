@@ -21,3 +21,12 @@ export const updateMedicationSchema = z.object({
 export const confirmMedicationSchema = z.object({
   doseId: z.string().uuid().optional(),
 });
+
+export const skipDoseSchema = z.object({
+  doseId: z.string().uuid(),
+});
+
+export const snoozeDoseSchema = z.object({
+  doseId: z.string().uuid(),
+  minutes: z.number().int().min(5).max(30).default(10),
+});

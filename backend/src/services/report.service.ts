@@ -91,8 +91,9 @@ async function buildReportData(elderId: string, type: ReportType, periodStart: D
         orderBy: { scheduledFor: "desc" },
         take: 2000,
       });
-      const decided = doses.filter((d) => ["TAKEN", "DELAYED", "MISSED"].includes(d.status));
-      const taken = decided.filter((d) => d.status !== "MISSED").length;
+      // A skipped dose counts against adherence the same as a missed one, but raises no alert.
+      const decided = doses.filter((d) => ["TAKEN", "DELAYED", "MISSED", "SKIPPED"].includes(d.status));
+      const taken = decided.filter((d) => d.status === "TAKEN" || d.status === "DELAYED").length;
       return {
         total: doses.length,
         byStatus: countBy(doses, (d) => d.status),

@@ -23,6 +23,10 @@ export const MedicationController = {
     await MedicationService.remove(auth(req), req.params.medicationId as string);
     sendSuccess(res, { removed: true });
   }),
+  skip: asyncHandler(async (req, res) => sendSuccess(res, await MedicationService.skip(auth(req), req.params.medicationId as string, req.body.doseId))),
+  snooze: asyncHandler(async (req, res) =>
+    sendSuccess(res, await MedicationService.snooze(auth(req), req.params.medicationId as string, req.body.doseId, req.body.minutes)),
+  ),
   confirm: asyncHandler(async (req, res) =>
     sendSuccess(res, await MedicationService.confirm(auth(req), req.params.medicationId as string, req.body?.doseId)),
   ),

@@ -4,19 +4,20 @@
 - **Tokens.**
   - Typography, spacing, radii and shadows are defined in `frontend/tailwind.config.ts`.
   - Neutrals, surfaces and status tints are CSS variables in `frontend/src/app/globals.css`, with lighter status text in dark mode to keep WCAG AA contrast.
-- **Themes.** `RoleShell` sets `data-theme` on `<html>`:
-  - Caregiver and Admin use a **dark** operational console with dark chrome.
-  - Elder and Trusted contact use a **light**, calm interface with a light sidebar.
-  - Portalled dialogs inherit the theme.
+- **Themes.** Every role follows the viewer's choice of Light, Dark or Auto (device setting), stored per browser (`lib/theme.tsx`, applied before first paint to avoid a flash). The switch is in the sidebar, the phone header and every Profile page.
+- **Typefaces** (self-hosted with `next/font/local`, so no third-party requests under the CSP): Nunito (rounded, warm, highly readable at large sizes) for Elder and Trusted contact (`data-role` on `<html>`), Plus Jakarta Sans for Caregiver, Admin and sign-in.
 - **Navigation.**
-  - Sidebar from 1024 px (`lg`).
-  - Phones and tablets use a header, a realtime status strip and a bottom navigation bar.
-  - Role home items match only exactly; other items also match their sub-pages.
+  - Laptops (≥1024 px): sidebar with a sliding active indicator, live-update status, appearance switch and account card.
+  - Phones and tablets: app shell with a frosted top bar (live-status dot, appearance, notifications, profile) and a floating tab bar clear of the home indicator.
+  - Elder tabs: Today, Medicine, Health, Help (voice is the "Talk" button on Today).
+  - Caregiver and Admin: ⌘K / Ctrl+K quick navigation.
+- **Motion** (`motion` library, honours "reduce motion"): page fade-in, staggered card entrances, sliding nav indicators, spring sheets, list items that collapse on acknowledge, press feedback (`.pressable`), shimmer skeletons, a calm pulse ring for emergencies.
 - **Shared components:**
   - `PageHeader` (title, context, back link, actions);
   - `AlertQueue` (prioritised alerts with inline acknowledge and live deadline);
-  - `DoseList` (time-ordered doses, with "I took it" only when the backend accepts it);
-  - `TelemetryCard` (freshness and simulated badges, "Not available" for missing values);
+  - `DoseList` / `DoseActionsBar` (time-ordered doses; "I took it", snooze 10 min and skip only when the backend accepts them);
+  - `VitalTiles` / `TelemetryCard` (freshness and simulated labels, "Not available" for missing values, plain range words only for current readings);
+  - `ElderEmergencyHero` (who has been told, countdown to the next escalation step, two-tap "I'm OK");
   - `EscalationPanel` / `DeliveryList` / `AlertTimeline`;
   - `ConsentManager` (only enforced consent categories);
   - `RealtimeIndicator`.
@@ -30,7 +31,8 @@
   - emergency services are never claimed to have been contacted;
   - acknowledging is always distinguished from resolving.
 - **Accessibility:**
-  - 44 px minimum touch targets (56 px for elder actions);
+  - 44 px minimum touch targets (56–76 px for elder actions); 20 px elder body text;
+  - no gesture-only actions (SOS is tap → confirm, not hold or swipe);
   - visible focus rings; skip link; `aria-live` on status changes;
   - labelled form controls; no hover-only actions;
   - reduced-motion handling in `globals.css`.
@@ -40,13 +42,13 @@
 | Route | Role | Purpose / key actions | Backend |
 |---|---|---|---|
 | `/login`, `/register`, `/forgot-password`, `/reset-password` | public | Sign in (redirects by role), register (no admin self-registration), reset via a token | `/auth/*` |
-| `/elder` | Elder | Status banner, today's doses ("I took it"), latest readings, help panel | `/elders/:id/dashboard`, `/medications/:id/confirm` |
+| `/elder` | Elder | Today: status, emergency with "I'm OK", next dose (taken / snooze / skip), today's doses, who gets told, live readings | `/elders/:id/dashboard`, `/elders/:id/trusted-contacts`, `/medications/:id/{confirm,snooze,skip}`, `/alerts/:id/cancel` |
 | `/elder/health` | Elder | Latest reading with freshness, recent readings list | `/vitals/latest`, `/vitals/history` |
-| `/elder/medications` | Elder | Schedules, dose list, confirm | `/elders/:id/medications` |
-| `/elder/emergency` | Elder | Two-step SOS, live state of the request, message the caregiver | `/emergencies/sos`, `/elders/:id/emergency` |
+| `/elder/medications` | Elder | Today's doses grouped Morning / Afternoon / Evening / Night with taken, snooze, skip; all schedules | `/elders/:id/medications`, `/medications/:id/{confirm,snooze,skip}` |
+| `/elder/emergency` | Elder | Tap → confirm SOS, live state with "I'm OK" cancel, message the caregiver | `/emergencies/sos`, `/elders/:id/emergency`, `/alerts/:id/cancel` |
 | `/elder/voice` | Elder | Voice (browser speech) or typed questions; reminders list/create/cancel | `/voice/process`, `/reminders` |
 | `/elder/profile` | Elder | Name, voice language, what trusted contacts can see | `/users/me`, `/elders/:id/access` |
-| `/caregiver` | Caregiver | Needs-action queue (acknowledge inline), stats, roster, recent activity | `/caregiver/dashboard`, `/alerts?open=true` |
+| `/caregiver` | Caregiver | "Now" triage: open alerts with escalation countdown and inline acknowledge; on wide screens a detail pane (acknowledge / resolve / false alarm, timeline) with J/K/A keys; people; earlier activity grouped and folded | `/caregiver/dashboard`, `/alerts?open=true`, `/alerts/:id/*` |
 | `/caregiver/alerts`, `/caregiver/alerts/:id` | Caregiver | Inbox (open / all / resolved / false alarms); detail with acknowledge, notify contacts, resolve, false positive, escalation, SMS delivery, timeline | `/alerts/*`, `/emergencies/:id/escalate` |
 | `/caregiver/elders`, `/caregiver/elders/:id` | Caregiver | Roster; per-elder open alerts, today's doses, latest reading, section links | `/elders/*` |
 | `…/:id/monitoring` | Caregiver | Source status, HR/SpO₂ trend from stored readings, readings table | `/vitals/*`, `/telemetry/status` |
@@ -54,7 +56,7 @@
 | `…/:id/profile` | Caregiver | Details, timezone, trusted contacts, consent | `/elders/:id`, `/trusted-contacts`, `/access` |
 | `/caregiver/devices`, `/caregiver/devices/:id` | Caregiver | Register, assign (numeric channel, write-only read key), poll health, simulate (mock only) | `/devices/*` |
 | `/caregiver/reports` | Caregiver | Generate and open reports | `/elders/:id/reports`, `/reports/:id` |
-| `/contact`, `/contact/alerts/:id` | Trusted contact | Per-elder emergency state and next action; acknowledge (never resolve), message the caregiver, own SMS status | `/trusted-contact/dashboard`, `/alerts/*` |
+| `/contact`, `/contact/alerts/:id` | Trusted contact | Per-person card ("Nothing needs you" or the open emergency); an escalated, unanswered emergency takes over the screen with "I'm on it" (acknowledge, never resolve) and message the caregiver | `/trusted-contact/dashboard`, `/alerts/*` |
 | `/contact/reports` | Trusted contact | Consent-scoped report types | `/elders/:id/reports` |
 | `/admin` | Admin | Live system health: database, telemetry, SMS configuration and deliveries, job heartbeats | `/admin/system-health` |
 | `/admin/users`, `/admin/relationships`, `/admin/devices` | Admin | Accounts; link caregivers and deactivate links; register/assign devices | `/admin/*` |

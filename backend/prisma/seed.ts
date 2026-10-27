@@ -169,6 +169,25 @@ async function main() {
   }
   if (relabelled.count) console.log(`  labelled ${relabelled.count} legacy demo reading(s) as simulated`);
 
+  // Test runs leave fall/SOS alerts open on the demo household, which buries any live alert.
+  // Close only this household's open alerts older than a day, with a note saying why.
+  const staleBefore = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const stale = await prisma.alert.findMany({
+    where: { elderId: elder.id, detectedAt: { lt: staleBefore }, status: { notIn: ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"] } },
+    select: { id: true },
+  });
+  if (stale.length) {
+    const ids = stale.map((a) => a.id);
+    await prisma.alert.updateMany({
+      where: { id: { in: ids } },
+      data: { status: "RESOLVED", resolvedAt: new Date(), resolutionNote: "Closed by the demo seed: stale test alert (older than 24 hours)." },
+    });
+    await prisma.alertTimelineEvent.createMany({
+      data: ids.map((alertId) => ({ alertId, eventType: "RESOLVED", message: "Closed by the demo seed: stale test alert (older than 24 hours)." })),
+    });
+    console.log(`  closed ${stale.length} stale demo alert(s)`);
+  }
+
   await prisma.medication.upsert({
     where: { id: DEMO_MEDICATION_ID },
     update: { elderId: elder.id },

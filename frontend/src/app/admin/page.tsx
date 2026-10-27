@@ -37,10 +37,11 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-page-heading text-neutral-900">System health</h1>
-          {data && <p className="text-caption text-neutral-500">Checked {formatDateTime(data.generatedAt)}</p>}
+          <p className="text-[14px] font-medium text-neutral-500">Operations</p>
+          <h1 className="text-[30px] font-bold leading-tight tracking-tight text-neutral-900 sm:text-[36px]">{data ? overallHeadline(data) : "System health"}</h1>
+          {data && <p className="mt-1 text-[14px] text-neutral-500">Live checks · {formatDateTime(data.generatedAt)}</p>}
         </div>
         <Button variant="secondary" size="sm" onClick={reload}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -171,19 +172,35 @@ export default function AdminDashboardPage() {
   );
 }
 
+function overallHeadline(h: SystemHealth): string {
+  const bad = [h.backend.status, h.database.status, h.telemetry.status, h.notifications.sms.status].filter((st) => toneFor(st) === "bad" || toneFor(st) === "warn").length;
+  return bad === 0 ? "All core systems operational" : `${bad} system${bad === 1 ? " needs" : "s need"} attention`;
+}
+
+const TILE_CHIP: Record<Tone, string> = {
+  ok: "bg-success-light text-success",
+  warn: "bg-warning-light text-warning",
+  bad: "bg-emergency-light text-emergency",
+  neutral: "bg-neutral-100 text-neutral-500",
+};
+
 function StatusTile({ label, status, icon: Icon, detail }: { label: string; status: string; icon: LucideIcon; detail: string }) {
-  const tone = TONE_CLASS[toneFor(status)];
+  const t = toneFor(status);
+  const tone = TONE_CLASS[t];
   return (
-    <Card padding="compact">
-      <div className="mb-2 flex items-center justify-between">
-        <span className="flex items-center gap-2 text-caption font-semibold text-neutral-600">
-          <Icon className="h-4 w-4 text-neutral-400" strokeWidth={2} aria-hidden="true" />
-          {label}
+    <Card padding="compact" className="relative overflow-hidden">
+      <div className="mb-4 flex items-center justify-between">
+        <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", TILE_CHIP[t])}>
+          <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
         </span>
-        <span className={cn("h-2 w-2 rounded-pill", tone.dot)} aria-hidden="true" />
+        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+          {t === "ok" && <span className={cn("absolute inline-flex h-full w-full animate-ping rounded-full opacity-50", tone.dot)} />}
+          <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", tone.dot)} />
+        </span>
       </div>
-      <p className={cn("text-stat-sm", tone.text)}>{status.replace(/_/g, " ")}</p>
-      <p className="text-caption text-neutral-500">{detail}</p>
+      <p className="text-[13px] font-semibold text-neutral-500">{label}</p>
+      <p className={cn("text-[22px] font-bold capitalize tracking-tight", tone.text)}>{status.replace(/_/g, " ").toLowerCase()}</p>
+      <p className="mt-0.5 text-[13px] text-neutral-500">{detail}</p>
     </Card>
   );
 }

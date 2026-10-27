@@ -129,16 +129,19 @@ await step("elder records a due dose with 'I took it'", async () => {
   await ctx.close();
 });
 
-await step("elder SOS requires confirmation and then shows the active state", async () => {
+await step("elder SOS requires confirmation, shows the active state, and \"I'm OK\" cancels it", async () => {
   const { page, ctx } = await session("elder");
   await page.goto(`${APP}/elder/emergency`);
   await page.getByRole("button", { name: /get help now/i }).click();
   await expect(page.getByText(/send a help request to your caregiver?/i)).toBeVisible();
-  await page.getByRole("button", { name: /cancel/i }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("button", { name: /get help now/i })).toBeVisible();
   await page.getByRole("button", { name: /get help now/i }).click();
   await page.getByRole("button", { name: /yes, send it/i }).click();
-  await expect(page.getByText(/help request is active/i)).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole("button", { name: /I'm OK — cancel help/i })).toBeVisible({ timeout: 10000 });
+  await page.getByRole("button", { name: /I'm OK — cancel help/i }).click();
+  await page.getByRole("button", { name: /yes, I'm OK/i }).click();
+  await expect(page.getByText(/everyone has been told you're OK/i)).toBeVisible({ timeout: 10000 });
   await ctx.close();
 });
 

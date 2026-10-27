@@ -20,21 +20,21 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, error, h
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-secondary font-medium text-neutral-700">
+      <label htmlFor={inputId} className="text-[14px] font-semibold text-neutral-700">
         {label}
       </label>
       <div className="relative">
-        {Icon && <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" strokeWidth={2} aria-hidden="true" />}
+        {Icon && <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-neutral-400" strokeWidth={2} aria-hidden="true" />}
         <input
           ref={ref}
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={cn(hintId, errorId) || undefined}
           className={cn(
-            "min-h-touch w-full rounded-md border bg-surface px-3 text-body text-neutral-900 placeholder:text-neutral-400",
-            "transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary",
+            "min-h-[48px] w-full rounded-xl border bg-surface px-3.5 text-body text-neutral-900 shadow-xs placeholder:text-neutral-400",
+            "transition-[border-color,box-shadow] duration-150 focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/15",
             "disabled:bg-neutral-50 disabled:text-neutral-400",
-            Icon && "pl-9",
+            Icon && "pl-10",
             error ? "border-emergency" : "border-neutral-200",
             className,
           )}

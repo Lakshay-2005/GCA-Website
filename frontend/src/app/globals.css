@@ -4,69 +4,105 @@
 
 /*
  * Design tokens (RGB channels so Tailwind opacity modifiers work).
- * Light theme: elder and trusted-contact experiences, auth pages.
- * Dark theme: caregiver and admin workspaces (set by RoleShell via data-theme).
+ * Every role follows the viewer's light/dark choice (ThemeProvider sets
+ * data-theme on <html>); data-role picks the typeface and scale.
  */
 :root {
-  --n-50: 248 250 252;
-  --n-100: 241 245 249;
-  --n-200: 226 232 240;
-  --n-300: 203 213 225;
-  --n-400: 148 163 184;
-  --n-500: 100 116 139;
-  --n-600: 71 85 105;
-  --n-700: 51 65 85;
-  --n-800: 30 41 59;
-  --n-900: 15 23 42;
+  --n-50: 247 246 243;
+  --n-100: 240 238 234;
+  --n-200: 229 226 220;
+  --n-300: 210 206 199;
+  --n-400: 163 158 150;
+  --n-500: 118 113 106;
+  --n-600: 87 83 77;
+  --n-700: 61 58 54;
+  --n-800: 38 36 33;
+  --n-900: 24 23 21;
   --surface: 255 255 255;
-  --primary-light: 219 234 254;
-  --success-light: 220 252 231;
-  --warning-light: 254 243 199;
-  --emergency-light: 254 226 226;
+  --surface-2: 251 250 248;
+
+  --primary: 79 70 229;
+  --primary-hover: 67 56 202;
+  --primary-light: 238 237 255;
+  --success: 21 128 61;
+  --success-light: 225 245 232;
+  --warning: 180 83 9;
+  --warning-light: 254 243 219;
+  --emergency: 220 38 38;
+  --emergency-hover: 185 28 28;
+  --emergency-light: 254 232 232;
+  --info: 3 105 161;
   --info-light: 224 242 254;
+
+  --ring-offset: 247 246 243;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --n-50: 10 15 26;
-  --n-100: 22 30 46;
-  --n-200: 38 49 68;
-  --n-300: 58 71 94;
-  --n-400: 110 125 148;
-  --n-500: 150 164 184;
-  --n-600: 178 190 206;
-  --n-700: 205 214 226;
-  --n-800: 226 232 240;
-  --n-900: 241 245 249;
-  --surface: 17 24 39;
-  --primary-light: 23 37 84;
-  --success-light: 6 46 30;
-  --warning-light: 66 41 6;
-  --emergency-light: 76 14 14;
-  --info-light: 8 47 73;
+  --n-50: 11 12 15;
+  --n-100: 22 24 29;
+  --n-200: 35 38 45;
+  --n-300: 52 56 65;
+  --n-400: 98 104 117;
+  --n-500: 140 146 158;
+  --n-600: 172 177 187;
+  --n-700: 205 209 216;
+  --n-800: 228 230 235;
+  --n-900: 245 246 248;
+  --surface: 18 20 24;
+  --surface-2: 24 26 31;
+
+  --primary: 129 140 248;
+  --primary-hover: 165 180 252;
+  --primary-light: 33 33 72;
+  --success: 74 222 128;
+  --success-light: 13 45 28;
+  --warning: 251 191 36;
+  --warning-light: 58 40 8;
+  --emergency: 248 113 113;
+  --emergency-hover: 252 165 165;
+  --emergency-light: 66 18 20;
+  --info: 56 189 248;
+  --info-light: 10 42 64;
+
+  --ring-offset: 11 12 15;
   color-scheme: dark;
 }
 
-/* Status text on dark surfaces needs lighter shades to keep WCAG AA contrast. */
-:root[data-theme="dark"] .text-primary { color: #60a5fa; }
-:root[data-theme="dark"] .text-success { color: #4ade80; }
-:root[data-theme="dark"] .text-warning { color: #fbbf24; }
-:root[data-theme="dark"] .text-emergency { color: #f87171; }
-:root[data-theme="dark"] .text-info { color: #38bdf8; }
-:root[data-theme="dark"] * { --tw-ring-offset-color: rgb(var(--n-50)); }
+/* Solid fills keep white text readable in both themes. */
+:root[data-theme="dark"] .bg-primary { background-color: rgb(99 102 241); }
+:root[data-theme="dark"] .bg-emergency { background-color: rgb(220 38 38); }
+:root[data-theme="dark"] .bg-success { background-color: rgb(22 163 74); }
+:root[data-theme="dark"] .bg-warning { background-color: rgb(217 119 6); }
+:root[data-theme="dark"] .hover\:bg-primary-hover:hover { background-color: rgb(79 70 229); }
+:root[data-theme="dark"] .hover\:bg-emergency-hover:hover { background-color: rgb(185 28 28); }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     @apply bg-neutral-50 text-neutral-900 antialiased;
-    font-family: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-ui), -apple-system, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior-y: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Elders and family get Nunito: rounded, warm and very readable at large sizes. */
+  html[data-role="ELDER"] body,
+  html[data-role="TRUSTED_CONTACT"] body {
+    font-family: var(--font-warm), var(--font-ui), -apple-system, "Segoe UI", sans-serif;
   }
 
   :focus-visible {
     @apply outline-none ring-2 ring-primary ring-offset-2;
+    --tw-ring-offset-color: rgb(var(--ring-offset));
+  }
+
+  ::selection {
+    background: rgb(var(--primary) / 0.22);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -77,4 +113,52 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+@layer components {
+  /* Frosted chrome for floating bars. */
+  .glass {
+    background-color: rgb(var(--surface) / 0.78);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* Tactile press feedback: quick scale-down, never a layout change. */
+  .pressable {
+    transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+  }
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@layer utilities {
+  .shimmer {
+    background: linear-gradient(90deg, rgb(var(--n-200)) 0%, rgb(var(--n-100)) 50%, rgb(var(--n-200)) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  .pulse-ring {
+    animation: pulse-ring 2.2s cubic-bezier(0.2, 0, 0, 1) infinite;
+  }
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(var(--emergency) / 0.45); }
+  70% { box-shadow: 0 0 0 18px rgb(var(--emergency) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--emergency) / 0); }
 }

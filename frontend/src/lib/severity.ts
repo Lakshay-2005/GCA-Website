@@ -57,4 +57,5 @@ export const DOSE_STATUS_META: Record<MedicationDoseStatus, { label: string; ico
   TAKEN: { label: "Taken", icon: CheckCircle2, badgeClass: "bg-success-light text-success" },
   DELAYED: { label: "Delayed", icon: Clock, badgeClass: "bg-warning-light text-warning" },
   MISSED: { label: "Missed", icon: XCircle, badgeClass: "bg-emergency-light text-emergency" },
+  SKIPPED: { label: "Skipped", icon: Ban, badgeClass: "bg-neutral-100 text-neutral-600" },
 };
