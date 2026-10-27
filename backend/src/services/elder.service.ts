@@ -287,6 +287,8 @@ export const ElderService = {
     });
     return relationships.map((r) => ({
       id: r.id,
+      // Consent is keyed by the contact's user id, not the relationship id.
+      userId: r.contactUser.id,
       name: r.contactUser.name,
       email: r.contactUser.email,
       phone: r.contactUser.phone,

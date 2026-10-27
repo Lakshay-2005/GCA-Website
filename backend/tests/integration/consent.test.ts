@@ -51,6 +51,23 @@ describe("trusted contact REST visibility", () => {
     expect(res.status).toBe(400);
   });
 
+  it("exposes the contact's user id so the consent UI grants to the right grantee", async () => {
+    const h = await makeHousehold();
+    const list = await request(app).get(`/api/v1/elders/${h.elder.id}/trusted-contacts`).set("Authorization", `Bearer ${h.caregiver.token}`);
+    expect(list.body.data[0].userId).toBe(h.contact.user.id);
+    const grant = await request(app)
+      .patch(`/api/v1/elders/${h.elder.id}/access`)
+      .set("Authorization", `Bearer ${h.caregiver.token}`)
+      .send({ granteeUserId: list.body.data[0].userId, updates: [{ category: "MEDICATION", isGranted: true }] });
+    expect(grant.status).toBe(200);
+    // The relationship id is not a valid grantee.
+    const wrong = await request(app)
+      .patch(`/api/v1/elders/${h.elder.id}/access`)
+      .set("Authorization", `Bearer ${h.caregiver.token}`)
+      .send({ granteeUserId: list.body.data[0].id, updates: [{ category: "MEDICATION", isGranted: true }] });
+    expect(wrong.status).toBe(400);
+  });
+
   it("admins cannot read elder clinical data", async () => {
     const h = await makeHousehold();
     const admin = await makeUser("ADMIN", "admin");

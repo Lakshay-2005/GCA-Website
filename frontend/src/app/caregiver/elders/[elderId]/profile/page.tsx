@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ApiClientError } from "@/lib/api/client";
 import { UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { ElderApi } from "@/lib/api/endpoints";
@@ -53,6 +54,7 @@ export default function CaregiverElderProfilePage({ params }: { params: { elderI
 
 function PersonalInfoCard({ elderId, elder, onSaved }: { elderId: string; elder: ElderSummary; onSaved: () => void }) {
   const [address, setAddress] = useState(elder.address ?? "");
+  const [timezone, setTimezone] = useState(elder.timezone ?? "Asia/Kolkata");
   const [medicalHistory, setMedicalHistory] = useState(elder.medicalHistory ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
@@ -60,11 +62,11 @@ function PersonalInfoCard({ elderId, elder, onSaved }: { elderId: string; elder:
   async function handleSave() {
     setIsSaving(true);
     try {
-      await ElderApi.update(elderId, { address, medicalHistory });
+      await ElderApi.update(elderId, { address, medicalHistory, timezone: timezone.trim() });
       showToast("Saved.", "success");
       onSaved();
-    } catch {
-      showToast("Could not save changes.", "error");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not save changes.", "error");
     } finally {
       setIsSaving(false);
     }
@@ -77,6 +79,12 @@ function PersonalInfoCard({ elderId, elder, onSaved }: { elderId: string; elder:
         <Input label="Name" value={elder.name} disabled />
         <Input label="Email" value={elder.email} disabled />
         <Input label="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <Input
+          label="Timezone (IANA)"
+          value={timezone}
+          onChange={(e) => setTimezone(e.target.value)}
+          hint="Medication times are interpreted in this timezone, e.g. Asia/Kolkata."
+        />
         <Textarea label="Medical History" value={medicalHistory} onChange={(e) => setMedicalHistory(e.target.value)} rows={4} />
         <Button variant="primary" onClick={handleSave} isLoading={isSaving} className="self-start">
           Save
@@ -90,14 +98,14 @@ function ContactRow({ elderId, contact, onChanged }: { elderId: string; contact:
   const { data: policy, reload: reloadPolicy } = useFetch<ConsentEntry[]>(() => ElderApi.getAccessPolicy(elderId), [elderId]);
   const { showToast } = useToast();
 
-  const contactConsents = policy?.filter((p) => p.granteeUserId === contact.id) ?? [];
+  const contactConsents = policy?.filter((p) => p.granteeUserId === contact.userId) ?? [];
 
   async function toggleCategory(category: ConsentEntry["category"], current: boolean) {
     try {
-      await ElderApi.updateAccessPolicy(elderId, contact.id, [{ category, isGranted: !current }]);
+      await ElderApi.updateAccessPolicy(elderId, contact.userId, [{ category, isGranted: !current }]);
       reloadPolicy();
-    } catch {
-      showToast("Could not update access.", "error");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not update access.", "error");
     }
   }
 

@@ -1,26 +1,14 @@
-# GCA Frontend
+# GCA frontend
 
-A mobile-first, responsive, installable Progressive Web App for the Geriatric Care Assistant,
-built with Next.js (App Router), TypeScript, and Tailwind CSS. Implements the four role-specific
-experiences (Elder, Caregiver, Trusted Contact, Platform Administrator) defined in
-[`../docs/11 Product Experience (UX) Design`](../docs) and
-[`../docs/13 UI Specifications`](../docs).
-
-## Requirements
-
-- Node.js 20+
-- The GCA backend running locally (or reachable) — see [`../backend/README.md`](../backend/README.md)
-
-## Setup
+Next.js 14 (App Router) PWA for the four GCA roles. Part of the GCA monorepo: see the [root README](../README.md) and [docs/](../docs/README.md).
 
 ```bash
-npm install
-cp .env.example .env.local
-# Defaults point at http://localhost:4000 — adjust if your backend runs elsewhere
-npm run dev   # http://localhost:3000
+cp .env.example .env.local   # NEXT_PUBLIC_API_BASE_URL / NEXT_PUBLIC_WS_URL (public values only)
+npm ci
+npm run dev                  # http://localhost:3000 (backend on :4000)
 ```
 
-Log in with any of the seeded demo accounts (see backend README) to explore each role.
+Deployment: Vercel project with **Root Directory `frontend`** ([docs/DEPLOYMENT.md](../docs/DEPLOYMENT.md)).
 
 ## Architecture
 
@@ -34,7 +22,7 @@ src/
 │   └── domain/              Domain components (TelemetryCard, EmergencyCard, MedicationCard, ...)
 ├── lib/
 │   ├── api/                 Typed REST client with automatic access-token refresh
-│   ├── auth/                  AuthContext + token storage
+│   ├── auth/                  AuthContext + token storage (access token in memory, rotating refresh token)
 │   ├── realtime/                Socket.IO client (application events only — never ThingSpeak)
 │   ├── navigation.ts             Role → nav item mapping
 │   └── severity.ts                 Central severity/status → color+icon+label mapping
@@ -44,9 +32,11 @@ src/
 
 ### Design system
 
-Colors, typography, spacing, and border radius are all defined as Tailwind tokens in
-`tailwind.config.ts`, sourced from `docs/12 Design System` — components consume tokens rather than
-arbitrary values. Emergency/severity states always render an icon **and** text alongside color
+Colors, typography, spacing, and border radius are defined as Tailwind tokens in
+`tailwind.config.ts` (origin: `docs/archive/design-specs/12 Design System`). Neutrals, surfaces and
+status tints are CSS variables in `src/app/globals.css`, so `RoleShell` can switch the caregiver and
+admin workspaces to a dark console (`data-theme="dark"` on `<html>`) while elder and trusted-contact
+screens stay light, using the same components. Emergency/severity states always render an icon **and** text alongside color
 (never color alone), per docs/12 §2.7.
 
 All iconography uses `lucide-react` — no emoji or unicode glyphs appear anywhere in the UI. Icon
@@ -82,4 +72,3 @@ arrive over WebSocket in real time via `useRealtimeEvent`.
   `NEXT_PUBLIC_*` variables are limited to the backend's public API/WebSocket URLs.
 - The backend remains the sole authority on authorization; client-side role routing
   (`RoleShell`) is a UX convenience only, not a security boundary.
-# GCA-frontend

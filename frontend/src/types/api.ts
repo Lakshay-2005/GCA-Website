@@ -230,7 +230,10 @@ export interface ConsentEntry {
 }
 
 export interface TrustedContactView {
+  /** Relationship id (used to remove the contact). */
   id: string;
+  /** The contact's user id (consent grantee). */
+  userId: string;
   name: string;
   email: string;
   phone: string | null;

@@ -1,77 +1,70 @@
-# Geriatric Care Assistant (GCA)
+# GCA — Geriatric Care Assistant
 
-A privacy-first elderly monitoring platform that enables caregivers and family members to monitor
-elders using wearable-device telemetry, emergency alerts, notification escalation, and bilingual
-(English/Hindi) voice interaction — while protecting user privacy.
+GCA is a care-support platform. A wearable (ESP8266 with an accelerometer, a pulse oximeter and a GSM module) reports possible falls and vitals. A web app then alerts the elder's caregiver and, if nobody responds within 60 seconds, the elder's trusted contacts. Elders, caregivers, trusted contacts and administrators each have their own interface and their own data permissions.
 
-This repository contains the full software platform: a mobile-first Progressive Web App frontend
-and a modular Node.js/Express backend, built against the architecture and product specifications in
-[`docs/`](./docs).
+> **GCA is a capstone project, not a medical device.** It does not diagnose. Its fall detection is a prototype threshold rule. Its alerts and notifications do not guarantee anyone's safety, and it does **not** contact emergency services.
 
-## Project Structure
+## Stack
+
+| Part | Technology |
+|---|---|
+| `frontend/` | Next.js 14 (App Router), TypeScript, Tailwind CSS, Socket.IO client, PWA |
+| `backend/` | Node.js 22, Express, TypeScript, Prisma, PostgreSQL, Socket.IO, zod, pino |
+| `firmware/` | PlatformIO, Arduino framework, ESP8266 (LoLin NodeMCU V3), MPU6500, MAX30100, SIM900A |
+| Telemetry | ThingSpeak (device writes; backend polls) |
+| SMS | Provider abstraction: mock (default), Exotel (optional), none |
+
+```
+Wearable ──▶ ThingSpeak ──▶ Backend (alert state machine, consent, jobs) ──▶ Web app (4 roles)
+   └─ SIM900A: one local SMS only if ThingSpeak can't be reached within 60 s
+```
+
+## Layout
 
 ```
 Website-GCA/
-├── docs/        Architecture Bible — source of truth for product, API, DB, security, hardware
-├── frontend/    Next.js (App Router) + TypeScript + Tailwind CSS PWA
-└── backend/     Node.js + Express + TypeScript + Prisma + PostgreSQL (Neon) REST API
+├── .github/workflows/ci.yml   CI: backend, frontend, firmware
+├── frontend/                  Next.js app (deploy root for the frontend)
+├── backend/                   Express API + workers + Prisma (deploy root for the backend)
+├── firmware/                  PlatformIO ESP8266 project
+├── loadtest/                  k6 script for staging
+└── docs/                      Guides (start at docs/README.md)
 ```
 
-Each has its own README with setup instructions: [`frontend/README.md`](./frontend/README.md),
-[`backend/README.md`](./backend/README.md).
+## Quick start (local)
 
-## Architecture at a Glance
+```bash
+# backend
+cd backend && cp .env.example .env    # set DATABASE_URL (a dev database) and the JWT secrets
+npm ci && npx prisma migrate deploy && npm run prisma:seed && npm run dev
 
-```
-Elder / Caregiver / Trusted Contact / Platform Administrator
-                        │
-                Frontend (Next.js PWA)
-                        │  REST + WebSocket
-                        ▼
-                Backend (Express API)
-          ┌─────────────┼─────────────┐
-          ▼             ▼             ▼
-     PostgreSQL     WebSocket    ThingSpeak Adapter
-      (Neon)      (Socket.IO)          │
-                                        ▼
-                              ESP8266 Wearable Prototype
-                        (MPU6500, MAX30100/30102, SIM900A)
+# frontend (new terminal)
+cd frontend && cp .env.example .env.local && npm ci && npm run dev   # http://localhost:3000
 ```
 
-- **Database**: PostgreSQL, hosted on [Neon](https://neon.tech). No local PostgreSQL install and no
-  Docker are required — see `backend/.env.example` for the `DATABASE_URL` format.
-- **Hardware telemetry**: the current ESP8266 prototype uploads heart rate, SpO₂, fall status, and
-  Wi-Fi RSSI to ThingSpeak approximately every 20 seconds (near-real-time, not continuous streaming).
-  The backend polls ThingSpeak through a dedicated adapter and normalizes the data — the frontend
-  never talks to ThingSpeak directly, and never sees ThingSpeak field numbers.
-- **Real-time application events** (alert creation/acknowledgement/escalation/resolution,
-  notifications, device status) are delivered over WebSocket, independent of the ~20s telemetry cadence.
-- **Voice**: a pluggable `VoiceProvider` interface on the backend, with the browser's Web Speech API
-  used for in-browser speech capture/playback. All voice intents route through the same
-  authenticated backend services as the rest of the app — voice never bypasses authorization.
+Demo accounts: `caregiver@gca.dev`, `elder@gca.dev`, `contact@gca.dev`, `admin@gca.dev`. These are for development only; see [LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
 
-## Getting Started
+Firmware: `cd firmware && pio run -e nodemcuv2` (see [FIRMWARE_SETUP.md](docs/FIRMWARE_SETUP.md)).
 
-1. Read [`docs/`](./docs) — it is the source of truth for every product, API, and security decision.
-2. Set up the backend: [`backend/README.md`](./backend/README.md) (requires a Neon PostgreSQL
-   connection string).
-3. Set up the frontend: [`frontend/README.md`](./frontend/README.md).
-4. See [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) for what is implemented today versus
-   what remains for future phases (algorithm integration, production voice provider, final hardware
-   escalation alignment).
+## Current capability (details in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md))
 
-## Security
+| Area | Status |
+|---|---|
+| Emergency escalation (60 s caregiver deadline → trusted contacts), acknowledge/resolve/false positive | Implemented and tested |
+| Consent-enforced data sharing (REST and realtime) | Implemented and tested |
+| Medication schedules (timezone-aware), reminders, reports | Implemented and tested |
+| ThingSpeak telemetry with fall deduplication | Implemented; real-channel validation pending |
+| SMS | Simulated by default; Exotel adapter built but not live-tested (provider and DLT approval pending) |
+| Firmware | Builds, logic unit-tested; **physical hardware testing pending** |
+| Voice assistant | Keyword-based (EN/partial HI) with typed fallback; no ML speech model |
+| Health baseline / anomaly model | Not implemented (no invented outputs) |
+| Deployment | Not configured yet; see [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Scale | One local load measurement only; no capacity guarantee |
 
-- Secrets (database credentials, JWT signing secrets, ThingSpeak keys) live only in
-  backend environment variables — never in frontend code or git history.
-- `.env.example` files document every required variable; real `.env` files are gitignored.
-- The backend is the sole authority for authentication, authorization, consent, and alert
-  escalation — the frontend never independently enforces security decisions.
+## Important limitations
+- A fall reaches someone only if the wearable is powered, worn and working, and has Wi-Fi or GSM coverage, and someone responds.
+- SMS states show what the provider confirmed. "Accepted" is not "delivered".
+- Simulated telemetry and SMS are always labelled as simulated.
 
-## Team
-
-- Prabhjot Singh (102303234)
-- Lakshay Mittal (102303910)
-- Anika Soni (102303912)
-- Rajdeep Singh Arora (102313002)
-- Ujjwal Kumar Azad (102317227)
+## Documentation
+[docs/README.md](docs/README.md) lists every guide: architecture, environment, ThingSpeak setup, SMS and escalation, firmware, database, security, deployment, testing, operations.
