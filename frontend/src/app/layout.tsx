@@ -6,17 +6,19 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Self-hosted at build time (no third-party font requests; fits the strict CSP).
-const inter = localFont({
-  src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
-  variable: "--font-inter",
-  weight: "100 900",
+// Plus Jakarta Sans: friendly but crisp, for the caregiver/admin consoles and sign-in.
+const jakarta = localFont({
+  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+  variable: "--font-ui",
+  weight: "200 800",
   display: "swap",
 });
 
-const atkinson = localFont({
-  src: "../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2",
-  variable: "--font-atkinson",
-  weight: "200 800",
+// Nunito: rounded, warm and highly readable at large sizes, for elders and family.
+const nunito = localFont({
+  src: "../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2",
+  variable: "--font-warm",
+  weight: "200 1000",
   display: "swap",
 });
 
@@ -41,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${atkinson.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${jakarta.variable} ${nunito.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

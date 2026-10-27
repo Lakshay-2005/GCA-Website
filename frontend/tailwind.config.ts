@@ -37,8 +37,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
-        elder: ["var(--font-atkinson)", "var(--font-inter)", "sans-serif"],
+        sans: ["var(--font-ui)", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        warm: ["var(--font-warm)", "var(--font-ui)", "sans-serif"],
       },
       fontSize: {
         display: ["32px", { lineHeight: "40px", fontWeight: "700", letterSpacing: "-0.02em" }],

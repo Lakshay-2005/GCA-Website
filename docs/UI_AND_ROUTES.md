@@ -5,7 +5,7 @@
   - Typography, spacing, radii and shadows are defined in `frontend/tailwind.config.ts`.
   - Neutrals, surfaces and status tints are CSS variables in `frontend/src/app/globals.css`, with lighter status text in dark mode to keep WCAG AA contrast.
 - **Themes.** Every role follows the viewer's choice of Light, Dark or Auto (device setting), stored per browser (`lib/theme.tsx`, applied before first paint to avoid a flash). The switch is in the sidebar, the phone header and every Profile page.
-- **Typefaces** (self-hosted with `next/font/local`, so no third-party requests under the CSP): Atkinson Hyperlegible Next for Elder and Trusted contact (`data-role` on `<html>`), Inter for Caregiver and Admin.
+- **Typefaces** (self-hosted with `next/font/local`, so no third-party requests under the CSP): Nunito (rounded, warm, highly readable at large sizes) for Elder and Trusted contact (`data-role` on `<html>`), Plus Jakarta Sans for Caregiver, Admin and sign-in.
 - **Navigation.**
   - Laptops (≥1024 px): sidebar with a sliding active indicator, live-update status, appearance switch and account card.
   - Phones and tablets: app shell with a frosted top bar (live-status dot, appearance, notifications, profile) and a floating tab bar clear of the home indicator.
