@@ -1,0 +1,62 @@
+#pragma once
+// GCA wearable configuration (non-secret). Secrets live in include/secrets.h (git-ignored).
+// Pins match the original prototype wiring (docs/reference/Hardware-Integration-redacted.docx).
+
+#ifndef GCA_FW_VERSION
+#define GCA_FW_VERSION "0.2.0"
+#endif
+
+// ── Pins (LoLin NodeMCU V3) ───────────────────────────────────────────────
+#define PIN_BUZZER D5
+// D3 is GPIO0, a boot-strap pin: the button must NOT be held while powering on,
+// or the ESP8266 enters flash mode. Kept to match the existing hardware.
+#define PIN_BUTTON D3
+#define PIN_SIM_RX D6  // ESP RX  <- SIM900A TX
+#define PIN_SIM_TX D7  // ESP TX  -> SIM900A RX (use a level shifter / divider: SIM900A is 5 V on some boards)
+#define PIN_I2C_SDA D2
+#define PIN_I2C_SCL D1
+
+// ── IMU (MPU6500; MPU6050 also accepted) ─────────────────────────────────
+#define IMU_I2C_ADDR 0x68
+// ±8 g full scale (4096 LSB/g). The original code ran at the ±2 g power-on default,
+// where each axis saturates at ~2 g and a 2.5 g resultant is barely reachable.
+#define IMU_ACCEL_FS_BITS 0x10  // ACCEL_CONFIG[4:3] = 2 -> ±8 g
+#define IMU_LSB_PER_G 4096.0f
+#define IMU_SAMPLE_INTERVAL_MS 10  // 100 Hz
+
+// ── Fall detection (prototype threshold rule — tune on real hardware) ────
+#define FALL_THRESHOLD_G 2.5f     // resultant |a| above this starts an event
+#define FALL_MIN_REARM_MS 3000    // same impact for at least this long
+#define FALL_SETTLE_BAND_G 0.35f  // "at rest" = 1 g ± this
+#define FALL_SETTLE_MS 1500       // must be at rest this long before re-arming
+
+// ── Pulse oximeter ───────────────────────────────────────────────────────
+// MAX30100 is supported via oxullo/MAX30100lib. A MAX30102 needs a different
+// driver; build with -D GCA_PULSE_SENSOR_NONE to report vitals as unavailable.
+#define POX_IR_LED_CURRENT MAX30100_LED_CURR_7_6MA
+
+// ── Buzzer / button ──────────────────────────────────────────────────────
+#define BUZZER_DURATION_MS 10000UL  // 10 seconds (the original 100000 was 100 s)
+#define BUTTON_DEBOUNCE_MS 50
+
+// ── ThingSpeak ───────────────────────────────────────────────────────────
+// Free ThingSpeak accounts accept one update per 15 s per channel; faster
+// updates are rejected (response body "0").
+#define THINGSPEAK_HOST "api.thingspeak.com"
+#define UPLOAD_INTERVAL_MS 20000UL
+#define UPLOAD_MIN_SPACING_MS 15500UL  // never faster than ThingSpeak allows, even for a fall
+#define HTTP_TIMEOUT_MS 4000
+#define WIFI_RETRY_INTERVAL_MS 10000UL
+
+// ── Local GSM fallback ───────────────────────────────────────────────────
+// If ThingSpeak has not confirmed an upload carrying a fall event within this
+// window, the wearable sends ONE local SMS for that event via the SIM900A.
+#define FALLBACK_AFTER_MS 60000UL
+#define FALLBACK_MAX_SMS_ATTEMPTS 2
+#define SIM_BAUD 9600
+#define SIM_CMD_TIMEOUT_MS 5000
+#define SIM_PROMPT_TIMEOUT_MS 10000
+#define SIM_SEND_TIMEOUT_MS 60000
+
+// ── Diagnostics ──────────────────────────────────────────────────────────
+#define STATUS_PRINT_INTERVAL_MS 2000UL
