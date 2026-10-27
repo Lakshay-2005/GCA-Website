@@ -19,15 +19,22 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>, deps: unknown[]
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
+  const hasData = useRef(false);
+
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
+    // Background refreshes (e.g. realtime-triggered reloads) keep showing the current data
+    // instead of flashing a skeleton; only the first load shows the loading state.
+    if (!hasData.current) setIsLoading(true);
     setError(null);
 
     fetcherRef
       .current()
       .then((res) => {
-        if (!cancelled) setData(res.data);
+        if (!cancelled) {
+          hasData.current = true;
+          setData(res.data);
+        }
       })
       .catch((err) => {
         if (cancelled) return;

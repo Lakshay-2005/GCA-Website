@@ -16,7 +16,7 @@ export function ChartContainer({ title, points, unit = "", color = "#2563EB" }: 
 
   if (values.length === 0) {
     return (
-      <div className="rounded-card border border-neutral-200 bg-white p-4">
+      <div className="rounded-card border border-neutral-200 bg-surface p-4">
         <p className="text-card-heading text-neutral-900">{title}</p>
         <p className="mt-2 text-secondary text-neutral-500">No data available for this period.</p>
       </div>
@@ -41,7 +41,7 @@ export function ChartContainer({ title, points, unit = "", color = "#2563EB" }: 
     .join(" ");
 
   return (
-    <div className="rounded-card border border-neutral-200 bg-white p-4">
+    <div className="rounded-card border border-neutral-200 bg-surface p-4">
       <p className="text-card-heading text-neutral-900">{title}</p>
       <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 h-20 w-full" role="img" aria-label={`${title} trend chart`}>
         <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />

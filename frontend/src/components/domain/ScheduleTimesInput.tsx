@@ -52,7 +52,7 @@ export function ScheduleTimesInput({ value, onChange }: { value: string[]; onCha
           type="time"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="min-h-touch rounded-md border border-neutral-200 bg-white px-3 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+          className="min-h-touch rounded-md border border-neutral-200 bg-surface px-3 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
         />
         <Button type="button" variant="secondary" size="sm" onClick={addTime}>
           <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />

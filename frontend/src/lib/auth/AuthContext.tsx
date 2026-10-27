@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useRouter } from "next/navigation";
 import { tokenStore } from "./tokenStore";
 import { AuthApi } from "../api/endpoints";
+import { tryRefresh } from "../api/client";
 import { disconnectSocket } from "../realtime/socket";
 import type { PublicUser, UserRole } from "@/types/api";
 
@@ -31,7 +32,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   const refreshUser = useCallback(async () => {
-    if (!tokenStore.getAccessToken()) {
+    // The access token lives in memory only, so after a reload we restore the
+    // session from the refresh token before asking who the user is.
+    if (!tokenStore.getAccessToken() && !(tokenStore.getRefreshToken() && (await tryRefresh()))) {
+      tokenStore.clear();
       setUser(null);
       setIsLoading(false);
       return;
@@ -80,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     disconnectSocket();
     setUser(null);
     router.push("/login");
+    router.refresh();
   }, [router]);
 
   return (

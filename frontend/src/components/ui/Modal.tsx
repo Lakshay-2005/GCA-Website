@@ -59,7 +59,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 p-0 backdrop-blur-[2px] duration-150 animate-in fade-in sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 backdrop-blur-[2px] duration-150 animate-in fade-in sm:items-center sm:p-4"
       role="presentation"
       onClick={onClose}
     >
@@ -69,7 +69,7 @@ export function Modal({ isOpen, onClose, title, children, footer }: ModalProps) 
         aria-modal="true"
         aria-labelledby="modal-title"
         tabIndex={-1}
-        className="w-full max-w-md rounded-t-container border border-neutral-200 bg-white p-6 shadow-modal duration-200 animate-in slide-in-from-bottom-4 focus:outline-none sm:rounded-container sm:slide-in-from-bottom-2 sm:zoom-in-95"
+        className="w-full max-w-md rounded-t-container border border-neutral-200 bg-surface p-6 shadow-modal duration-200 animate-in slide-in-from-bottom-4 focus:outline-none sm:rounded-container sm:slide-in-from-bottom-2 sm:zoom-in-95"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">

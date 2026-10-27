@@ -1,33 +1,28 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { CheckCheck, CheckCircle2, Circle, History, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCheck, CheckCircle2, Users, XCircle } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
-import { AlertApi } from "@/lib/api/endpoints";
+import { AlertApi, EmergencyApi } from "@/lib/api/endpoints";
+import { ApiClientError } from "@/lib/api/client";
 import { AsyncView } from "@/components/ui/AsyncView";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { SeverityBadge } from "@/components/ui/StatusIndicator";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
+import { AlertTimeline, DeliveryList, EscalationPanel } from "@/components/domain/AlertEscalation";
 import { formatDateTime } from "@/lib/utils";
-import type { Alert, AlertTimelineEvent, EscalationTier } from "@/types/api";
-
-const TIERS: { tier: EscalationTier; label: string }[] = [
-  { tier: "TIER_1_SOURCE", label: "Event Detected" },
-  { tier: "TIER_2_CAREGIVER", label: "Caregiver" },
-  { tier: "TIER_3_TRUSTED_CONTACT", label: "Trusted Contact" },
-  { tier: "TIER_4_EMERGENCY_SERVICES", label: "Emergency Services" },
-];
-const TIER_ORDER: EscalationTier[] = TIERS.map((t) => t.tier);
+import type { Alert, AlertDelivery, AlertTimelineEvent } from "@/types/api";
 
 /** docs/13 §20-21, docs/14 §15 Alert Details with escalation visibility and required actions. */
 export default function CaregiverAlertDetailsPage({ params }: { params: { alertId: string } }) {
   const { alertId } = params;
   const { data: alert, isLoading, error, reload } = useFetch<Alert>(() => AlertApi.get(alertId), [alertId]);
   const { data: timeline, reload: reloadTimeline } = useFetch<AlertTimelineEvent[]>(() => AlertApi.timeline(alertId), [alertId]);
+  const { data: deliveries, reload: reloadDeliveries } = useFetch<AlertDelivery[]>(() => AlertApi.deliveries(alertId), [alertId]);
   const { showToast } = useToast();
   const [isResolveOpen, setIsResolveOpen] = useState(false);
   const [isFalsePositiveOpen, setIsFalsePositiveOpen] = useState(false);
@@ -35,24 +30,43 @@ export default function CaregiverAlertDetailsPage({ params }: { params: { alertI
   const refreshAll = useCallback(() => {
     reload();
     reloadTimeline();
-  }, [reload, reloadTimeline]);
+    reloadDeliveries();
+  }, [reload, reloadTimeline, reloadDeliveries]);
+  const [busy, setBusy] = useState<"ack" | "escalate" | null>(null);
 
   useRealtimeEvent("alert.acknowledged", refreshAll);
   useRealtimeEvent("alert.escalated", refreshAll);
   useRealtimeEvent("alert.resolved", refreshAll);
   useRealtimeEvent("alert.updated", refreshAll);
+  useRealtimeEvent("delivery.updated", refreshAll);
 
   async function handleAcknowledge() {
+    setBusy("ack");
     try {
       await AlertApi.acknowledge(alertId);
-      showToast("Alert acknowledged.", "success");
+      showToast("Acknowledged. The alert stays open until you resolve it.", "success");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not acknowledge the alert.", "error");
+    } finally {
+      setBusy(null);
       refreshAll();
-    } catch {
-      showToast("Could not acknowledge alert.", "error");
     }
   }
 
-  const isClosed = alert && ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"].includes(alert.status);
+  async function handleEscalate(emergencyId: string) {
+    setBusy("escalate");
+    try {
+      await EmergencyApi.escalate(emergencyId);
+      showToast("Trusted contacts are being notified.", "success");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not escalate.", "error");
+    } finally {
+      setBusy(null);
+      refreshAll();
+    }
+  }
+
+  const isClosed = Boolean(alert && ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"].includes(alert.status));
 
   return (
     <div className="flex flex-col gap-5">
@@ -65,41 +79,34 @@ export default function CaregiverAlertDetailsPage({ params }: { params: { alertI
             </div>
 
             <Card>
-              <div className="grid grid-cols-2 gap-3 text-secondary text-neutral-700">
-                <p>
-                  Status: <span className="font-medium text-neutral-900">{alertData.status.replace(/_/g, " ")}</span>
-                </p>
-                <p>Detected: {formatDateTime(alertData.detectedAt)}</p>
-                {alertData.acknowledgedAt && <p>Acknowledged: {formatDateTime(alertData.acknowledgedAt)}</p>}
-                {alertData.resolvedAt && <p>Resolved: {formatDateTime(alertData.resolvedAt)}</p>}
-              </div>
-            </Card>
-
-            {alertData.severity === "EMERGENCY" && (
-              <Card>
-                <CardHeader title="Escalation Status" icon={ShieldCheck} />
-                <div className="flex flex-col gap-2.5">
-                  {TIERS.map((tierInfo, idx) => {
-                    const currentIdx = TIER_ORDER.indexOf(alertData.currentEscalationTier);
-                    const reached = idx <= currentIdx;
-                    const StepIcon = reached ? CheckCircle2 : Circle;
-                    return (
-                      <div key={tierInfo.tier} className="flex items-center gap-2.5 text-secondary">
-                        <StepIcon className={reached ? "h-4 w-4 text-success" : "h-4 w-4 text-neutral-300"} strokeWidth={2} aria-hidden="true" />
-                        <span className={reached ? "font-medium text-neutral-900" : "text-neutral-400"}>{tierInfo.label}</span>
-                      </div>
-                    );
-                  })}
+              <dl className="grid grid-cols-1 gap-3 text-secondary sm:grid-cols-3">
+                <div>
+                  <dt className="text-caption text-neutral-500">Elder</dt>
+                  <dd className="font-medium text-neutral-900">{alertData.elder?.user.name ?? "—"}</dd>
                 </div>
-              </Card>
-            )}
+                <div>
+                  <dt className="text-caption text-neutral-500">Status</dt>
+                  <dd className="font-medium text-neutral-900">{alertData.status.replace(/_/g, " ")}</dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-neutral-500">Detected</dt>
+                  <dd className="text-neutral-900">{formatDateTime(alertData.detectedAt)}</dd>
+                </div>
+              </dl>
+            </Card>
 
             {!isClosed && (
               <div className="flex flex-wrap gap-3">
-                {alertData.status !== "ACKNOWLEDGED" && (
-                  <Button variant="primary" onClick={handleAcknowledge}>
+                {!alertData.acknowledgedAt && (
+                  <Button variant="primary" onClick={handleAcknowledge} isLoading={busy === "ack"}>
                     <CheckCheck className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                    I Have Got This
+                    Acknowledge — I am responding
+                  </Button>
+                )}
+                {alertData.emergency && !alertData.trustedContactNotifiedAt && (
+                  <Button variant="secondary" onClick={() => handleEscalate(alertData.emergency!.id)} isLoading={busy === "escalate"}>
+                    <Users className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    Notify trusted contacts now
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => setIsResolveOpen(true)}>
@@ -108,22 +115,18 @@ export default function CaregiverAlertDetailsPage({ params }: { params: { alertI
                 </Button>
                 <Button variant="destructive" onClick={() => setIsFalsePositiveOpen(true)}>
                   <XCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  Mark False Positive
+                  Mark false positive
                 </Button>
               </div>
             )}
 
-            <Card>
-              <CardHeader title="Timeline" icon={History} />
-              <div className="flex flex-col gap-3">
-                {timeline?.map((event) => (
-                  <div key={event.id} className="border-l-2 border-neutral-200 pl-3">
-                    <p className="text-caption text-neutral-400">{formatDateTime(event.createdAt)}</p>
-                    <p className="text-body text-neutral-800">{event.message}</p>
-                  </div>
-                ))}
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+              <div className="flex flex-col gap-5">
+                <EscalationPanel alert={alertData} />
+                <DeliveryList deliveries={deliveries ?? []} />
               </div>
-            </Card>
+              <AlertTimeline events={timeline} />
+            </div>
 
             <ResolveModal alertId={alertId} isOpen={isResolveOpen} onClose={() => setIsResolveOpen(false)} onDone={refreshAll} />
             <FalsePositiveModal alertId={alertId} isOpen={isFalsePositiveOpen} onClose={() => setIsFalsePositiveOpen(false)} onDone={refreshAll} />
@@ -144,8 +147,8 @@ function ResolveModal({ alertId, isOpen, onClose, onDone }: { alertId: string; i
       showToast("Alert resolved.", "success");
       onDone();
       onClose();
-    } catch {
-      showToast("Could not resolve alert.", "error");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not resolve alert.", "error");
     }
   }
 
@@ -180,8 +183,8 @@ function FalsePositiveModal({ alertId, isOpen, onClose, onDone }: { alertId: str
       showToast("Marked as false positive.", "success");
       onDone();
       onClose();
-    } catch {
-      showToast("Could not update alert.", "error");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not update alert.", "error");
     }
   }
 

@@ -8,8 +8,12 @@ import { ApiClientError } from "@/lib/api/client";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
-import { cn } from "@/lib/utils";
-import type { VoiceLanguage } from "@/types/api";
+import { cn, formatDateTime } from "@/lib/utils";
+import { useOwnElderId } from "@/hooks/useOwnElderId";
+import { useFetch } from "@/hooks/useFetch";
+import { ReminderApi } from "@/lib/api/endpoints";
+import { useToast } from "@/components/ui/Toast";
+import type { Reminder, VoiceLanguage } from "@/types/api";
 
 type VoiceUiState = "IDLE" | "LISTENING" | "PROCESSING" | "RESPONDING" | "ERROR";
 
@@ -24,6 +28,8 @@ export default function ElderVoicePage() {
   const [transcript, setTranscript] = useState("");
   const [response, setResponse] = useState("");
   const [manualText, setManualText] = useState("");
+  const [reminderKey, setReminderKey] = useState(0);
+  const { elderId } = useOwnElderId();
 
   const { isSupported, isListening, listen, stop } = useSpeechRecognition(language);
   const { speak } = useSpeechSynthesis();
@@ -34,6 +40,7 @@ export default function ElderVoicePage() {
     try {
       const { data } = await VoiceApi.process({ text, language });
       setResponse(data.response);
+      if (data.intent === "SET_REMINDER") setReminderKey((k) => k + 1);
       setState("RESPONDING");
       speak(data.response, language);
     } catch (err) {
@@ -60,7 +67,7 @@ export default function ElderVoicePage() {
     <div className="mx-auto flex max-w-lg flex-col items-center gap-6 text-center">
       <h1 className="text-elder-heading text-neutral-900">Voice Assistant</h1>
 
-      <div className="inline-flex rounded-pill border border-neutral-200 bg-white p-1 shadow-xs">
+      <div className="inline-flex rounded-pill border border-neutral-200 bg-surface p-1 shadow-xs">
         <button
           onClick={() => setLanguage("EN")}
           className={cn(
@@ -96,22 +103,29 @@ export default function ElderVoicePage() {
           </button>
         </div>
       ) : (
-        <Card className="w-full">
-          <p className="text-secondary text-neutral-600">Voice input is not supported in this browser. Type your question instead.</p>
-          <form
+        <p className="text-secondary text-neutral-600">Voice input is not supported in this browser. Type your question below instead.</p>
+      )}
+
+      <Card className="w-full text-left">
+        <form
             className="mt-3 flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (manualText.trim()) void handleUtterance(manualText.trim());
             }}
           >
-            <Input label="Your message" className="flex-1" value={manualText} onChange={(e) => setManualText(e.target.value)} />
-            <Button type="submit" variant="primary" className="self-end">
+            <Input
+              label="Or type your question"
+              placeholder={language === "HI" ? "उदाहरण: मेरा ऑक्सीजन स्तर" : "e.g. remind me at 5 pm to call Anika"}
+              className="flex-1"
+              value={manualText}
+              onChange={(e) => setManualText(e.target.value)}
+            />
+            <Button type="submit" variant="primary" className="self-end" disabled={!manualText.trim() || state === "PROCESSING"}>
               Send
             </Button>
           </form>
-        </Card>
-      )}
+      </Card>
 
       <p className="text-elder-body font-medium text-neutral-600">
         {state === "IDLE" && "Tap to speak"}
@@ -127,6 +141,8 @@ export default function ElderVoicePage() {
         </Card>
       )}
 
+      {elderId && <RemindersCard elderId={elderId} refreshKey={reminderKey} />}
+
       {response && (
         <Card className="w-full text-left">
           <p className="flex items-center gap-1.5 text-caption font-semibold uppercase tracking-wide text-primary">
@@ -137,5 +153,78 @@ export default function ElderVoicePage() {
         </Card>
       )}
     </div>
+  );
+}
+
+/**
+ * Typed reminder form + list. Reminders are saved by the backend and delivered
+ * as in-app notifications when due; the list shows what is actually stored.
+ */
+function RemindersCard({ elderId, refreshKey }: { elderId: string; refreshKey: number }) {
+  const { data, reload } = useFetch<Reminder[]>(() => ReminderApi.list(elderId), [elderId, refreshKey]);
+  const [text, setText] = useState("");
+  const [when, setWhen] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { showToast } = useToast();
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim() || !when) return;
+    setSaving(true);
+    try {
+      await ReminderApi.create(elderId, { text: text.trim(), dueAt: new Date(when).toISOString() });
+      setText("");
+      setWhen("");
+      showToast("Reminder saved.", "success");
+      reload();
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not save the reminder.", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function cancel(id: string) {
+    try {
+      await ReminderApi.cancel(id);
+      reload();
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not cancel.", "error");
+    }
+  }
+
+  const pending = (data ?? []).filter((r) => r.status === "PENDING");
+
+  return (
+    <Card className="w-full text-left">
+      <h2 className="text-card-heading text-neutral-900">My reminders</h2>
+      <form onSubmit={save} className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+        <Input label="Remind me to" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} />
+        <Input label="When" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+        <Button type="submit" isLoading={saving} disabled={!text.trim() || !when}>
+          Save
+        </Button>
+      </form>
+      {pending.length === 0 ? (
+        <p className="mt-3 text-secondary text-neutral-500">No upcoming reminders.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-neutral-100">
+          {pending.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+              <div>
+                <p className="text-body text-neutral-900">{r.text}</p>
+                <p className="text-caption text-neutral-500">
+                  {formatDateTime(r.dueAt)}
+                  {r.source === "VOICE" && " · created by voice"}
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => void cancel(r.id)} aria-label={`Cancel reminder: ${r.text}`}>
+                Cancel
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

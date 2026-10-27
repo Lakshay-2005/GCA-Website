@@ -30,7 +30,7 @@ export function NotificationItem({ notification, onClick }: { notification: AppN
       onClick={onClick}
       className={cn(
         "flex w-full min-h-touch items-start gap-3 rounded-card border px-4 py-3.5 text-left transition-colors",
-        notification.isRead ? "border-neutral-200 bg-white hover:bg-neutral-50" : "border-primary/20 bg-primary-light/40 hover:bg-primary-light/60",
+        notification.isRead ? "border-neutral-200 bg-surface hover:bg-neutral-50" : "border-primary/20 bg-primary-light/40 hover:bg-primary-light/60",
       )}
     >
       <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-pill", meta.badgeClass)}>

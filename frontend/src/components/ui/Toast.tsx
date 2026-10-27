@@ -17,9 +17,9 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const VARIANT_CONFIG: Record<ToastMessage["variant"], { className: string; icon: typeof CheckCircle2 }> = {
-  success: { className: "bg-neutral-900 text-white", icon: CheckCircle2 },
+  success: { className: "bg-ink text-white", icon: CheckCircle2 },
   error: { className: "bg-emergency text-white", icon: OctagonAlert },
-  info: { className: "bg-neutral-900 text-white", icon: Info },
+  info: { className: "bg-ink text-white", icon: Info },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

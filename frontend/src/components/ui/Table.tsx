@@ -43,7 +43,7 @@ export function Table<T>({ columns, rows, rowKey }: TableProps<T>) {
 
       <div className="flex flex-col gap-3 sm:hidden">
         {rows.map((row) => (
-          <div key={rowKey(row)} className="rounded-card border border-neutral-200 bg-white p-4">
+          <div key={rowKey(row)} className="rounded-card border border-neutral-200 bg-surface p-4">
             {columns.map((col) => (
               <div key={col.key} className="flex justify-between gap-2 py-1 text-secondary">
                 <span className="text-neutral-500">{col.header}</span>

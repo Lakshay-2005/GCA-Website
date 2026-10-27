@@ -3,6 +3,7 @@ import type {
   AdminDeviceView,
   AdminUserView,
   Alert,
+  AlertDelivery,
   AlertTimelineEvent,
   AppNotification,
   AuditLogEntry,
@@ -16,7 +17,10 @@ import type {
   Medication,
   MedicationHistory,
   PublicUser,
+  Reminder,
   ReportRecord,
+  ReportSummary,
+  ReportType,
   SystemConfiguration,
   SystemHealth,
   TrustedContactDashboardEntry,
@@ -67,7 +71,7 @@ export const DeviceApi = {
   list: () => apiClient.get<DeviceView[]>("/devices"),
   get: (deviceId: string) => apiClient.get<DeviceView>(`/devices/${deviceId}`),
   register: (input: { deviceIdentifier: string; firmwareVersion?: string }) => apiClient.post<DeviceView>("/devices", input),
-  assign: (deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string } }) =>
+  assign: (deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string; readApiKey?: string } }) =>
     apiClient.post<DeviceView>(`/devices/${deviceId}/assign`, input),
   unassign: (deviceId: string) => apiClient.post<DeviceView>(`/devices/${deviceId}/unassign`),
   update: (deviceId: string, input: { firmwareVersion?: string }) => apiClient.patch<DeviceView>(`/devices/${deviceId}`, input),
@@ -81,18 +85,20 @@ export const DeviceApi = {
 };
 
 export const AlertApi = {
-  list: (params: { elderId?: string; status?: string; severity?: string; type?: string; page?: number; limit?: number }) =>
+  list: (params: { elderId?: string; status?: string; severity?: string; type?: string; open?: boolean; page?: number; limit?: number }) =>
     apiClient.get<Alert[]>("/alerts", params),
   get: (alertId: string) => apiClient.get<Alert>(`/alerts/${alertId}`),
   acknowledge: (alertId: string) => apiClient.post<Alert>(`/alerts/${alertId}/acknowledge`),
   resolve: (alertId: string, resolutionNote?: string) => apiClient.post<Alert>(`/alerts/${alertId}/resolve`, { resolutionNote }),
   falsePositive: (alertId: string, reason?: string) => apiClient.post<Alert>(`/alerts/${alertId}/false-positive`, { reason }),
   timeline: (alertId: string) => apiClient.get<AlertTimelineEvent[]>(`/alerts/${alertId}/timeline`),
+  deliveries: (alertId: string) => apiClient.get<AlertDelivery[]>(`/alerts/${alertId}/deliveries`),
 };
 
 export const EmergencyApi = {
   triggerSos: (elderId?: string) => apiClient.post<Alert>("/emergencies/sos", { elderId, source: "WEB_SOS" }),
   getActive: (elderId: string) => apiClient.get<Alert | null>(`/elders/${elderId}/emergency`),
+  escalate: (emergencyId: string) => apiClient.post<Alert>(`/emergencies/${emergencyId}/escalate`),
 };
 
 export const MedicationApi = {
@@ -112,8 +118,17 @@ export const NotificationApi = {
 };
 
 export const ReportApi = {
-  listForElder: (elderId: string, params?: { from?: string; to?: string }) => apiClient.get<ReportRecord[]>(`/elders/${elderId}/reports`, params),
+  /** Lists stored reports (never generates). meta.availableTypes lists what the viewer may open/generate. */
+  listForElder: (elderId: string, params?: { type?: ReportType; page?: number; limit?: number }) =>
+    apiClient.get<ReportSummary[]>(`/elders/${elderId}/reports`, params),
+  generate: (elderId: string, input: { type: ReportType; from?: string; to?: string }) => apiClient.post<ReportRecord>(`/elders/${elderId}/reports`, input),
   get: (reportId: string) => apiClient.get<ReportRecord>(`/reports/${reportId}`),
+};
+
+export const ReminderApi = {
+  list: (elderId: string) => apiClient.get<Reminder[]>(`/elders/${elderId}/reminders`),
+  create: (elderId: string, input: { text: string; dueAt: string }) => apiClient.post<Reminder>(`/elders/${elderId}/reminders`, input),
+  cancel: (reminderId: string) => apiClient.post<Reminder>(`/reminders/${reminderId}/cancel`),
 };
 
 export const VoiceApi = {

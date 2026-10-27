@@ -27,6 +27,7 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
   const { showToast } = useToast();
   const [elderId, setElderId] = useState("");
   const [channelId, setChannelId] = useState("");
+  const [readApiKey, setReadApiKey] = useState("");
   const [isAssigning, setIsAssigning] = useState(false);
   const [unassignOpen, setUnassignOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -35,7 +36,11 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
   async function handleAssign() {
     setIsAssigning(true);
     try {
-      await DeviceApi.assign(deviceId, { elderId, telemetrySource: { type: "THINGSPEAK", channelId } });
+      await DeviceApi.assign(deviceId, {
+        elderId,
+        telemetrySource: { type: "THINGSPEAK", channelId: channelId.trim(), ...(readApiKey.trim() ? { readApiKey: readApiKey.trim() } : {}) },
+      });
+      setReadApiKey("");
       showToast("Device assigned.", "success");
       reload();
     } catch (err) {
@@ -79,8 +84,28 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
                 </p>
                 <p>Last telemetry: {timeAgo(deviceData.lastTelemetryAt)}</p>
                 <p>Firmware: {deviceData.firmwareVersion ?? "—"}</p>
-                <p>Elder: {deviceData.elderId ?? "Unassigned"}</p>
+                <p>Elder: {elders?.find((e) => e.id === deviceData.elderId)?.name ?? (deviceData.elderId ? "Linked elder" : "Unassigned")}</p>
+                {deviceData.lastTelemetrySimulated && <p className="col-span-2 font-medium text-info">Latest reading is SIMULATED (development mode).</p>}
               </div>
+
+              {deviceData.telemetrySource && (
+                <div className="mt-4 grid grid-cols-1 gap-2 border-t border-neutral-100 pt-4 text-secondary text-neutral-700 sm:grid-cols-2">
+                  <p>
+                    ThingSpeak channel: <span className="font-mono text-neutral-900">{deviceData.telemetrySource.channelId}</span>
+                  </p>
+                  <p>Read key: {deviceData.telemetrySource.hasReadApiKey ? "configured (hidden)" : "none (public channel or global key)"}</p>
+                  <p>
+                    Last poll: {deviceData.telemetrySource.lastPolledAt ? timeAgo(deviceData.telemetrySource.lastPolledAt) : "never"}
+                    {deviceData.telemetrySource.lastPollStatus && ` · ${deviceData.telemetrySource.lastPollStatus.replace(/_/g, " ")}`}
+                  </p>
+                  <p>Polling mode: {deviceData.telemetryMode === "mock" ? "mock (simulated data)" : "ThingSpeak"}</p>
+                  {deviceData.telemetrySource.lastPollError && (
+                    <p role="alert" className="col-span-full text-warning">
+                      {deviceData.telemetrySource.lastPollError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
                 <Button variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
@@ -119,8 +144,24 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
                     onChange={(e) => setElderId(e.target.value)}
                     options={[{ value: "", label: "Select an elder" }, ...(elders?.map((e) => ({ value: e.id, label: e.name })) ?? [])]}
                   />
-                  <Input label="ThingSpeak Channel ID" required value={channelId} onChange={(e) => setChannelId(e.target.value)} />
-                  <Button variant="primary" onClick={handleAssign} isLoading={isAssigning} disabled={!elderId || !channelId} className="self-start">
+                  <Input
+                    label="ThingSpeak channel ID"
+                    required
+                    inputMode="numeric"
+                    value={channelId}
+                    onChange={(e) => setChannelId(e.target.value)}
+                    hint="The numeric ID shown on the channel page (not an API key)."
+                    error={channelId && deviceData.telemetryMode === "thingspeak" && !/^\d+$/.test(channelId.trim()) ? "Channel IDs are numbers." : undefined}
+                  />
+                  <Input
+                    label="Read API key (private channels only)"
+                    type="password"
+                    autoComplete="off"
+                    value={readApiKey}
+                    onChange={(e) => setReadApiKey(e.target.value)}
+                    hint="Stored on the server and never shown again. Never enter the device WRITE key here."
+                  />
+                  <Button variant="primary" onClick={handleAssign} isLoading={isAssigning} disabled={!elderId || !channelId.trim()} className="self-start">
                     Assign Device
                   </Button>
                 </div>
@@ -261,7 +302,11 @@ function SimulateTelemetryCard({ deviceId, onApplied }: { deviceId: string; onAp
 
   return (
     <Card>
-      <CardHeader title="Simulate Telemetry" icon={FlaskConical} subtitle="Development mode — test the pipeline without physical hardware" />
+      <CardHeader
+        title="Simulate telemetry"
+        icon={FlaskConical}
+        subtitle="TELEMETRY_MODE=mock only. Readings and falls created here are labelled SIMULATED everywhere and may page the caregiver (simulated SMS)."
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Input label="Heart Rate (BPM)" type="number" value={heartRate} onChange={(e) => setHeartRate(e.target.value)} />
         <Input label="SpO₂ (%)" type="number" value={spo2} onChange={(e) => setSpo2(e.target.value)} />

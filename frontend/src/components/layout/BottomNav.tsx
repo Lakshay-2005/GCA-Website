@@ -12,7 +12,7 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-1">
         {items.map((item) => {

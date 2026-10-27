@@ -90,7 +90,7 @@ export function ConfirmDialog({
               id="confirm-typed-input"
               value={typedValue}
               onChange={(e) => setTypedValue(e.target.value)}
-              className="min-h-touch rounded-md border border-neutral-200 bg-white px-3 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+              className="min-h-touch rounded-md border border-neutral-200 bg-surface px-3 text-body text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
               autoComplete="off"
             />
           </div>

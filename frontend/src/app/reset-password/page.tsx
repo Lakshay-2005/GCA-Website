@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
           <LogoMark className="mb-3 h-11 w-11" />
           <p className="text-page-heading text-neutral-900">Set a new password</p>
         </div>
-        <div className="rounded-container border border-neutral-200 bg-white p-6 shadow-raised">
+        <div className="rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">
           <Suspense fallback={null}>
             <ResetPasswordForm />
           </Suspense>

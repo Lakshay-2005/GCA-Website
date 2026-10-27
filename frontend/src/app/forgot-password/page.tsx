@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
           <p className="text-page-heading text-neutral-900">Reset your password</p>
         </div>
 
-        <div className="rounded-container border border-neutral-200 bg-white p-6 shadow-raised">
+        <div className="rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">
           {submitted ? (
             <div className="flex flex-col items-center gap-2 text-center">
               <MailCheck className="h-8 w-8 text-success" strokeWidth={1.75} aria-hidden="true" />

@@ -31,7 +31,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, error, h
           aria-invalid={Boolean(error)}
           aria-describedby={cn(hintId, errorId) || undefined}
           className={cn(
-            "min-h-touch w-full rounded-md border bg-white px-3 text-body text-neutral-900 placeholder:text-neutral-400",
+            "min-h-touch w-full rounded-md border bg-surface px-3 text-body text-neutral-900 placeholder:text-neutral-400",
             "transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary",
             "disabled:bg-neutral-50 disabled:text-neutral-400",
             Icon && "pl-9",

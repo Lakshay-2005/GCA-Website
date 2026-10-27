@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronRight, Mic, Pill, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ChevronRight, HelpCircle, Mic, Pill, ShieldAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useOwnElderId } from "@/hooks/useOwnElderId";
 import { useFetch } from "@/hooks/useFetch";
@@ -17,10 +17,18 @@ import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { DOSE_STATUS_META } from "@/lib/severity";
 import { formatTime } from "@/lib/utils";
+import { computeElderStatus, type ElderStatusTone } from "@/lib/elderStatus";
 import type { ElderDashboard } from "@/types/api";
 
+const STATUS_TONE: Record<ElderStatusTone, { box: string; icon: LucideIcon; iconClass: string }> = {
+  emergency: { box: "border-emergency/30 bg-emergency-light", icon: ShieldAlert, iconClass: "text-emergency" },
+  attention: { box: "border-warning/30 bg-warning-light/70", icon: TriangleAlert, iconClass: "text-warning" },
+  unknown: { box: "border-neutral-300 bg-neutral-100", icon: HelpCircle, iconClass: "text-neutral-600" },
+  ok: { box: "border-success/20 bg-success-light/60", icon: CheckCircle2, iconClass: "text-success" },
+};
+
 function greetingForNow(): string {
-  const hour = new Date().getHours();
+  const hour = new Date().getHours(); // device-local time, used only for a greeting
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
@@ -46,6 +54,10 @@ function ElderHomeContent({ elderId, greetingName }: { elderId: string; greeting
   const { data, isLoading, error, reload } = useFetch<ElderDashboard>(() => ElderApi.elderDashboard(elderId), [elderId]);
   useRealtimeEvent("telemetry.updated", useCallback(() => reload(), [reload]));
   useRealtimeEvent("alert.created", useCallback(() => reload(), [reload]));
+  useRealtimeEvent("alert.updated", useCallback(() => reload(), [reload]));
+  useRealtimeEvent("alert.resolved", useCallback(() => reload(), [reload]));
+  useRealtimeEvent("device.updated", useCallback(() => reload(), [reload]));
+  useRealtimeEvent("medication.updated", useCallback(() => reload(), [reload]));
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
@@ -57,48 +69,59 @@ function ElderHomeContent({ elderId, greetingName }: { elderId: string; greeting
       <AsyncView data={data} isLoading={isLoading} error={error} onRetry={reload}>
         {(dashboard) => {
           const emergencies = dashboard.activeAlerts.filter((a) => a.severity === "EMERGENCY");
-          const isAllClear = emergencies.length === 0;
+          const status = computeElderStatus(dashboard);
+          const nextDose = dashboard.upcomingMedications.find((d) => d.status === "DUE" || d.status === "UPCOMING");
+          const tone = STATUS_TONE[status.tone];
 
           return (
             <>
-              {isAllClear ? (
-                <div className="flex items-center gap-3 rounded-container border border-success/20 bg-success-light/60 px-4 py-3.5">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-success" strokeWidth={2.25} aria-hidden="true" />
-                  <p className="text-elder-body font-medium text-neutral-800">You&apos;re all set today.</p>
+              {emergencies.map((alert) => (
+                <EmergencyCard key={alert.id} alert={alert} viewHref="/elder/emergency" />
+              ))}
+              {status.tone !== "emergency" && (
+                <div role="status" aria-live="polite" className={`flex items-start gap-3 rounded-container border px-4 py-3.5 ${tone.box}`}>
+                  <tone.icon className={`mt-1 h-5 w-5 shrink-0 ${tone.iconClass}`} strokeWidth={2.25} aria-hidden="true" />
+                  <div>
+                    <p className="text-elder-body font-semibold text-neutral-900">{status.title}</p>
+                    <p className="text-secondary text-neutral-700">{status.detail}</p>
+                  </div>
                 </div>
-              ) : (
-                emergencies.map((alert) => <EmergencyCard key={alert.id} alert={alert} viewHref="/elder/emergency" />)
               )}
 
               {dashboard.telemetry ? (
                 <TelemetryCard vitals={dashboard.telemetry} elderFriendly />
               ) : (
                 <Card>
-                  <p className="text-elder-body text-neutral-600">No device information available yet.</p>
+                  <p className="text-elder-body text-neutral-600">No wearable is linked to your account yet. Ask your caregiver to set one up.</p>
                 </Card>
               )}
 
-              {dashboard.upcomingMedications[0] && (
+              {nextDose ? (
                 <Card>
                   <CardHeader
                     title="Next Medicine"
                     icon={Pill}
                     action={
                       <Badge
-                        icon={DOSE_STATUS_META[dashboard.upcomingMedications[0].status].icon}
-                        label={DOSE_STATUS_META[dashboard.upcomingMedications[0].status].label}
-                        className={DOSE_STATUS_META[dashboard.upcomingMedications[0].status].badgeClass}
+                        icon={DOSE_STATUS_META[nextDose.status].icon}
+                        label={DOSE_STATUS_META[nextDose.status].label}
+                        className={DOSE_STATUS_META[nextDose.status].badgeClass}
                       />
                     }
                   />
-                  <p className="text-elder-body font-semibold text-neutral-900">{dashboard.upcomingMedications[0].medicationName}</p>
-                  <p className="text-secondary text-neutral-500">{formatTime(dashboard.upcomingMedications[0].scheduledFor)}</p>
+                  <p className="text-elder-body font-semibold text-neutral-900">{nextDose.medicationName}</p>
+                  <p className="text-secondary text-neutral-500">{formatTime(nextDose.scheduledFor)}</p>
                   <Link href="/elder/medications">
                     <Button variant="secondary" size="elder" fullWidth className="mt-3">
                       View Medicine
                       <ChevronRight className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
                     </Button>
                   </Link>
+                </Card>
+              ) : (
+                <Card>
+                  <CardHeader title="Medicine" icon={Pill} />
+                  <p className="text-elder-body text-neutral-600">No medicine is due in the next 24 hours.</p>
                 </Card>
               )}
 

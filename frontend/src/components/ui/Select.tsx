@@ -23,7 +23,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(({ label, error
         id={selectId}
         aria-invalid={Boolean(error)}
         className={cn(
-          "min-h-touch rounded-md border bg-white px-3 text-body text-neutral-900",
+          "min-h-touch rounded-md border bg-surface px-3 text-body text-neutral-900",
           "transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary",
           error ? "border-emergency" : "border-neutral-200",
           className,

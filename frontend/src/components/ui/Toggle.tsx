@@ -26,7 +26,7 @@ export function Toggle({ label, checked, onChange, disabled }: ToggleProps) {
       )}
     >
       <span className={cn("relative inline-flex h-7 w-12 items-center rounded-pill transition-colors", checked ? "bg-primary" : "bg-neutral-300")}>
-        <span className={cn("inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform", checked ? "translate-x-6" : "translate-x-1")} />
+        <span className={cn("inline-block h-5 w-5 transform rounded-full bg-surface shadow-xs transition-transform", checked ? "translate-x-6" : "translate-x-1")} />
       </span>
     </button>
   );

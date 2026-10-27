@@ -55,7 +55,7 @@ export default function RegisterPage() {
           <p className="text-secondary text-neutral-500">Join Geriatric Care Assistant</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-white p-6 shadow-raised">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">
           <Input label="Full Name" icon={User} required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
           <Input label="Email" type="email" icon={Mail} autoComplete="email" required value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
           <Input label="Phone (optional)" type="tel" icon={Phone} value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />

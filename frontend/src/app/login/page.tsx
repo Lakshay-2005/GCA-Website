@@ -47,7 +47,7 @@ export default function LoginPage() {
           <p className="text-secondary text-neutral-500">Sign in to Geriatric Care Assistant</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-white p-6 shadow-raised">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">
           <Input label="Email" type="email" icon={Mail} autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <div className="relative">
             <Input

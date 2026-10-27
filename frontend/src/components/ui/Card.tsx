@@ -14,7 +14,7 @@ export function Card({ children, className, padding = "default", elevated = fals
   return (
     <div
       className={cn(
-        "rounded-card border border-neutral-200/80 bg-white",
+        "rounded-card border border-neutral-200/80 bg-surface",
         elevated ? "shadow-raised" : "shadow-xs",
         paddingClass,
         className,

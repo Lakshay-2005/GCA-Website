@@ -2,6 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Design tokens (RGB channels so Tailwind opacity modifiers work).
+ * Light theme: elder and trusted-contact experiences, auth pages.
+ * Dark theme: caregiver and admin workspaces (set by RoleShell via data-theme).
+ */
+:root {
+  --n-50: 248 250 252;
+  --n-100: 241 245 249;
+  --n-200: 226 232 240;
+  --n-300: 203 213 225;
+  --n-400: 148 163 184;
+  --n-500: 100 116 139;
+  --n-600: 71 85 105;
+  --n-700: 51 65 85;
+  --n-800: 30 41 59;
+  --n-900: 15 23 42;
+  --surface: 255 255 255;
+  --primary-light: 219 234 254;
+  --success-light: 220 252 231;
+  --warning-light: 254 243 199;
+  --emergency-light: 254 226 226;
+  --info-light: 224 242 254;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --n-50: 10 15 26;
+  --n-100: 22 30 46;
+  --n-200: 38 49 68;
+  --n-300: 58 71 94;
+  --n-400: 110 125 148;
+  --n-500: 150 164 184;
+  --n-600: 178 190 206;
+  --n-700: 205 214 226;
+  --n-800: 226 232 240;
+  --n-900: 241 245 249;
+  --surface: 17 24 39;
+  --primary-light: 23 37 84;
+  --success-light: 6 46 30;
+  --warning-light: 66 41 6;
+  --emergency-light: 76 14 14;
+  --info-light: 8 47 73;
+  color-scheme: dark;
+}
+
+/* Status text on dark surfaces needs lighter shades to keep WCAG AA contrast. */
+:root[data-theme="dark"] .text-primary { color: #60a5fa; }
+:root[data-theme="dark"] .text-success { color: #4ade80; }
+:root[data-theme="dark"] .text-warning { color: #fbbf24; }
+:root[data-theme="dark"] .text-emergency { color: #f87171; }
+:root[data-theme="dark"] .text-info { color: #38bdf8; }
+:root[data-theme="dark"] * { --tw-ring-offset-color: rgb(var(--n-50)); }
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -21,6 +74,7 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }

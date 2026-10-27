@@ -16,11 +16,11 @@ export function Drawer({ isOpen, onClose, title, children }: DrawerProps) {
   if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-neutral-900/40 duration-150 animate-in fade-in" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-ink/50 duration-150 animate-in fade-in" role="presentation" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white p-4 shadow-modal duration-200 animate-in slide-in-from-left"
+        className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface p-4 shadow-modal duration-200 animate-in slide-in-from-left"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

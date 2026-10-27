@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, PhoneCall, Siren } from "lucide-react";
 import { useOwnElderId } from "@/hooks/useOwnElderId";
 import { useFetch } from "@/hooks/useFetch";
+import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
 import { EmergencyApi, VoiceApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
 import { useToast } from "@/components/ui/Toast";
@@ -25,6 +26,10 @@ export default function ElderEmergencyPage() {
 
 function ElderEmergencyContent({ elderId }: { elderId: string }) {
   const { data: activeEmergency, reload } = useFetch<Alert | null>(() => EmergencyApi.getActive(elderId), [elderId]);
+  useRealtimeEvent("alert.updated", reload);
+  useRealtimeEvent("alert.acknowledged", reload);
+  useRealtimeEvent("alert.escalated", reload);
+  useRealtimeEvent("alert.resolved", reload);
   const [isSending, setIsSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const { showToast } = useToast();
@@ -32,7 +37,7 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
   async function handleContactCaregiver() {
     try {
       await VoiceApi.process({ text: "contact my caregiver", language: "EN", elderId });
-      showToast("Your caregiver has been notified.", "success");
+      showToast("A message was sent to your caregiver in the app.", "success");
     } catch {
       showToast("Could not reach your caregiver right now.", "error");
     }
@@ -43,7 +48,7 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
     setFeedback(null);
     try {
       await EmergencyApi.triggerSos(elderId);
-      setFeedback("We've alerted your caregiver. Help is on the way.");
+      setFeedback("Your caregiver is being alerted. If you need urgent medical help, call 112.");
       reload();
     } catch (err) {
       setFeedback(err instanceof ApiClientError ? err.message : "Could not send your request. Please try again.");
@@ -61,9 +66,16 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
       {isActive ? (
         <Card className="flex w-full flex-col items-center gap-2 border-emergency/30 bg-emergency-light py-8">
           <CheckCircle2 className="h-10 w-10 text-emergency" strokeWidth={2} aria-hidden="true" />
-          <p className="text-card-heading text-emergency">Help is on the way</p>
-          <p className="text-secondary text-neutral-700">Your caregiver has been notified.</p>
+          <p className="text-card-heading text-emergency">Emergency alert is active</p>
+          <p className="text-secondary text-neutral-700" aria-live="polite">
+            {activeEmergency.acknowledgedAt
+              ? "Your caregiver has acknowledged and is responding."
+              : activeEmergency.trustedContactNotifiedAt
+                ? "Your caregiver has not answered yet, so your trusted contacts are being alerted."
+                : "Your caregiver is being alerted. Waiting for them to respond."}
+          </p>
           <p className="text-caption text-neutral-500">Since {formatDateTime(activeEmergency.detectedAt)}</p>
+          <p className="mt-2 text-secondary font-semibold text-neutral-800">If you need urgent medical help, call 112.</p>
         </Card>
       ) : (
         <div className="relative flex h-52 w-52 items-center justify-center">

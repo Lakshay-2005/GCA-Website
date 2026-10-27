@@ -1,33 +1,47 @@
 /**
- * Client-side token storage. Tokens are the browser's session credentials
- * only — they are never combined with any backend secret, and the backend
- * remains the sole authority for authentication/authorization decisions
- * (docs/17 §4, §24).
+ * Client-side session storage.
+ *
+ * - The short-lived access token (15 min) is kept in memory only, so it is not
+ *   persisted where other scripts could read it later.
+ * - The refresh token is persisted in localStorage so a reload keeps the user
+ *   signed in. It is rotated on every use and the backend revokes all sessions
+ *   if a rotated token is replayed (theft detection).
+ *
+ * Residual risk: a successful XSS could still read the refresh token. An
+ * httpOnly cookie would remove that, but requires the frontend and API to share
+ * a site (same parent domain) for the cookie to be sent reliably; see
+ * docs/SECURITY_AND_PRIVACY.md before switching.
  */
-const ACCESS_TOKEN_KEY = "gca.accessToken";
 const REFRESH_TOKEN_KEY = "gca.refreshToken";
+const LEGACY_ACCESS_TOKEN_KEY = "gca.accessToken";
 
-function isBrowser() {
-  return typeof window !== "undefined";
+let accessToken: string | null = null;
+
+function storage(): Storage | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage : null;
+  } catch {
+    return null;
+  }
 }
 
 export const tokenStore = {
   getAccessToken(): string | null {
-    if (!isBrowser()) return null;
-    return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+    return accessToken;
   },
   getRefreshToken(): string | null {
-    if (!isBrowser()) return null;
-    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
+    return storage()?.getItem(REFRESH_TOKEN_KEY) ?? null;
   },
-  setTokens(accessToken: string, refreshToken: string) {
-    if (!isBrowser()) return;
-    window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-    window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  setTokens(newAccessToken: string, refreshToken: string) {
+    accessToken = newAccessToken;
+    const s = storage();
+    s?.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    s?.removeItem(LEGACY_ACCESS_TOKEN_KEY); // older builds persisted the access token
   },
   clear() {
-    if (!isBrowser()) return;
-    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    accessToken = null;
+    const s = storage();
+    s?.removeItem(REFRESH_TOKEN_KEY);
+    s?.removeItem(LEGACY_ACCESS_TOKEN_KEY);
   },
 };

@@ -24,7 +24,7 @@ export function Dropdown({ trigger, items }: DropdownProps) {
     <div className="relative" ref={ref}>
       <div onClick={() => setIsOpen((v) => !v)}>{trigger}</div>
       {isOpen && (
-        <div role="menu" className="absolute right-0 z-20 mt-2 w-48 rounded-card border border-neutral-200 bg-white py-1 shadow-modal">
+        <div role="menu" className="absolute right-0 z-20 mt-2 w-48 rounded-card border border-neutral-200 bg-surface py-1 shadow-modal">
           {items.map((item) => (
             <button
               key={item.label}

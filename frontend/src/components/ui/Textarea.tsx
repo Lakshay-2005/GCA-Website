@@ -22,7 +22,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ label,
         id={textareaId}
         aria-invalid={Boolean(error)}
         className={cn(
-          "rounded-md border bg-white px-3 py-2 text-body text-neutral-900 placeholder:text-neutral-400",
+          "rounded-md border bg-surface px-3 py-2 text-body text-neutral-900 placeholder:text-neutral-400",
           "transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary",
           error ? "border-emergency" : "border-neutral-200",
           className,

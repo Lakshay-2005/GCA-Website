@@ -81,7 +81,7 @@ export default function CaregiverDashboardPage() {
                     {(attentionElders.length > 0 || offlineElders.length > 0) && (
                       <section>
                         <h2 className="mb-2.5 text-section-heading text-neutral-900">Needs Attention</h2>
-                        <div className="flex flex-col divide-y divide-neutral-100 rounded-card border border-neutral-200 bg-white">
+                        <div className="flex flex-col divide-y divide-neutral-100 rounded-card border border-neutral-200 bg-surface">
                           {[...attentionElders, ...offlineElders].map((elder) => (
                             <ElderRow key={elder.id} elder={elder} />
                           ))}
@@ -91,7 +91,7 @@ export default function CaregiverDashboardPage() {
 
                     <section>
                       <h2 className="mb-2.5 text-section-heading text-neutral-900">Your Elders</h2>
-                      <div className="flex flex-col divide-y divide-neutral-100 rounded-card border border-neutral-200 bg-white">
+                      <div className="flex flex-col divide-y divide-neutral-100 rounded-card border border-neutral-200 bg-surface">
                         {[...criticalElders, ...okElders].map((elder) => (
                           <ElderRow key={elder.id} elder={elder} />
                         ))}
@@ -176,7 +176,7 @@ function StatStrip({ summary }: { summary: CaregiverDashboard["summary"] }) {
   ];
 
   return (
-    <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3 rounded-card border border-neutral-200 bg-white px-4 py-3.5 sm:gap-x-8">
+    <div className="flex flex-wrap items-stretch gap-x-6 gap-y-3 rounded-card border border-neutral-200 bg-surface px-4 py-3.5 sm:gap-x-8">
       {stats.map((stat) => {
         const isAttention = stat.tone && stat.value > 0;
         const colorClass = isAttention ? (stat.tone === "emergency" ? "text-emergency" : "text-warning") : "text-neutral-900";

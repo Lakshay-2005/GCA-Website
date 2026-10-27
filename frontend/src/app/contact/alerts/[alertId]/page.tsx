@@ -1,81 +1,117 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { CheckCircle2, Clock, PhoneCall } from "lucide-react";
+import { CheckCheck, Info, PhoneCall } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
 import { AlertApi, ElderApi } from "@/lib/api/endpoints";
+import { ApiClientError } from "@/lib/api/client";
 import { AsyncView } from "@/components/ui/AsyncView";
 import { Card } from "@/components/ui/Card";
 import { SeverityBadge } from "@/components/ui/StatusIndicator";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { AlertTimeline, DeliveryList, EscalationPanel } from "@/components/domain/AlertEscalation";
 import { formatDateTime } from "@/lib/utils";
-import type { Alert } from "@/types/api";
+import type { Alert, AlertDelivery, AlertTimelineEvent } from "@/types/api";
 
-/** docs/13 §28 Trusted Contact Alert — read-only status; "[CONTACT CAREGIVER]" is the one permitted action. */
+const CLOSED = ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"];
+
+/**
+ * Trusted-contact alert view: what happened, who is responding, and two real
+ * actions — acknowledge ("I am responding") and contact the caregiver.
+ * Acknowledging never resolves the emergency; only a caregiver can close it.
+ */
 export default function ContactAlertDetailsPage({ params }: { params: { alertId: string } }) {
   const { alertId } = params;
   const { data: alert, isLoading, error, reload } = useFetch<Alert>(() => AlertApi.get(alertId), [alertId]);
+  const { data: timeline, reload: reloadTimeline } = useFetch<AlertTimelineEvent[]>(() => AlertApi.timeline(alertId), [alertId]);
+  const { data: deliveries, reload: reloadDeliveries } = useFetch<AlertDelivery[]>(() => AlertApi.deliveries(alertId), [alertId]);
   const { showToast } = useToast();
-  const [isContacting, setIsContacting] = useState(false);
-  useRealtimeEvent("alert.escalated", useCallback(() => reload(), [reload]));
-  useRealtimeEvent("alert.resolved", useCallback(() => reload(), [reload]));
+  const [busy, setBusy] = useState<"ack" | "contact" | null>(null);
 
-  async function handleContactCaregiver(elderId: string) {
-    setIsContacting(true);
+  const refreshAll = useCallback(() => {
+    reload();
+    reloadTimeline();
+    reloadDeliveries();
+  }, [reload, reloadTimeline, reloadDeliveries]);
+  useRealtimeEvent("alert.escalated", refreshAll);
+  useRealtimeEvent("alert.acknowledged", refreshAll);
+  useRealtimeEvent("alert.resolved", refreshAll);
+  useRealtimeEvent("alert.updated", refreshAll);
+
+  async function acknowledge() {
+    setBusy("ack");
     try {
-      await ElderApi.contactCaregiver(elderId);
-      showToast("The caregiver has been notified.", "success");
+      await AlertApi.acknowledge(alertId);
+      showToast("Thank you. The caregiver can see that you are responding.", "success");
+    } catch (err) {
+      showToast(err instanceof ApiClientError ? err.message : "Could not acknowledge right now.", "error");
+    } finally {
+      setBusy(null);
+      refreshAll();
+    }
+  }
+
+  async function contactCaregiver(elderId: string) {
+    setBusy("contact");
+    try {
+      const { data } = await ElderApi.contactCaregiver(elderId);
+      showToast(data.notified ? "The caregiver has been sent an in-app message." : "No active caregiver is linked to this elder.", data.notified ? "success" : "error");
     } catch {
       showToast("Could not reach the caregiver right now.", "error");
     } finally {
-      setIsContacting(false);
+      setBusy(null);
     }
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <AsyncView data={alert} isLoading={isLoading} error={error} onRetry={reload}>
-        {(alertData) => (
-          <>
-            <div className="flex items-center justify-between">
-              <h1 className="text-page-heading text-neutral-900">{alertData.type.replace(/_/g, " ")}</h1>
-              <SeverityBadge severity={alertData.severity} />
-            </div>
-
-            <Card>
-              <div className="flex flex-col gap-2.5 text-secondary text-neutral-700">
-                {alertData.elder && <p>Elder: <span className="font-medium text-neutral-900">{alertData.elder.user.name}</span></p>}
-                <p>Detected: {formatDateTime(alertData.detectedAt)}</p>
-                <p>Status: {alertData.status.replace(/_/g, " ")}</p>
-                {alertData.acknowledgedAt ? (
-                  <p className="flex items-center gap-1.5 font-medium text-success">
-                    <CheckCircle2 className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                    Caregiver acknowledged at {formatDateTime(alertData.acknowledgedAt)}
+        {(a) => {
+          const closed = CLOSED.includes(a.status);
+          return (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h1 className="text-page-heading text-neutral-900">{a.type.replace(/_/g, " ")}</h1>
+                  <p className="text-secondary text-neutral-600">
+                    {a.elder?.user.name} · detected {formatDateTime(a.detectedAt)}
                   </p>
-                ) : (
-                  <p className="flex items-center gap-1.5 font-medium text-warning">
-                    <Clock className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                    Awaiting caregiver response
-                  </p>
-                )}
+                </div>
+                <SeverityBadge severity={a.severity} />
               </div>
-            </Card>
 
-            {!alertData.acknowledgedAt && (
-              <Button variant="primary" onClick={() => handleContactCaregiver(alertData.elderId)} isLoading={isContacting} className="self-start">
-                <PhoneCall className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                Contact Caregiver
-              </Button>
-            )}
+              {!closed && (
+                <Card className="flex flex-col gap-3">
+                  {a.trustedContactAcknowledgedAt ? (
+                    <p className="text-body font-medium text-success">
+                      {a.trustedContactAcknowledgedBy?.name ?? "A trusted contact"} acknowledged at {formatDateTime(a.trustedContactAcknowledgedAt)}.
+                    </p>
+                  ) : (
+                    <Button size="lg" onClick={acknowledge} isLoading={busy === "ack"} className="self-start">
+                      <CheckCheck className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
+                      Acknowledge — I am responding
+                    </Button>
+                  )}
+                  <p className="flex items-start gap-2 text-secondary text-neutral-600">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    Acknowledging tells the caregiver you are responding. It does not mark the emergency as resolved — the alert stays open until the
+                    caregiver closes it. If someone needs urgent medical help, call 112.
+                  </p>
+                  <Button variant="secondary" onClick={() => contactCaregiver(a.elderId)} isLoading={busy === "contact"} className="self-start">
+                    <PhoneCall className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    Message the caregiver
+                  </Button>
+                </Card>
+              )}
 
-            <p className="flex items-start gap-2 text-secondary text-neutral-500">
-              <PhoneCall className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              If this remains unacknowledged, you may be contacted directly.
-            </p>
-          </>
-        )}
+              <EscalationPanel alert={a} />
+              <DeliveryList deliveries={deliveries ?? []} title="Your SMS notifications" />
+              <AlertTimeline events={timeline} />
+            </>
+          );
+        }}
       </AsyncView>
     </div>
   );

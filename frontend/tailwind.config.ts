@@ -1,6 +1,8 @@
 import type { Config } from "tailwindcss";
 import tailwindAnimate from "tailwindcss-animate";
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 /**
  * Design tokens sourced from docs/12 Design System.
  * Components must consume these tokens rather than arbitrary hard-coded values (§29).
@@ -11,22 +13,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: { DEFAULT: "#2563EB", hover: "#1D4ED8", light: "#DBEAFE" },
-        success: { DEFAULT: "#16A34A", light: "#DCFCE7" },
-        warning: { DEFAULT: "#D97706", light: "#FEF3C7" },
-        emergency: { DEFAULT: "#DC2626", hover: "#B91C1C", light: "#FEE2E2" },
-        info: { DEFAULT: "#0284C7", light: "#E0F2FE" },
+        // Neutrals, surfaces and status tints are CSS variables (globals.css) so the
+        // caregiver and admin workspaces can run a dark theme from the same components.
+        primary: { DEFAULT: "#2563EB", hover: "#1D4ED8", light: token("primary-light") },
+        success: { DEFAULT: "#16A34A", light: token("success-light") },
+        warning: { DEFAULT: "#D97706", light: token("warning-light") },
+        emergency: { DEFAULT: "#DC2626", hover: "#B91C1C", light: token("emergency-light") },
+        info: { DEFAULT: "#0284C7", light: token("info-light") },
+        surface: token("surface"),
+        /** Fixed deep slate for chrome that is dark in every theme (sidebar, toasts, overlays). */
+        ink: "#0F172A",
         neutral: {
-          50: "#F8FAFC",
-          100: "#F1F5F9",
-          200: "#E2E8F0",
-          300: "#CBD5E1",
-          400: "#94A3B8",
-          500: "#64748B",
-          600: "#475569",
-          700: "#334155",
-          800: "#1E293B",
-          900: "#0F172A",
+          50: token("n-50"),
+          100: token("n-100"),
+          200: token("n-200"),
+          300: token("n-300"),
+          400: token("n-400"),
+          500: token("n-500"),
+          600: token("n-600"),
+          700: token("n-700"),
+          800: token("n-800"),
+          900: token("n-900"),
         },
       },
       fontFamily: {

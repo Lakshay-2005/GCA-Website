@@ -7,7 +7,7 @@ import { SEVERITY_META, DOSE_STATUS_META } from "@/lib/severity";
 import { formatDateTime } from "@/lib/utils";
 import type { Alert, AlertSeverity, MedicationDose, MedicationDoseStatus, ReportRecord } from "@/types/api";
 
-const REPORT_LABEL: Record<string, string> = {
+export const REPORT_LABEL: Record<string, string> = {
   HEART_RATE_TREND: "Heart Rate Trend",
   SPO2_TREND: "SpO₂ Trend",
   FALL_EVENT_HISTORY: "Fall Event History",
@@ -31,7 +31,18 @@ export function ReportBody({ report }: { report: ReportRecord }) {
 
   if (report.type === "HEART_RATE_TREND" || report.type === "SPO2_TREND") {
     const points = (report.data.points as { timestamp: string; value: number | null }[] | undefined) ?? [];
-    return <ChartContainer title={label} points={points} unit={report.type === "HEART_RATE_TREND" ? " BPM" : "%"} />;
+    if (points.every((p) => p.value === null)) {
+      return <EmptyReport title={label} icon={Activity} message="No readings were recorded in this period." />;
+    }
+    return (
+      <div className="flex flex-col gap-2">
+        <ChartContainer title={label} points={points} unit={report.type === "HEART_RATE_TREND" ? " BPM" : "%"} />
+        {Boolean(report.data.includesSimulatedData) && (
+          <p className="text-caption text-info">This period includes SIMULATED readings from development mode, not real sensor data.</p>
+        )}
+        <p className="text-caption text-neutral-500">Informational trend only — not a clinical assessment.</p>
+      </div>
+    );
   }
 
   if (report.type === "FALL_EVENT_HISTORY") {

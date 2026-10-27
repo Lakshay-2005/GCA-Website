@@ -1,57 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { FileText } from "lucide-react";
-import { useFetch } from "@/hooks/useFetch";
-import { ElderApi, ReportApi } from "@/lib/api/endpoints";
-import { AsyncView } from "@/components/ui/AsyncView";
-import { Select } from "@/components/ui/Select";
-import { ReportBody } from "@/components/domain/ReportBody";
-import type { ElderSummary, ReportRecord } from "@/types/api";
+import { ReportsWorkspace } from "@/components/domain/ReportsWorkspace";
 
-/** docs/13 §29 Trusted Contact Reports — authorized summaries only, per the elder's consent settings. */
+/** Trusted-contact reports: only the categories the elder has shared (enforced by the backend). */
 export default function ContactReportsPage() {
-  const { data: elders } = useFetch<ElderSummary[]>(() => ElderApi.list(), []);
-  const [elderId, setElderId] = useState("");
-
-  const { data: reports, isLoading, error, reload } = useFetch<ReportRecord[]>(
-    () => (elderId ? ReportApi.listForElder(elderId) : Promise.resolve({ data: [] })),
-    [elderId],
-  );
-
-  return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-page-heading text-neutral-900">Reports</h1>
-
-      <Select
-        label="Elder"
-        value={elderId}
-        onChange={(e) => setElderId(e.target.value)}
-        options={[{ value: "", label: "Select an elder" }, ...(elders?.map((e) => ({ value: e.id, label: e.name })) ?? [])]}
-      />
-
-      {!elderId ? (
-        <p className="text-body text-neutral-500">Select an elder to view authorized reports.</p>
-      ) : (
-        <AsyncView
-          data={reports}
-          isLoading={isLoading}
-          error={error}
-          onRetry={reload}
-          isEmpty={(items) => items.length === 0}
-          emptyTitle="No reports available"
-          emptyDescription="This elder has not shared additional report categories with you."
-          emptyIcon={FileText}
-        >
-          {(items) => (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {items.map((report: ReportRecord) => (
-                <ReportBody key={report.id} report={report} />
-              ))}
-            </div>
-          )}
-        </AsyncView>
-      )}
-    </div>
-  );
+  return <ReportsWorkspace audience="contact" />;
 }

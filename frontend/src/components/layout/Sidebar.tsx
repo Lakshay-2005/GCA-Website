@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { Logo } from "@/components/brand/Logo";
 import { Avatar } from "../ui/Avatar";
+import { RealtimeIndicator } from "./RealtimeIndicator";
 import type { NavItem } from "@/lib/navigation";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -24,7 +25,7 @@ export function Sidebar({ items, profileHref }: { items: NavItem[]; profileHref:
   if (!user) return null;
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-neutral-900 sm:flex">
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink sm:flex">
       <div className="px-5 pb-2 pt-6">
         <Logo tone="dark" />
       </div>
@@ -51,6 +52,9 @@ export function Sidebar({ items, profileHref }: { items: NavItem[]; profileHref:
         })}
       </nav>
 
+      <div className="px-5 pb-3">
+        <RealtimeIndicator tone="ink" />
+      </div>
       <div className="border-t border-white/10 p-3">
         <Link href={profileHref} className="flex min-h-touch items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-white/5">
           <Avatar name={user.name} size="sm" />

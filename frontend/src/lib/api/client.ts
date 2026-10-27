@@ -26,22 +26,32 @@ interface RequestOptions {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function tryRefresh(): Promise<boolean> {
+/**
+ * Exchanges the stored refresh token for a new pair. Concurrent callers share
+ * one request. If another tab rotated the token meanwhile, our request fails
+ * but storage already holds a newer token, so we retry once with it.
+ */
+export async function tryRefresh(): Promise<boolean> {
   const refreshToken = tokenStore.getRefreshToken();
   if (!refreshToken) return false;
 
   if (!refreshPromise) {
-    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    })
-      .then(async (res) => {
-        if (!res.ok) return false;
+    const attempt = async (token: string, retried: boolean): Promise<boolean> => {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: token }),
+      });
+      if (res.ok) {
         const json = await res.json();
         tokenStore.setTokens(json.data.accessToken, json.data.refreshToken);
         return true;
-      })
+      }
+      const latest = tokenStore.getRefreshToken();
+      if (!retried && latest && latest !== token) return attempt(latest, true);
+      return false;
+    };
+    refreshPromise = attempt(refreshToken, false)
       .catch(() => false)
       .finally(() => {
         refreshPromise = null;

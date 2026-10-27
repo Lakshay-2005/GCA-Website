@@ -21,7 +21,8 @@ export interface AuthResult {
   refreshToken: string;
 }
 
-export type DeviceFreshness = "ONLINE" | "STALE" | "OFFLINE";
+/** NO_DATA = the device has never reported. Never treat it as reassuring. */
+export type DeviceFreshness = "ONLINE" | "STALE" | "OFFLINE" | "NO_DATA";
 
 export interface LatestVitals {
   heartRate: number | null;
@@ -30,6 +31,9 @@ export interface LatestVitals {
   wifiRssi: number | null;
   timestamp: string | null;
   freshness: DeviceFreshness;
+  /** True when the latest reading came from the mock provider / simulate panel. */
+  simulated?: boolean;
+  deviceStatus?: DeviceStatus;
 }
 
 export interface ElderSummary {
@@ -41,6 +45,7 @@ export interface ElderSummary {
   gender: string | null;
   address: string | null;
   interfaceMode: "SIMPLE" | "DETAILED";
+  timezone?: string;
   medicalHistory?: string;
   careNotes?: string;
 }
@@ -69,10 +74,48 @@ export interface Alert {
   status: AlertStatus;
   currentEscalationTier: EscalationTier;
   detectedAt: string;
+  receivedAt?: string;
+  caregiverNotifiedAt?: string | null;
+  ackDeadlineAt?: string | null;
+  trustedContactNotifiedAt?: string | null;
+  trustedContactAckDeadlineAt?: string | null;
+  trustedContactAcknowledgedAt?: string | null;
+  trustedContactAcknowledgedByUserId?: string | null;
   acknowledgedAt: string | null;
+  acknowledgedByUserId?: string | null;
   resolvedAt: string | null;
   resolutionNote: string | null;
+  falsePositiveReason?: string | null;
+  sensorSnapshot?: Record<string, unknown> | null;
   elder?: { user: { name: string } };
+  acknowledgedBy?: { id: string; name: string } | null;
+  trustedContactAcknowledgedBy?: { id: string; name: string } | null;
+  resolvedBy?: { id: string; name: string } | null;
+  emergency?: { id: string; triggerSource: string } | null;
+}
+
+export type DeliveryStatus = "QUEUED" | "ATTEMPTED" | "ACCEPTED" | "DELIVERED" | "RETRYING" | "FAILED" | "UNKNOWN" | "SIMULATED" | "NOT_CONFIGURED";
+
+export interface AlertDelivery {
+  id: string;
+  channel: string;
+  provider: string;
+  purpose: string;
+  destination: string | null;
+  status: DeliveryStatus;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  providerStatus: string | null;
+  acceptedAt: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+  lastAttemptAt: string | null;
+  nextAttemptAt: string | null;
+  createdAt: string;
+  recipientUserId: string;
+  recipientName: string | null;
+  recipientRole: UserRole | null;
 }
 
 export interface AlertTimelineEvent {
@@ -80,8 +123,8 @@ export interface AlertTimelineEvent {
   alertId: string;
   eventType: string;
   message: string;
-  actorUserId: string | null;
   createdAt: string;
+  actor?: { id: string; name: string; role: UserRole } | null;
 }
 
 export type DeviceStatus = "REGISTERED" | "ACTIVE" | "STALE" | "OFFLINE" | "MAINTENANCE" | "DISABLED";
@@ -95,7 +138,17 @@ export interface DeviceView {
   lastTelemetryAt: string | null;
   lastWifiRssi: number | null;
   freshness: DeviceFreshness;
-  telemetrySource?: { type: "THINGSPEAK"; channelId: string } | null;
+  lastTelemetrySimulated?: boolean;
+  telemetrySource?: {
+    type: "THINGSPEAK";
+    channelId: string;
+    hasReadApiKey?: boolean;
+    lastPolledAt?: string | null;
+    lastPollStatus?: string | null;
+    lastPollError?: string | null;
+    consecutiveFailures?: number;
+    lastEntryId?: number | null;
+  } | null;
   telemetryMode: "mock" | "thingspeak";
 }
 
@@ -117,6 +170,7 @@ export interface Medication {
   instructions: string | null;
   scheduleTimes: string[];
   isActive: boolean;
+  timezone?: string;
   doses: MedicationDose[];
 }
 
@@ -190,7 +244,15 @@ export interface CaregiverDashboard {
     name: string;
     activeAlertCount: number;
     highestActiveSeverity: AlertSeverity | null;
-    device: { id: string; status: DeviceStatus; freshness: DeviceFreshness; lastHeartRate: number | null; lastSpo2: number | null; lastTelemetryAt: string | null } | null;
+    device: {
+      id: string;
+      status: DeviceStatus;
+      freshness: DeviceFreshness;
+      lastHeartRate: number | null;
+      lastSpo2: number | null;
+      lastTelemetryAt: string | null;
+      simulated?: boolean;
+    } | null;
   }[];
   summary: { totalElders: number; emergencyAlerts: number; criticalAlerts: number; devicesOffline: number; medicationsNeedingAttention: number };
   recentActivity: {
@@ -207,6 +269,8 @@ export interface CaregiverDashboard {
 export interface ElderDashboard {
   elder: { id: string; name: string; interfaceMode: "SIMPLE" | "DETAILED" };
   telemetry: LatestVitals | null;
+  telemetryMode?: "mock" | "thingspeak";
+  timezone?: string;
   activeAlerts: Alert[];
   upcomingMedications: (MedicationDose & { medicationName: string; dosage: string })[];
 }
@@ -214,7 +278,20 @@ export interface ElderDashboard {
 export interface TrustedContactDashboardEntry {
   elder: { id: string; name: string };
   isPrimaryEmergencyContact: boolean;
+  relationshipLabel?: string;
+  vitalsConsent?: boolean;
   majorAlerts: Alert[];
+}
+
+export interface Reminder {
+  id: string;
+  elderId: string;
+  text: string;
+  dueAt: string;
+  status: "PENDING" | "SENT" | "CANCELLED";
+  source: "MANUAL" | "VOICE";
+  sentAt: string | null;
+  createdAt: string;
 }
 
 export interface VoiceProcessResult {
@@ -224,10 +301,36 @@ export interface VoiceProcessResult {
   data?: unknown;
 }
 
+export interface JobHeartbeat {
+  name: string;
+  intervalMs: number;
+  lastStartedAt: string | null;
+  lastFinishedAt: string | null;
+  lastError: string | null;
+  lastDurationMs: number | null;
+  runs: number;
+  failures: number;
+}
+
 export interface SystemHealth {
-  backend: string;
-  database: string;
-  notificationService: string;
+  generatedAt: string;
+  backend: { status: string; uptimeSeconds: number; nodeEnv: string };
+  database: { status: "OK" | "DOWN"; latencyMs: number | null };
+  telemetry: {
+    mode: "mock" | "thingspeak";
+    status: string;
+    sources: number;
+    failingSources: number;
+    pollStatusCounts: Record<string, number>;
+    readKeyConfigured: boolean;
+  };
+  notifications: {
+    inApp: string;
+    email: { provider: string; state: string };
+    sms: { provider: string; state: string; status: string; problems: string[] };
+    deliveriesLast24h: Partial<Record<DeliveryStatus, number>>;
+  };
+  jobs: JobHeartbeat[];
   totalUsers: number;
   totalDevices: number;
   devicesByStatus: { status: DeviceStatus; _count: number }[];
@@ -252,6 +355,12 @@ export interface AdminDeviceView {
   elderId: string | null;
   telemetrySourceType: "THINGSPEAK" | null;
   lastTelemetryAt: string | null;
+  lastTelemetrySimulated?: boolean;
+  firmwareVersion?: string | null;
+  lastPollStatus?: string | null;
+  lastPolledAt?: string | null;
+  lastPollError?: string | null;
+  consecutivePollFailures?: number;
 }
 
 export interface AuditLogEntry {
@@ -275,13 +384,34 @@ export interface ReportRecord {
   periodEnd: string;
   data: Record<string, unknown>;
   createdAt: string;
+  updatedAt?: string;
 }
 
+export type ReportSummary = Omit<ReportRecord, "data">;
+
 export interface SystemConfiguration {
-  alerts: { caregiverAckTimeoutMs: number; trustedContactEscalationTimeoutMs: number };
-  telemetry: { thingSpeakPollIntervalMs: number; deviceStaleThresholdMs: number; deviceOfflineThresholdMs: number };
+  alerts: {
+    caregiverAckTimeoutMs: number;
+    trustedContactEscalationTimeoutMs: number;
+    escalationCheckIntervalMs?: number;
+    emergencyServicesIntegration?: string;
+  };
+  telemetry: {
+    mode?: string;
+    thingSpeakPollIntervalMs: number;
+    thingSpeakFetchResults?: number;
+    deviceStaleThresholdMs: number;
+    deviceOfflineThresholdMs: number;
+  };
   voice: { provider: string; supportedLanguages: string[] };
-  notifications: { emailProvider: string; smsProvider: string };
+  notifications: {
+    emailProvider: string;
+    smsProvider: string;
+    smsConfig?: { provider: string; state: string; problems: string[] };
+    maxAttempts?: number;
+    retryBaseMs?: number;
+    deliveryReportsEnabled?: boolean;
+  };
 }
 
 export interface ApiError {
@@ -295,4 +425,5 @@ export interface PaginationMeta {
   limit: number;
   total: number;
   totalPages: number;
+  availableTypes?: ReportType[];
 }
