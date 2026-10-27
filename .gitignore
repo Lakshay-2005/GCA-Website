@@ -1,0 +1,42 @@
+# ── GCA monorepo root ignore rules ─────────────────────────────────────
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment files — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Firmware: local secrets and PlatformIO build state
+firmware/include/secrets.h
+firmware/.pio/
+firmware/.vscode/
+
+# Original hardware reference contains live device credentials.
+# A redacted copy is committed at docs/reference/Hardware-Integration-redacted.docx.
+/Hardware Integration.docx
+
+# PWA build artifacts (frontend/public/sw.js is hand-authored source)
+frontend/public/workbox-*.js
+frontend/public/sw.js.map
+frontend/public/worker-*.js
+
+# Load-test output
+loadtest/results/
+
+# Logs / OS / IDE
+logs/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.pem
+.dist/
