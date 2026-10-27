@@ -6,6 +6,8 @@ import { MedicationService } from "./medication.service";
 import { AlertService } from "./alert.service";
 import { NotificationService } from "./notification.service";
 import { assertElderAccess } from "./access.service";
+import { ReminderService, parseReminderTime, reminderSubject } from "./reminder.service";
+import { formatTimeInZone } from "../utils/timezone";
 import type { AuthContext } from "../types/domain";
 
 const RESPONSES = {
@@ -13,9 +15,10 @@ const RESPONSES = {
     heartRate: (v: number | null) => (v !== null ? `Your heart rate is ${v} beats per minute.` : "Your heart rate is not available right now."),
     spo2: (v: number | null) => (v !== null ? `Your current oxygen level is ${v} percent.` : "Your oxygen level is not available right now."),
     medication: (name: string | null, time?: string) => (name ? `Your next medicine is ${name}${time ? ` at ${time}` : ""}.` : "You have no upcoming medication."),
-    reminderSet: "Okay, I'll remind you.",
+    reminderSet: (time: string) => `Okay, I have saved a reminder for ${time}.`,
+    reminderNeedsTime: "I could not find a time. Say, for example, \"remind me at 5 pm to call Anika\", or use the reminder form.",
     caregiverContacted: "I've let your caregiver know.",
-    sosTriggered: "I've alerted your caregiver. Help is on the way.",
+    sosTriggered: "I am alerting your caregiver now. If you need urgent medical help, call 112.",
     fallReported: "I've reported the fall to your caregiver.",
     deviceOnline: "Yes, your device is connected.",
     deviceOffline: "Your device does not appear to be connected right now.",
@@ -27,9 +30,10 @@ const RESPONSES = {
     heartRate: (v: number | null) => (v !== null ? `आपका हार्ट रेट ${v} प्रति मिनट है।` : "अभी आपका हार्ट रेट उपलब्ध नहीं है।"),
     spo2: (v: number | null) => (v !== null ? `आपका वर्तमान ऑक्सीजन स्तर ${v} प्रतिशत है।` : "अभी आपका ऑक्सीजन स्तर उपलब्ध नहीं है।"),
     medication: (name: string | null, time?: string) => (name ? `आपकी अगली दवा ${name}${time ? ` ${time} बजे` : ""} लेनी है।` : "आपकी कोई आगामी दवा नहीं है।"),
-    reminderSet: "ठीक है, मैं आपको याद दिलाऊंगा।",
+    reminderSet: (time: string) => `ठीक है, मैंने ${time} के लिए रिमाइंडर सहेज लिया है।`,
+    reminderNeedsTime: "मुझे समय समझ नहीं आया। कृपया रिमाइंडर फ़ॉर्म का उपयोग करें।",
     caregiverContacted: "मैंने आपके देखभालकर्ता को सूचित कर दिया है।",
-    sosTriggered: "मैंने आपके देखभालकर्ता को सूचित कर दिया है। मदद आ रही है।",
+    sosTriggered: "मैं आपके देखभालकर्ता को सूचित कर रहा हूँ। तुरंत चिकित्सा सहायता के लिए 112 पर कॉल करें।",
     fallReported: "मैंने गिरने की सूचना आपके देखभालकर्ता को दे दी है।",
     deviceOnline: "हाँ, आपका डिवाइस जुड़ा हुआ है।",
     deviceOffline: "अभी आपका डिवाइस जुड़ा हुआ नहीं लगता।",
@@ -89,7 +93,17 @@ export const VoiceService = {
           break;
         }
         case "SET_REMINDER": {
-          response = R.reminderSet;
+          // Only confirm after the reminder is actually persisted (ReminderService delivers it when due).
+          const elder = await prisma.elder.findUniqueOrThrow({ where: { id: elderId as string }, select: { timezone: true } });
+          const dueAt = parseReminderTime(input.text, new Date(), elder.timezone);
+          if (!dueAt) {
+            response = R.reminderNeedsTime;
+            success = false;
+            break;
+          }
+          const reminder = await ReminderService.create(auth, elderId as string, { text: reminderSubject(input.text), dueAt, source: "VOICE" });
+          response = R.reminderSet(formatTimeInZone(dueAt, elder.timezone));
+          data = reminder;
           break;
         }
         case "CONTACT_CAREGIVER": {
@@ -113,7 +127,15 @@ export const VoiceService = {
         }
         case "REPORT_FALL": {
           await assertElderAccess(auth, elderId as string, ["SELF"]);
-          await AlertService.createAlert({ elderId: elderId as string, type: "FALL", severity: "EMERGENCY", triggerSource: "VOICE_SOS", dedupeKey: `FALL:${elderId}` });
+          // Attaches to an already-open voice-reported fall instead of duplicating it.
+          await AlertService.createAlert({
+            elderId: elderId as string,
+            type: "FALL",
+            severity: "EMERGENCY",
+            triggerSource: "VOICE_SOS",
+            dedupeKey: `VOICE_FALL:${elderId}`,
+            timelineNote: "Fall reported by the elder through the voice assistant.",
+          });
           response = R.fallReported;
           break;
         }

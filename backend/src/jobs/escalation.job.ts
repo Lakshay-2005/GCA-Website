@@ -1,42 +1,20 @@
-import { prisma } from "../db/prisma";
 import { AlertService } from "../services/alert.service";
 import { env } from "../config/env";
-import { logger } from "../utils/logger";
-
-const CHECK_INTERVAL_MS = 15_000;
+import { startIntervalJob } from "./runner";
 
 /**
- * Emergency escalation timers (docs/14 §11, §14; docs/10 §15).
- * Caregiver → Trusted Contact → (Emergency Services marker) when the
- * responsible party does not acknowledge within the configured timeout.
- * Timeout values are configuration, never hard-coded in the frontend.
+ * Emergency escalation worker. Driven entirely by persisted deadlines
+ * (ackDeadlineAt / trustedContactAckDeadlineAt), so a restart or a second
+ * instance never loses or duplicates an escalation. Checks every
+ * ESCALATION_CHECK_INTERVAL_MS (default 5 s), so escalation happens within
+ * that interval after the 60 s caregiver deadline.
  */
-async function checkOnce() {
-  const now = Date.now();
-
-  const pendingCaregiverAck = await prisma.alert.findMany({
-    where: { severity: "EMERGENCY", status: "NOTIFIED", currentEscalationTier: "TIER_2_CAREGIVER" },
-  });
-  for (const alert of pendingCaregiverAck) {
-    if (now - alert.detectedAt.getTime() >= env.CAREGIVER_ACK_TIMEOUT_MS) {
-      await AlertService.escalateToTrustedContacts(alert.id);
-    }
-  }
-
-  const pendingTrustedContactAck = await prisma.alert.findMany({
-    where: { severity: "EMERGENCY", status: "ESCALATED", currentEscalationTier: "TIER_3_TRUSTED_CONTACT" },
-  });
-  for (const alert of pendingTrustedContactAck) {
-    if (now - alert.detectedAt.getTime() >= env.CAREGIVER_ACK_TIMEOUT_MS + env.TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS) {
-      await AlertService.escalateToEmergencyServices(alert.id);
-    }
-  }
+export async function runEscalationCycle(now = new Date()) {
+  const escalated = await AlertService.escalateDue(now);
+  const tier4 = await AlertService.markEmergencyServicesDue(now);
+  return { escalated, tier4 };
 }
 
 export function startEscalationJob() {
-  const interval = setInterval(() => {
-    checkOnce().catch((err) => logger.error({ err }, "Escalation job failed"));
-  }, CHECK_INTERVAL_MS);
-  interval.unref();
-  return interval;
+  return startIntervalJob("escalation", env.ESCALATION_CHECK_INTERVAL_MS, () => runEscalationCycle());
 }

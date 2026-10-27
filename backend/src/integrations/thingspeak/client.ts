@@ -1,6 +1,4 @@
 import { env } from "../../config/env";
-import { AppError } from "../../errors/AppError";
-import { logger } from "../../utils/logger";
 
 export interface ThingSpeakFeedEntry {
   created_at: string;
@@ -9,37 +7,59 @@ export interface ThingSpeakFeedEntry {
   field2?: string | null;
   field3?: string | null;
   field4?: string | null;
+  field5?: string | null;
+  field6?: string | null;
 }
 
 export interface ThingSpeakChannelResponse {
-  channel: { id: number; name?: string };
+  channel: { id: number; name?: string; last_entry_id?: number | null };
   feeds: ThingSpeakFeedEntry[];
 }
 
+export type ThingSpeakFetchError = "RATE_LIMITED" | "AUTH_FAILED" | "INVALID_CHANNEL" | "ERROR";
+
+export class ThingSpeakError extends Error {
+  constructor(
+    public readonly kind: ThingSpeakFetchError,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ThingSpeakError";
+  }
+}
+
+/** ThingSpeak channel IDs are positive integers; anything else is a configuration error. */
+export function isValidChannelId(channelId: string): boolean {
+  return /^\d{1,12}$/.test(channelId) && Number(channelId) > 0;
+}
+
 /**
- * Raw ThingSpeak HTTP client (docs/10 §8, docs/16 §17).
- * This is the ONLY module allowed to know about ThingSpeak's REST shape,
- * field numbers, or read credentials. Nothing else in the backend — and
- * nothing in the frontend — may reach ThingSpeak directly.
+ * Raw ThingSpeak HTTP client (read side) — the only module that knows the REST
+ * shape or read credentials. GET /channels/<id>/feeds.json?results=N[&api_key=KEY]
+ * (https://www.mathworks.com/help/thingspeak/readdata.html).
  */
 export const ThingSpeakClient = {
-  async fetchFeeds(channelId: string, results = 1): Promise<ThingSpeakChannelResponse> {
+  async fetchFeeds(channelId: string, results: number, readApiKey?: string | null): Promise<unknown> {
+    if (!isValidChannelId(channelId)) throw new ThingSpeakError("INVALID_CHANNEL", "Channel ID must be numeric.");
     const url = new URL(`/channels/${channelId}/feeds.json`, env.THINGSPEAK_BASE_URL);
     url.searchParams.set("results", String(results));
-    if (env.THINGSPEAK_READ_API_KEY) {
-      url.searchParams.set("api_key", env.THINGSPEAK_READ_API_KEY);
-    }
+    const key = readApiKey || env.THINGSPEAK_READ_API_KEY;
+    if (key) url.searchParams.set("api_key", key);
 
+    let response: Response;
     try {
-      const response = await fetch(url.toString(), { signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) {
-        throw AppError.serviceUnavailable("The telemetry provider is currently unavailable.");
-      }
-      return (await response.json()) as ThingSpeakChannelResponse;
+      response = await fetch(url.toString(), { signal: AbortSignal.timeout(env.THINGSPEAK_TIMEOUT_MS) });
     } catch (err) {
-      if (err instanceof AppError) throw err;
-      logger.warn({ err, channelId }, "ThingSpeak fetch failed");
-      throw AppError.serviceUnavailable("The telemetry provider is currently unavailable.");
+      throw new ThingSpeakError("ERROR", (err as Error).name === "TimeoutError" ? "ThingSpeak request timed out." : "ThingSpeak unreachable.");
     }
+    if (response.status === 429) throw new ThingSpeakError("RATE_LIMITED", "ThingSpeak rate limit reached.");
+    if (response.status === 401 || response.status === 403) throw new ThingSpeakError("AUTH_FAILED", "ThingSpeak rejected the read key.");
+    if (response.status === 404) throw new ThingSpeakError("INVALID_CHANNEL", "ThingSpeak channel not found.");
+    if (!response.ok) throw new ThingSpeakError("ERROR", `ThingSpeak returned HTTP ${response.status}.`);
+
+    const body = await response.json().catch(() => null);
+    // A private channel read without a valid key returns -1 with HTTP 200.
+    if (body === -1 || body === "-1") throw new ThingSpeakError("AUTH_FAILED", "ThingSpeak denied access (private channel needs a read key).");
+    return body;
   },
 };

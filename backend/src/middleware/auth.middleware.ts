@@ -19,7 +19,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     const payload = verifyAccessToken(token);
 
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user || user.status !== "ACTIVE") {
+    if (!user || user.status !== "ACTIVE" || user.deletedAt) {
       throw AppError.unauthorized("Account is not active.");
     }
 

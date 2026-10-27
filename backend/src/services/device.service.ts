@@ -3,7 +3,7 @@ import { AppError } from "../errors/AppError";
 import { assertElderAccess } from "./access.service";
 import { deriveDeviceFreshness, TelemetryService } from "./telemetry.service";
 import { AuditService } from "./audit.service";
-import { emitToElderWatchers } from "../realtime/socket";
+import { emitDeviceEvent } from "../realtime/socket";
 import { env } from "../config/env";
 import type { AuthContext, NormalizedTelemetry } from "../types/domain";
 
@@ -15,6 +15,7 @@ function deviceView(device: {
   firmwareVersion: string | null;
   lastTelemetryAt: Date | null;
   lastWifiRssi: number | null;
+  lastTelemetrySimulated?: boolean;
 }) {
   return {
     id: device.id,
@@ -25,6 +26,7 @@ function deviceView(device: {
     lastTelemetryAt: device.lastTelemetryAt,
     lastWifiRssi: device.lastWifiRssi,
     freshness: deriveDeviceFreshness(device.lastTelemetryAt),
+    lastTelemetrySimulated: device.lastTelemetrySimulated ?? false,
     telemetryMode: env.TELEMETRY_MODE,
   };
 }
@@ -58,7 +60,19 @@ export const DeviceService = {
 
     return {
       ...deviceView(device),
-      telemetrySource: device.telemetrySource ? { type: device.telemetrySource.type, channelId: device.telemetrySource.channelId } : null,
+      // The read key is write-only; only whether one is configured is exposed.
+      telemetrySource: device.telemetrySource
+        ? {
+            type: device.telemetrySource.type,
+            channelId: device.telemetrySource.channelId,
+            hasReadApiKey: Boolean(device.telemetrySource.readApiKey),
+            lastPolledAt: device.telemetrySource.lastPolledAt,
+            lastPollStatus: device.telemetrySource.lastPollStatus,
+            lastPollError: device.telemetrySource.lastPollError,
+            consecutiveFailures: device.telemetrySource.consecutiveFailures,
+            lastEntryId: device.telemetrySource.lastEntryId,
+          }
+        : null,
     };
   },
 
@@ -82,7 +96,7 @@ export const DeviceService = {
     return deviceView(device);
   },
 
-  async assign(auth: AuthContext, deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string } }) {
+  async assign(auth: AuthContext, deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string; readApiKey?: string } }) {
     if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can assign devices.");
     await assertElderAccess(auth, input.elderId, ["CAREGIVER"]);
 
@@ -98,11 +112,20 @@ export const DeviceService = {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      const d = await tx.device.update({ where: { id: deviceId }, data: { elderId: input.elderId, status: "ACTIVE" } });
+      // Status stays REGISTERED until real telemetry arrives; freshness is derived from data, not assignment.
+      const d = await tx.device.update({ where: { id: deviceId }, data: { elderId: input.elderId, status: device.lastTelemetryAt ? "ACTIVE" : "REGISTERED" } });
+      const existing = await tx.telemetrySource.findUnique({ where: { deviceId } });
+      const channelChanged = existing?.channelId !== input.telemetrySource.channelId;
       await tx.telemetrySource.upsert({
         where: { deviceId },
-        update: { type: input.telemetrySource.type, channelId: input.telemetrySource.channelId },
-        create: { deviceId, type: input.telemetrySource.type, channelId: input.telemetrySource.channelId },
+        update: {
+          type: input.telemetrySource.type,
+          channelId: input.telemetrySource.channelId,
+          ...(input.telemetrySource.readApiKey ? { readApiKey: input.telemetrySource.readApiKey } : {}),
+          // A different channel has its own entry_id sequence; start a fresh baseline.
+          ...(channelChanged ? { lastEntryId: null, lastPollStatus: null, lastPollError: null, consecutiveFailures: 0 } : {}),
+        },
+        create: { deviceId, type: input.telemetrySource.type, channelId: input.telemetrySource.channelId, readApiKey: input.telemetrySource.readApiKey },
       });
       return d;
     });
@@ -112,10 +135,10 @@ export const DeviceService = {
       action: "device.assign",
       resourceType: "Device",
       resourceId: deviceId,
-      metadata: { elderId: input.elderId },
+      metadata: { elderId: input.elderId, channelId: input.telemetrySource.channelId, readApiKeyChanged: Boolean(input.telemetrySource.readApiKey) },
     });
 
-    emitToElderWatchers(input.elderId, "device.updated", deviceView(updated));
+    emitDeviceEvent(input.elderId, "device.updated", deviceView(updated));
     return deviceView(updated);
   },
 
@@ -132,7 +155,7 @@ export const DeviceService = {
 
     await AuditService.record({ actorUserId: auth.userId, action: "device.unassign", resourceType: "Device", resourceId: deviceId });
 
-    if (device.elderId) emitToElderWatchers(device.elderId, "device.updated", deviceView(updated));
+    if (device.elderId) emitDeviceEvent(device.elderId, "device.updated", deviceView(updated));
     return deviceView(updated);
   },
 
@@ -154,7 +177,7 @@ export const DeviceService = {
     const updated = await prisma.device.update({ where: { id: deviceId }, data: { firmwareVersion: input.firmwareVersion } });
     await AuditService.record({ actorUserId: auth.userId, action: "device.update", resourceType: "Device", resourceId: deviceId });
 
-    if (device.elderId) emitToElderWatchers(device.elderId, "device.updated", deviceView(updated));
+    if (device.elderId) emitDeviceEvent(device.elderId, "device.updated", deviceView(updated));
     return deviceView(updated);
   },
 
@@ -180,7 +203,7 @@ export const DeviceService = {
       resourceId: deviceId,
     });
 
-    if (device.elderId) emitToElderWatchers(device.elderId, "device.updated", deviceView(updated));
+    if (device.elderId) emitDeviceEvent(device.elderId, "device.updated", deviceView(updated));
     return deviceView(updated);
   },
 
@@ -233,12 +256,16 @@ export const DeviceService = {
     if (!device.elderId) throw AppError.conflict("Assign this device to an elder before simulating telemetry.");
     await assertElderAccess(auth, device.elderId, ["CAREGIVER"]);
 
+    const fallStatus = input.fallStatus ?? false;
     const telemetry: NormalizedTelemetry = {
       heartRate: input.heartRate ?? device.lastHeartRate,
       spo2: input.spo2 ?? device.lastSpo2,
-      fallStatus: input.fallStatus ?? false,
+      fallStatus,
       wifiRssi: input.wifiRssi ?? device.lastWifiRssi,
       timestamp: new Date().toISOString(),
+      // Each simulated fall is its own incident, like a new firmware event sequence number.
+      fallEventSeq: fallStatus ? (device.lastFallEventSeq ?? 0) + 1 : null,
+      simulated: true,
     };
 
     await TelemetryService.ingest({ id: device.id, elderId: device.elderId }, telemetry);

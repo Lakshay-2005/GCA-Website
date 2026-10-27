@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { prisma } from "../../db/prisma";
 import authRoutes from "./auth.routes";
 import usersRoutes from "./users.routes";
 import eldersRoutes from "./elders.routes";
@@ -14,10 +15,21 @@ import reportsRoutes from "./reports.routes";
 import voiceRoutes from "./voice.routes";
 import auditRoutes from "./audit.routes";
 import adminRoutes from "./admin.routes";
+import remindersRoutes from "./reminders.routes";
+import webhooksRoutes from "./webhooks.routes";
 
 const router = Router();
 
+// Liveness: the process is serving HTTP. Readiness additionally checks the database.
 router.get("/health", (_req, res) => res.json({ success: true, data: { status: "OK", timestamp: new Date().toISOString() } }));
+router.get("/health/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ success: true, data: { status: "READY", database: "OK", timestamp: new Date().toISOString() } });
+  } catch {
+    res.status(503).json({ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Database unavailable." } });
+  }
+});
 
 router.use("/auth", authRoutes);
 router.use("/users", usersRoutes);
@@ -34,5 +46,7 @@ router.use("/reports", reportsRoutes);
 router.use("/voice", voiceRoutes);
 router.use("/audit-logs", auditRoutes);
 router.use("/admin", adminRoutes);
+router.use("/reminders", remindersRoutes);
+router.use("/webhooks", webhooksRoutes);
 
 export default router;

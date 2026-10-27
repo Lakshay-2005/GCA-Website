@@ -12,15 +12,9 @@ function auth(req: Request) {
 
 export const AlertController = {
   list: asyncHandler(async (req, res) => {
-    const { elderId, status, severity, type, page, limit } = req.query as unknown as {
-      elderId?: string;
-      status?: string;
-      severity?: string;
-      type?: string;
-      page: number;
-      limit: number;
-    };
-    const { items, total } = await AlertService.list(auth(req), { elderId, status, severity, type, page, limit });
+    const filters = req.query as unknown as Parameters<typeof AlertService.list>[1];
+    const { page, limit } = filters;
+    const { items, total } = await AlertService.list(auth(req), filters);
     res.json({ success: true, data: items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   }),
 
@@ -35,6 +29,8 @@ export const AlertController = {
   falsePositive: asyncHandler(async (req, res) =>
     sendSuccess(res, await AlertService.markFalsePositive(auth(req), req.params.alertId as string, req.body?.reason)),
   ),
+
+  deliveries: asyncHandler(async (req, res) => sendSuccess(res, await AlertService.getDeliveries(auth(req), req.params.alertId as string))),
 
   timeline: asyncHandler(async (req, res) => sendSuccess(res, await AlertService.getTimeline(auth(req), req.params.alertId as string))),
 };

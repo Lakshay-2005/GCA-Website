@@ -1,29 +1,30 @@
-import { env } from "../../config/env";
+import { isProduction } from "../../config/env";
 import { logger } from "../../utils/logger";
+import { maskDestination } from "../../utils/phone";
 
-export interface OutboundNotification {
-  recipientEmail?: string | null;
-  recipientPhone?: string | null;
+export interface OutboundEmail {
+  recipientEmail: string;
   title: string;
   body: string;
 }
 
-export interface NotificationChannelAdapter {
-  send(notification: OutboundNotification): Promise<{ delivered: boolean }>;
+export interface EmailChannelAdapter {
+  /** "simulated" means nothing was sent. There is no real email provider yet. */
+  send(email: OutboundEmail): Promise<{ outcome: "SIMULATED" }>;
 }
 
 /**
- * Mock channel adapters (docs/10 §26, docs/14 §20).
- * Real providers (SendGrid, Twilio, FCM, ...) can be swapped in later without
- * touching NotificationService or any calling code — only this module changes.
+ * Email is simulated only (NOTIFICATION_EMAIL_PROVIDER=mock). In development
+ * the body is logged so password-reset links can be used locally; in
+ * production the body (which may contain a reset token) is never logged.
+ * Emergency notifications use SMS (integrations/sms), not email.
  */
-const mockAdapter: NotificationChannelAdapter = {
-  async send(notification) {
-    logger.info({ notification }, "[mock-notification-channel] delivering notification");
-    return { delivered: true };
+export const EmailAdapter: EmailChannelAdapter = {
+  async send(email) {
+    logger.info(
+      { to: maskDestination(email.recipientEmail), title: email.title, ...(isProduction ? {} : { body: email.body }) },
+      "[email:mock] simulated email (not sent)",
+    );
+    return { outcome: "SIMULATED" };
   },
 };
-
-export const EmailAdapter: NotificationChannelAdapter = env.NOTIFICATION_EMAIL_PROVIDER === "mock" ? mockAdapter : mockAdapter;
-export const SmsAdapter: NotificationChannelAdapter = env.NOTIFICATION_SMS_PROVIDER === "mock" ? mockAdapter : mockAdapter;
-export const PushAdapter: NotificationChannelAdapter = mockAdapter;

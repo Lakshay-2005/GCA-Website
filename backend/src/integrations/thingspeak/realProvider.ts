@@ -1,33 +1,26 @@
-import { ThingSpeakClient } from "./client";
+import { env } from "../../config/env";
+import { ThingSpeakClient, ThingSpeakError } from "./client";
 import { parseThingSpeakResponse } from "./parser";
 import { mapFeedEntryToTelemetry } from "./mapper";
-import { logger } from "../../utils/logger";
 import type { TelemetryProvider } from "./provider";
-import type { NormalizedTelemetry } from "../../types/domain";
 
-/**
- * Production telemetry source: real ThingSpeak REST API (docs/10 §8, docs/16 §17).
- * The only module allowed to know about ThingSpeak's wire format or credentials.
- */
+/** Production telemetry source: the real ThingSpeak REST API. */
 export const RealThingSpeakProvider: TelemetryProvider = {
-  async fetchLatestTelemetry(channelId: string): Promise<NormalizedTelemetry | null> {
-    const raw = await ThingSpeakClient.fetchFeeds(channelId, 1);
+  mode: "thingspeak",
+
+  async fetchNewEntries(source) {
+    // The first sync only needs the latest entry to establish a baseline.
+    const results = source.lastEntryId == null ? 1 : env.THINGSPEAK_FETCH_RESULTS;
+    const raw = await ThingSpeakClient.fetchFeeds(source.channelId, results, source.readApiKey);
     let parsed;
     try {
       parsed = parseThingSpeakResponse(raw);
-    } catch (err) {
-      logger.warn({ err, channelId }, "Malformed ThingSpeak response");
-      return null;
+    } catch {
+      throw new ThingSpeakError("ERROR", "Malformed ThingSpeak response.");
     }
-
-    const latest = parsed.feeds.at(-1);
-    if (!latest) return null;
-    return mapFeedEntryToTelemetry(latest);
-  },
-
-  async fetchRecentTelemetry(channelId: string, results: number): Promise<NormalizedTelemetry[]> {
-    const raw = await ThingSpeakClient.fetchFeeds(channelId, results);
-    const parsed = parseThingSpeakResponse(raw);
-    return parsed.feeds.map(mapFeedEntryToTelemetry);
+    return parsed.feeds
+      .filter((f) => source.lastEntryId == null || f.entry_id > source.lastEntryId)
+      .sort((a, b) => a.entry_id - b.entry_id)
+      .map(mapFeedEntryToTelemetry);
   },
 };

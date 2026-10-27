@@ -10,6 +10,9 @@ import { validate } from "../../middleware/validate.middleware";
 import { elderIdParamSchema, updateElderSchema, addTrustedContactSchema, updateAccessPolicySchema, contactCaregiverSchema } from "../../validators/elder.schema";
 import { historyQuerySchema } from "../../validators/telemetry.schema";
 import { createMedicationSchema } from "../../validators/medication.schema";
+import { createReminderSchema, generateReportSchema, listReportsQuerySchema } from "../../validators/report.schema";
+import { ReminderController } from "../../controllers/reminder.controller";
+import { sensitiveMutationRateLimiter } from "../../middleware/rateLimit.middleware";
 
 const router = Router();
 router.use(authenticate);
@@ -43,7 +46,16 @@ router.post(
   MedicationController.create,
 );
 
-router.get("/:elderId/reports", validate({ params: elderIdParamSchema }), ReportController.list);
+router.get("/:elderId/reports", validate({ params: elderIdParamSchema, query: listReportsQuerySchema }), ReportController.list);
+router.post(
+  "/:elderId/reports",
+  sensitiveMutationRateLimiter,
+  validate({ params: elderIdParamSchema, body: generateReportSchema }),
+  ReportController.generate,
+);
+
+router.get("/:elderId/reminders", validate({ params: elderIdParamSchema }), ReminderController.list);
+router.post("/:elderId/reminders", validate({ params: elderIdParamSchema, body: createReminderSchema }), ReminderController.create);
 
 router.post(
   "/:elderId/contact-caregiver",

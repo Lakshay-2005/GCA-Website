@@ -5,6 +5,11 @@ import { AuditService } from "./audit.service";
 import { NotificationService } from "./notification.service";
 import { hashPassword } from "../utils/password";
 import { deriveDeviceFreshness } from "./telemetry.service";
+import { refreshUserRooms } from "../realtime/socket";
+import { hasConsent } from "./access.service";
+import { toTrustedContactAlert } from "./alertView";
+import { OPEN_STATUSES } from "../domain/alertStateMachine";
+import { env } from "../config/env";
 import type { AuthContext } from "../types/domain";
 import type { AlertSeverity } from "@prisma/client";
 
@@ -23,6 +28,7 @@ function elderSummary(elder: {
   gender: string | null;
   address: string | null;
   interfaceMode: string;
+  timezone: string;
   user: { name: string; email: string; phone: string | null };
 }) {
   return {
@@ -34,6 +40,7 @@ function elderSummary(elder: {
     gender: elder.gender,
     address: elder.address,
     interfaceMode: elder.interfaceMode,
+    timezone: elder.timezone,
   };
 }
 
@@ -130,7 +137,7 @@ export const ElderService = {
           include: {
             user: true,
             devices: { where: { status: { not: "DISABLED" } } },
-            alerts: { where: { status: { notIn: ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"] } }, orderBy: { detectedAt: "desc" } },
+            alerts: { where: { status: { in: [...OPEN_STATUSES] } }, orderBy: { detectedAt: "desc" } },
           },
         },
       },
@@ -151,6 +158,7 @@ export const ElderService = {
               lastHeartRate: device.lastHeartRate,
               lastSpo2: device.lastSpo2,
               lastTelemetryAt: device.lastTelemetryAt,
+              simulated: device.lastTelemetrySimulated,
             }
           : null,
       };
@@ -202,8 +210,17 @@ export const ElderService = {
       include: {
         user: true,
         devices: { where: { status: { not: "DISABLED" } } },
-        alerts: { where: { status: { notIn: ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"] } } },
-        medications: { where: { isActive: true }, include: { doses: { orderBy: { scheduledFor: "desc" }, take: 3 } } },
+        alerts: { where: { status: { in: [...OPEN_STATUSES] } }, orderBy: { detectedAt: "desc" } },
+        medications: {
+          where: { isActive: true },
+          include: {
+            doses: {
+              where: { scheduledFor: { gte: new Date(Date.now() - 12 * 3600_000), lte: new Date(Date.now() + 24 * 3600_000) } },
+              orderBy: { scheduledFor: "asc" },
+              take: 6,
+            },
+          },
+        },
       },
     });
     if (!elder) throw AppError.notFound("Elder not found.");
@@ -220,8 +237,12 @@ export const ElderService = {
             wifiRssi: device.lastWifiRssi,
             timestamp: device.lastTelemetryAt,
             freshness: deriveDeviceFreshness(device.lastTelemetryAt),
+            simulated: device.lastTelemetrySimulated,
+            deviceStatus: device.status,
           }
         : null,
+      telemetryMode: env.TELEMETRY_MODE,
+      timezone: elder.timezone,
       activeAlerts: elder.alerts,
       upcomingMedications: elder.medications.flatMap((m) => m.doses.map((d) => ({ medicationName: m.name, dosage: m.dosage, ...d }))),
     };
@@ -237,18 +258,25 @@ export const ElderService = {
             alerts: {
               where: { severity: { in: ["EMERGENCY", "CRITICAL"] } },
               orderBy: { detectedAt: "desc" },
-              take: 5,
+              take: 10,
             },
           },
         },
       },
     });
 
-    return relationships.map((r) => ({
-      elder: { id: r.elder.id, name: r.elder.user.name },
-      isPrimaryEmergencyContact: r.isPrimaryEmergencyContact,
-      majorAlerts: r.elder.alerts,
-    }));
+    return Promise.all(
+      relationships.map(async (r) => {
+        const vitalsConsent = await hasConsent(r.elder.id, auth.userId, "HEART_RATE");
+        return {
+          elder: { id: r.elder.id, name: r.elder.user.name },
+          isPrimaryEmergencyContact: r.isPrimaryEmergencyContact,
+          relationshipLabel: r.relationshipLabel,
+          vitalsConsent,
+          majorAlerts: r.elder.alerts.map((a) => toTrustedContactAlert(a, { vitalsConsent })),
+        };
+      }),
+    );
   },
 
   async listTrustedContacts(auth: AuthContext, elderId: string) {
@@ -287,6 +315,7 @@ export const ElderService = {
     });
 
     await AuditService.record({ actorUserId: auth.userId, action: "trustedContact.add", resourceType: "TrustedContactRelationship", resourceId: relationship.id });
+    await refreshUserRooms(contactUser.id);
 
     return relationship;
   },
@@ -299,6 +328,8 @@ export const ElderService = {
     await prisma.trustedContactRelationship.update({ where: { id: relationshipId }, data: { status: "INACTIVE" } });
 
     await AuditService.record({ actorUserId: auth.userId, action: "trustedContact.remove", resourceType: "TrustedContactRelationship", resourceId: relationshipId });
+    // Revoke realtime access immediately, not at next reconnect.
+    await refreshUserRooms(relationship.contactUserId);
   },
 
   async getAccessPolicy(auth: AuthContext, elderId: string) {
@@ -309,6 +340,9 @@ export const ElderService = {
 
   async updateAccessPolicy(auth: AuthContext, elderId: string, granteeUserId: string, updates: { category: string; isGranted: boolean }[]) {
     await assertElderAccess(auth, elderId, ["SELF", "CAREGIVER"]);
+    // Consent can only be granted to someone who is actually this elder's trusted contact.
+    const grantee = await prisma.trustedContactRelationship.findFirst({ where: { elderId, contactUserId: granteeUserId, status: "ACTIVE" } });
+    if (!grantee) throw AppError.validation("Consent can only be set for an active trusted contact of this elder.");
 
     const results = await prisma.$transaction(
       updates.map((u) =>
@@ -327,6 +361,8 @@ export const ElderService = {
       resourceId: elderId,
       metadata: { granteeUserId, updates },
     });
+    // Consent changes take effect on live socket subscriptions immediately.
+    await refreshUserRooms(granteeUserId);
 
     return results;
   },

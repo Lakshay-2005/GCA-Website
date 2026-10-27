@@ -11,6 +11,7 @@ import { logger } from "../utils/logger";
 import type { User } from "@prisma/client";
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
 function toPublicUser(user: User) {
   return {
@@ -89,8 +90,8 @@ export const AuthService = {
 
   async login(email: string, password: string) {
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      await AuditService.record({ action: "auth.login", resourceType: "User", result: "FAILURE", metadata: { email } });
+    if (!user || user.deletedAt) {
+      await AuditService.record({ action: "auth.login", resourceType: "User", result: "FAILURE", metadata: { reason: "unknown_account" } });
       throw AppError.unauthorized("Invalid email or password.");
     }
 
@@ -120,7 +121,16 @@ export const AuthService = {
     }
 
     const stored = await prisma.refreshToken.findUnique({ where: { id: payload.jti } });
-    if (!stored || stored.revokedAt || stored.tokenHash !== hashToken(refreshToken) || stored.expiresAt < new Date()) {
+    if (!stored || stored.tokenHash !== hashToken(refreshToken) || stored.expiresAt < new Date()) {
+      throw AppError.unauthorized("Invalid or expired refresh token.");
+    }
+    if (stored.revokedAt) {
+      // Reuse of a rotated token. A short grace window tolerates two tabs refreshing at once;
+      // later reuse indicates a stolen token, so every session for the user is revoked.
+      if (Date.now() - stored.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+        await prisma.refreshToken.updateMany({ where: { userId: stored.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+        await AuditService.record({ actorUserId: stored.userId, action: "auth.refreshTokenReuse", resourceType: "User", resourceId: stored.userId, result: "FAILURE" });
+      }
       throw AppError.unauthorized("Invalid or expired refresh token.");
     }
 
@@ -129,8 +139,9 @@ export const AuthService = {
       throw AppError.unauthorized("Account is not active.");
     }
 
-    // Rotate: revoke the used refresh token and issue a new pair.
-    await prisma.refreshToken.update({ where: { id: stored.id }, data: { revokedAt: new Date() } });
+    // Rotate atomically: only the request that revokes the token may issue a new pair.
+    const rotated = await prisma.refreshToken.updateMany({ where: { id: stored.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (rotated.count !== 1) throw AppError.unauthorized("Invalid or expired refresh token.");
     const tokens = await issueTokenPair(user);
     return { user: toPublicUser(user), ...tokens };
   },

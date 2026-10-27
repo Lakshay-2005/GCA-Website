@@ -14,7 +14,7 @@ describe("deriveDeviceFreshness", () => {
     expect(deriveDeviceFreshness(new Date(Date.now() - 200_000))).toBe("OFFLINE");
   });
 
-  it("is OFFLINE when there is no telemetry at all", () => {
-    expect(deriveDeviceFreshness(null)).toBe("OFFLINE");
+  it("is NO_DATA (not a reassuring state) when the device has never reported", () => {
+    expect(deriveDeviceFreshness(null)).toBe("NO_DATA");
   });
 });

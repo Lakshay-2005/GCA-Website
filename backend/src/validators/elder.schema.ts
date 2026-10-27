@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTimeZone } from "../utils/timezone";
 
 export const elderIdParamSchema = z.object({ elderId: z.string().uuid() });
 
@@ -9,6 +10,7 @@ export const updateElderSchema = z.object({
   medicalHistory: z.string().max(4000).optional(),
   careNotes: z.string().max(4000).optional(),
   interfaceMode: z.enum(["SIMPLE", "DETAILED"]).optional(),
+  timezone: z.string().max(64).refine(isValidTimeZone, "Unknown IANA timezone").optional(),
 });
 
 export const createElderSchema = z.object({

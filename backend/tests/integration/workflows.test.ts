@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
+import { hashPassword } from "../../src/utils/password";
 
 /**
  * End-to-end workflow coverage against the real (dev) Neon database via the
@@ -103,6 +104,9 @@ describe("caregiver -> elder access and medication workflow", () => {
     expect(elderLogin.status).toBe(200);
     const elderToken = elderLogin.body.data.accessToken;
 
+    // A dose that is actually due (scheduled 5 minutes ago) so the test does not depend on the clock.
+    await prisma.medicationDose.create({ data: { medicationId, scheduledFor: new Date(Date.now() - 5 * 60_000), status: "DUE" } });
+
     const confirm = await request(app)
       .post(`/api/v1/medications/${medicationId}/confirm`)
       .set("Authorization", `Bearer ${elderToken}`)
@@ -185,7 +189,9 @@ describe("caregiver -> elder access and medication workflow", () => {
         .send({ elderId, telemetrySource: { type: "THINGSPEAK", channelId: `chan-${runId}` } });
       expect(assign.status).toBe(200);
       expect(assign.body.data.elderId).toBe(elderId);
-      expect(assign.body.data.status).toBe("ACTIVE");
+      // A newly assigned device stays REGISTERED until real telemetry arrives.
+      expect(assign.body.data.status).toBe("REGISTERED");
+      expect(assign.body.data.freshness).toBe("NO_DATA");
 
       const status = await request(app)
         .get(`/api/v1/devices/${deviceId}/status`)
@@ -251,7 +257,10 @@ describe("admin user management", () => {
   let createdEmail: string;
 
   beforeAll(async () => {
-    const login_ = await login("admin@gca.dev", "Password123!");
+    // Admins cannot self-register; create one directly instead of depending on the demo seed.
+    const email = `admin-${runId}@test.gca.invalid`;
+    await prisma.user.create({ data: { name: "Test Admin", email, passwordHash: await hashPassword(PASSWORD), role: "ADMIN" } });
+    const login_ = await login(email, PASSWORD);
     expect(login_.status).toBe(200);
     adminToken = login_.body.data.accessToken;
   });

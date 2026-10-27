@@ -5,6 +5,10 @@ import { AuditService } from "./audit.service";
 import { deriveDeviceFreshness } from "./telemetry.service";
 import { hashPassword } from "../utils/password";
 import { env } from "../config/env";
+import { DeliveryService } from "./delivery.service";
+import { getSmsProvider } from "../integrations/sms";
+import { getJobHeartbeats } from "../jobs/runner";
+import { refreshUserRooms } from "../realtime/socket";
 import type { AuthContext } from "../types/domain";
 
 function toAdminUserView(user: {
@@ -34,25 +38,59 @@ function toAdminUserView(user: {
  * medical history, telemetry values, or alert clinical content.
  */
 export const AdminService = {
+  /**
+   * Operational health derived from real checks and observed results — never
+   * hard-coded "OK". Contains no clinical data, secrets, or destinations.
+   * Job heartbeats are for the instance serving this request.
+   */
   async systemHealth() {
-    let databaseHealthy = true;
+    let database: "OK" | "DOWN" = "OK";
+    let databaseLatencyMs: number | null = null;
     try {
+      const t = Date.now();
       await prisma.$queryRaw`SELECT 1`;
+      databaseLatencyMs = Date.now() - t;
     } catch {
-      databaseHealthy = false;
+      database = "DOWN";
     }
 
-    const [totalUsers, totalDevices, devicesByStatus, activeSystemAlertCount] = await Promise.all([
-      prisma.user.count(),
+    const [totalUsers, totalDevices, devicesByStatus, activeSystemAlertCount, sources, deliveries24h] = await Promise.all([
+      prisma.user.count({ where: { deletedAt: null } }),
       prisma.device.count(),
       prisma.device.groupBy({ by: ["status"], _count: true }),
-      prisma.alert.count({ where: { type: "SYSTEM", status: { notIn: ["RESOLVED", "CANCELLED"] } } }),
+      prisma.alert.count({ where: { type: "SYSTEM", status: { notIn: ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"] } } }),
+      prisma.telemetrySource.findMany({ select: { lastPollStatus: true, lastPolledAt: true, consecutiveFailures: true } }),
+      DeliveryService.summary(),
     ]);
 
+    const sms = getSmsProvider().configStatus();
+    const pollStatusCounts = sources.reduce<Record<string, number>>((acc, src) => {
+      const k = src.lastPollStatus ?? "NEVER_POLLED";
+      acc[k] = (acc[k] ?? 0) + 1;
+      return acc;
+    }, {});
+    const failingSources = sources.filter((src) => src.consecutiveFailures >= 3).length;
+    const deliveryFailures = (deliveries24h.FAILED ?? 0) + (deliveries24h.NOT_CONFIGURED ?? 0) + (deliveries24h.UNKNOWN ?? 0);
+
     return {
-      backend: "OK",
-      database: databaseHealthy ? "OK" : "DOWN",
-      notificationService: "OK",
+      generatedAt: new Date().toISOString(),
+      backend: { status: "OK" as const, uptimeSeconds: Math.round(process.uptime()), nodeEnv: env.NODE_ENV },
+      database: { status: database, latencyMs: databaseLatencyMs },
+      telemetry: {
+        mode: env.TELEMETRY_MODE,
+        status: env.TELEMETRY_MODE === "mock" ? "SIMULATED" : failingSources > 0 ? "DEGRADED" : sources.length ? "OK" : "NOT_CONFIGURED",
+        sources: sources.length,
+        failingSources,
+        pollStatusCounts,
+        readKeyConfigured: Boolean(env.THINGSPEAK_READ_API_KEY),
+      },
+      notifications: {
+        inApp: "OK" as const,
+        email: { provider: env.NOTIFICATION_EMAIL_PROVIDER, state: "simulated" as const },
+        sms: { ...sms, status: sms.state === "configured" ? (deliveryFailures > 0 ? "DEGRADED" : "OK") : sms.state.toUpperCase() },
+        deliveriesLast24h: deliveries24h,
+      },
+      jobs: getJobHeartbeats(),
       totalUsers,
       totalDevices,
       devicesByStatus,
@@ -123,7 +161,11 @@ export const AdminService = {
     }
 
     const updated = await prisma.user.update({ where: { id: userId }, data: { status } });
+    if (status === "DISABLED") {
+      await prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    }
     await AuditService.record({ actorUserId: auth.userId, action: "admin.user.setStatus", resourceType: "User", resourceId: userId, metadata: { status } });
+    await refreshUserRooms(userId);
     return toAdminUserView(updated);
   },
 
@@ -178,8 +220,9 @@ export const AdminService = {
       action: "admin.user.delete",
       resourceType: "User",
       resourceId: userId,
-      metadata: { role: target.role, deletedEmail: target.email },
+      metadata: { role: target.role },
     });
+    await refreshUserRooms(userId);
 
     return { id: userId, deleted: true };
   },
@@ -196,14 +239,25 @@ export const AdminService = {
       alerts: {
         caregiverAckTimeoutMs: env.CAREGIVER_ACK_TIMEOUT_MS,
         trustedContactEscalationTimeoutMs: env.TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS,
+        escalationCheckIntervalMs: env.ESCALATION_CHECK_INTERVAL_MS,
+        emergencyServicesIntegration: "NOT_IMPLEMENTED",
       },
       telemetry: {
+        mode: env.TELEMETRY_MODE,
         thingSpeakPollIntervalMs: env.THINGSPEAK_POLL_INTERVAL_MS,
+        thingSpeakFetchResults: env.THINGSPEAK_FETCH_RESULTS,
         deviceStaleThresholdMs: env.DEVICE_STALE_THRESHOLD_MS,
         deviceOfflineThresholdMs: env.DEVICE_OFFLINE_THRESHOLD_MS,
       },
       voice: { provider: env.VOICE_PROVIDER, supportedLanguages: ["EN", "HI"] },
-      notifications: { emailProvider: env.NOTIFICATION_EMAIL_PROVIDER, smsProvider: env.NOTIFICATION_SMS_PROVIDER },
+      notifications: {
+        emailProvider: env.NOTIFICATION_EMAIL_PROVIDER,
+        smsProvider: env.NOTIFICATION_SMS_PROVIDER,
+        smsConfig: getSmsProvider().configStatus(),
+        maxAttempts: env.NOTIFICATION_MAX_ATTEMPTS,
+        retryBaseMs: env.NOTIFICATION_RETRY_BASE_MS,
+        deliveryReportsEnabled: Boolean(env.PUBLIC_BACKEND_URL && env.SMS_WEBHOOK_SECRET),
+      },
     };
   },
 
@@ -217,6 +271,12 @@ export const AdminService = {
       elderId: d.elderId,
       telemetrySourceType: d.telemetrySource?.type ?? null,
       lastTelemetryAt: d.lastTelemetryAt,
+      lastTelemetrySimulated: d.lastTelemetrySimulated,
+      firmwareVersion: d.firmwareVersion,
+      lastPollStatus: d.telemetrySource?.lastPollStatus ?? null,
+      lastPolledAt: d.telemetrySource?.lastPolledAt ?? null,
+      lastPollError: d.telemetrySource?.lastPollError ?? null,
+      consecutivePollFailures: d.telemetrySource?.consecutiveFailures ?? 0,
     }));
   },
 };

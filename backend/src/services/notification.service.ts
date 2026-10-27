@@ -1,7 +1,9 @@
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/AppError";
 import { emitToUser } from "../realtime/socket";
-import { EmailAdapter } from "../integrations/notifications/notification.adapter";
+import { logger } from "../utils/logger";
+import { DeliveryService } from "./delivery.service";
+import type { SmsPurpose } from "../integrations/sms";
 import type { AuthContext } from "../types/domain";
 import type { AlertSeverity, NotificationChannel, NotificationType } from "@prisma/client";
 
@@ -13,12 +15,18 @@ interface CreateNotificationInput {
   channel?: NotificationChannel;
   title: string;
   body: string;
+  /** Also queue an SMS (emergency paths). Delivery state is tracked separately and never assumed. */
+  sms?: { purpose: SmsPurpose; idempotencyKey: string };
 }
 
 /**
- * Notification creation/delivery/history (docs/14, docs/10 §14).
- * One Alert may fan out into several Notifications (docs/07 §9). Recipients
- * are always resolved server-side — never accepted from the client.
+ * In-app notifications plus optional external delivery.
+ *
+ * The in-app row is created with status CREATED: it exists in the recipient's
+ * inbox and is pushed over the socket, but a socket emit is not proof anyone
+ * saw it. It becomes OPENED when the recipient reads it. External channels
+ * (SMS) have their own NotificationDelivery rows with provider-confirmed state.
+ * Recipients are always resolved server-side, never accepted from the client.
  */
 export const NotificationService = {
   async create(input: CreateNotificationInput) {
@@ -31,18 +39,24 @@ export const NotificationService = {
         channel: input.channel ?? "IN_APP",
         title: input.title,
         body: input.body,
-        status: "SENT",
+        status: "CREATED",
       },
     });
 
     emitToUser(input.recipientUserId, "notification.created", notification);
 
-    // Best-effort secondary delivery for high-severity events; failures never block the primary flow.
-    if (input.severity === "EMERGENCY" || input.severity === "CRITICAL") {
-      const recipient = await prisma.user.findUnique({ where: { id: input.recipientUserId } });
-      if (recipient) {
-        void EmailAdapter.send({ recipientEmail: recipient.email, title: input.title, body: input.body }).catch(() => undefined);
-      }
+    if (input.sms) {
+      const recipient = await prisma.user.findUnique({ where: { id: input.recipientUserId }, select: { phone: true } });
+      const deliveryId = await DeliveryService.enqueueSms({
+        notificationId: notification.id,
+        alertId: input.alertId ?? null,
+        recipientUserId: input.recipientUserId,
+        recipientPhone: recipient?.phone ?? null,
+        purpose: input.sms.purpose,
+        idempotencyKey: input.sms.idempotencyKey,
+      });
+      // First attempt immediately; failures/retries are picked up by the delivery worker.
+      void DeliveryService.attempt(deliveryId).catch((err) => logger.error({ err, deliveryId }, "Immediate SMS attempt failed"));
     }
 
     return notification;
@@ -67,13 +81,13 @@ export const NotificationService = {
     if (!notification || notification.recipientUserId !== auth.userId) {
       throw AppError.notFound("Notification not found.");
     }
-    return prisma.notification.update({ where: { id: notificationId }, data: { isRead: true, readAt: new Date() } });
+    return prisma.notification.update({ where: { id: notificationId }, data: { isRead: true, readAt: new Date(), status: "OPENED" } });
   },
 
   async markAllRead(auth: AuthContext) {
     await prisma.notification.updateMany({
       where: { recipientUserId: auth.userId, isRead: false },
-      data: { isRead: true, readAt: new Date() },
+      data: { isRead: true, readAt: new Date(), status: "OPENED" },
     });
   },
 };

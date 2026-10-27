@@ -11,7 +11,11 @@ export const assignDeviceSchema = z.object({
   elderId: z.string().uuid(),
   telemetrySource: z.object({
     type: z.literal("THINGSPEAK"),
-    channelId: z.string().min(1),
+    // ThingSpeak channel IDs are numeric. Non-numeric IDs are accepted only in TELEMETRY_MODE=mock
+    // (simulated sources) and are reported as INVALID_CHANNEL when real polling is enabled.
+    channelId: z.string().trim().min(1).max(32),
+    // Read key for a private channel. Write-only: never returned by the API.
+    readApiKey: z.string().trim().min(8).max(64).optional(),
   }),
 });
 

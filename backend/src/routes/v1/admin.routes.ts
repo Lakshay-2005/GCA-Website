@@ -4,12 +4,22 @@ import { AdminController } from "../../controllers/admin.controller";
 import { authenticate } from "../../middleware/auth.middleware";
 import { requireRole } from "../../middleware/authorize.middleware";
 import { validate } from "../../middleware/validate.middleware";
+import { paginationQuerySchema } from "../../validators/pagination.schema";
 
 const router = Router();
 router.use(authenticate, requireRole("ADMIN"));
 
 router.get("/system-health", AdminController.systemHealth);
-router.get("/users", AdminController.listUsers);
+router.get(
+  "/users",
+  validate({
+    query: paginationQuerySchema.extend({
+      role: z.enum(["ELDER", "CAREGIVER", "TRUSTED_CONTACT", "ADMIN"]).optional(),
+      includeDeleted: z.enum(["true", "false"]).optional(),
+    }),
+  }),
+  AdminController.listUsers,
+);
 router.post(
   "/users",
   validate({

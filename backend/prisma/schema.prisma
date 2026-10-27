@@ -129,6 +129,26 @@ enum NotificationStatus {
   FAILED
 }
 
+/// Normalized outbound-delivery state. Values describe only what the
+/// provider has actually confirmed — ACCEPTED is not DELIVERED.
+enum DeliveryStatus {
+  QUEUED
+  ATTEMPTED
+  ACCEPTED
+  DELIVERED
+  RETRYING
+  FAILED
+  UNKNOWN
+  SIMULATED
+  NOT_CONFIGURED
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  CANCELLED
+}
+
 enum MedicationDoseStatus {
   UPCOMING
   DUE
@@ -170,35 +190,38 @@ enum VoiceLanguage {
 // ─────────────────────────────────────────────────────────────────────────
 
 model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  passwordHash String
-  role         UserRole
-  name         String
-  phone        String?
-  status       AccountStatus @default(ACTIVE)
+  id                String        @id @default(uuid())
+  email             String        @unique
+  passwordHash      String
+  role              UserRole
+  name              String
+  phone             String?
+  status            AccountStatus @default(ACTIVE)
   preferredLanguage VoiceLanguage @default(EN)
-  deletedAt    DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   elderProfile             Elder?                       @relation("UserElderProfile")
-  caregiverRelationships   CaregiverRelationship[]       @relation("CaregiverUser")
-  trustedContactOf         TrustedContactRelationship[]  @relation("TrustedContactUser")
-  registeredDevices        Device[]                      @relation("DeviceRegisteredBy")
+  caregiverRelationships   CaregiverRelationship[]      @relation("CaregiverUser")
+  trustedContactOf         TrustedContactRelationship[] @relation("TrustedContactUser")
+  registeredDevices        Device[]                     @relation("DeviceRegisteredBy")
   notifications            Notification[]
-  acknowledgedAlerts       Alert[]                       @relation("AlertAcknowledgedBy")
-  resolvedAlerts           Alert[]                       @relation("AlertResolvedBy")
-  medicationsCreated       Medication[]                  @relation("MedicationCreatedBy")
-  medicationDosesConfirmed MedicationDose[]               @relation("MedicationDoseConfirmedBy")
-  consentUpdates           Consent[]                      @relation("ConsentUpdatedBy")
-  consentGrantedTo         Consent[]                      @relation("ConsentGrantee")
+  acknowledgedAlerts       Alert[]                      @relation("AlertAcknowledgedBy")
+  resolvedAlerts           Alert[]                      @relation("AlertResolvedBy")
+  medicationsCreated       Medication[]                 @relation("MedicationCreatedBy")
+  medicationDosesConfirmed MedicationDose[]             @relation("MedicationDoseConfirmedBy")
+  consentUpdates           Consent[]                    @relation("ConsentUpdatedBy")
+  consentGrantedTo         Consent[]                    @relation("ConsentGrantee")
   auditLogs                AuditLog[]
   voiceInteractions        VoiceInteraction[]
   refreshTokens            RefreshToken[]
   passwordResetTokens      PasswordResetToken[]
   alertTimelineEvents      AlertTimelineEvent[]
-  reportsGenerated         Report[]                       @relation("ReportGeneratedBy")
+  reportsGenerated         Report[]                     @relation("ReportGeneratedBy")
+  trustedContactAcks       Alert[]                      @relation("AlertTrustedContactAcknowledgedBy")
+  notificationDeliveries   NotificationDelivery[]
+  remindersCreated         Reminder[]                   @relation("ReminderCreatedBy")
 
   @@index([role])
   @@map("users")
@@ -246,31 +269,34 @@ model Elder {
   medicalHistory String?
   careNotes      String?
   interfaceMode  InterfaceMode @default(SIMPLE)
+  /// IANA timezone used to interpret medication schedule times ("08:00").
+  timezone       String        @default("Asia/Kolkata")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  caregiverRelationships  CaregiverRelationship[]
-  trustedContacts         TrustedContactRelationship[]
-  devices                 Device[]
-  telemetryReadings       TelemetryReading[]
-  alerts                  Alert[]
-  medications             Medication[]
-  consents                Consent[]
-  reports                 Report[]
+  reminders              Reminder[]
+  caregiverRelationships CaregiverRelationship[]
+  trustedContacts        TrustedContactRelationship[]
+  devices                Device[]
+  telemetryReadings      TelemetryReading[]
+  alerts                 Alert[]
+  medications            Medication[]
+  consents               Consent[]
+  reports                Report[]
 
   @@map("elders")
 }
 
 model CaregiverRelationship {
-  id         String              @id @default(uuid())
+  id          String             @id @default(uuid())
   caregiverId String
-  caregiver  User                @relation("CaregiverUser", fields: [caregiverId], references: [id], onDelete: Cascade)
-  elderId    String
-  elder      Elder               @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  isPrimary  Boolean             @default(true)
-  status     RelationshipStatus  @default(ACTIVE)
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
+  caregiver   User               @relation("CaregiverUser", fields: [caregiverId], references: [id], onDelete: Cascade)
+  elderId     String
+  elder       Elder              @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  isPrimary   Boolean            @default(true)
+  status      RelationshipStatus @default(ACTIVE)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   @@unique([caregiverId, elderId])
   @@index([elderId])
@@ -301,21 +327,25 @@ model TrustedContactRelationship {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Device {
-  id                String       @id @default(uuid())
-  deviceIdentifier  String       @unique
-  status            DeviceStatus @default(REGISTERED)
-  elderId           String?
-  elder             Elder?       @relation(fields: [elderId], references: [id])
-  registeredByUserId String
-  registeredBy      User         @relation("DeviceRegisteredBy", fields: [registeredByUserId], references: [id])
-  firmwareVersion   String?
-  lastTelemetryAt   DateTime?
-  lastWifiRssi      Int?
-  lastHeartRate     Int?
-  lastSpo2          Int?
-  lastFallStatus    Boolean?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id                     String       @id @default(uuid())
+  deviceIdentifier       String       @unique
+  status                 DeviceStatus @default(REGISTERED)
+  elderId                String?
+  elder                  Elder?       @relation(fields: [elderId], references: [id])
+  registeredByUserId     String
+  registeredBy           User         @relation("DeviceRegisteredBy", fields: [registeredByUserId], references: [id])
+  firmwareVersion        String?
+  lastTelemetryAt        DateTime?
+  lastWifiRssi           Int?
+  lastHeartRate          Int?
+  lastSpo2               Int?
+  lastFallStatus         Boolean?
+  /// True when the cached latest reading came from the mock provider / simulate endpoint.
+  lastTelemetrySimulated Boolean      @default(false)
+  /// Last firmware fall-event sequence number seen (ThingSpeak field5), for per-incident dedupe.
+  lastFallEventSeq       Int?
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
 
   telemetrySource   TelemetrySource?
   telemetryReadings TelemetryReading[]
@@ -326,13 +356,22 @@ model Device {
 }
 
 model TelemetrySource {
-  id        String              @id @default(uuid())
-  deviceId  String              @unique
-  device    Device              @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  type      TelemetrySourceType @default(THINGSPEAK)
-  channelId String
-  createdAt DateTime            @default(now())
-  updatedAt DateTime            @updatedAt
+  id                  String              @id @default(uuid())
+  deviceId            String              @unique
+  device              Device              @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type                TelemetrySourceType @default(THINGSPEAK)
+  channelId           String
+  /// Optional per-channel ThingSpeak read key (private channels). Never returned by any API.
+  readApiKey          String?
+  /// Highest ThingSpeak entry_id already ingested; null until the first successful poll.
+  lastEntryId         Int?
+  lastPolledAt        DateTime?
+  /// OK | EMPTY | ERROR | RATE_LIMITED | INVALID_CHANNEL | AUTH_FAILED | SIMULATED
+  lastPollStatus      String?
+  lastPollError       String?
+  consecutiveFailures Int                 @default(0)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   @@map("telemetry_sources")
 }
@@ -340,18 +379,23 @@ model TelemetrySource {
 /// Normalized, backend-only telemetry cache/history.
 /// Field names are application concepts, never ThingSpeak field numbers.
 model TelemetryReading {
-  id         String   @id @default(uuid())
-  deviceId   String
-  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  elderId    String
-  elder      Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  heartRate  Int?
-  spo2       Int?
-  fallStatus Boolean  @default(false)
-  wifiRssi   Int?
-  recordedAt DateTime
-  receivedAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  deviceId      String
+  device        Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  elderId       String
+  elder         Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  heartRate     Int?
+  spo2          Int?
+  fallStatus    Boolean  @default(false)
+  wifiRssi      Int?
+  recordedAt    DateTime
+  receivedAt    DateTime @default(now())
+  /// ThingSpeak entry_id (null for simulated readings).
+  sourceEntryId Int?
+  fallEventSeq  Int?
+  simulated     Boolean  @default(false)
 
+  @@unique([deviceId, sourceEntryId])
   @@index([deviceId, recordedAt])
   @@index([elderId, recordedAt])
   @@map("telemetry_readings")
@@ -362,34 +406,51 @@ model TelemetryReading {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Alert {
-  id                   String        @id @default(uuid())
-  elderId              String
-  elder                Elder         @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  deviceId             String?
-  device               Device?       @relation(fields: [deviceId], references: [id])
-  type                 AlertType
-  severity              AlertSeverity
-  status               AlertStatus   @default(DETECTED)
-  currentEscalationTier EscalationTier @default(TIER_1_SOURCE)
-  sensorSnapshot       Json?
-  riskInfo             Json?
-  detectedAt           DateTime      @default(now())
-  acknowledgedAt       DateTime?
-  acknowledgedByUserId String?
-  acknowledgedBy       User?         @relation("AlertAcknowledgedBy", fields: [acknowledgedByUserId], references: [id])
-  resolvedAt           DateTime?
-  resolvedByUserId     String?
-  resolvedBy           User?         @relation("AlertResolvedBy", fields: [resolvedByUserId], references: [id])
-  resolutionNote       String?
-  falsePositiveReason  String?
-  dedupeKey            String?
-  createdAt            DateTime      @default(now())
-  updatedAt            DateTime      @updatedAt
+  id                                 String         @id @default(uuid())
+  elderId                            String
+  elder                              Elder          @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  deviceId                           String?
+  device                             Device?        @relation(fields: [deviceId], references: [id])
+  type                               AlertType
+  severity                           AlertSeverity
+  status                             AlertStatus    @default(DETECTED)
+  currentEscalationTier              EscalationTier @default(TIER_1_SOURCE)
+  sensorSnapshot                     Json?
+  riskInfo                           Json?
+  detectedAt                         DateTime       @default(now())
+  /// When the backend received/persisted the event (may lag detectedAt).
+  receivedAt                         DateTime       @default(now())
+  /// Stable identity of the source event (e.g. "fall-seq:12", "ts-entry:4567").
+  sourceEventId                      String?
+  caregiverNotifiedAt                DateTime?
+  /// caregiverNotifiedAt + CAREGIVER_ACK_TIMEOUT_MS. Null for alerts that never auto-escalate.
+  ackDeadlineAt                      DateTime?
+  trustedContactNotifiedAt           DateTime?
+  trustedContactAckDeadlineAt        DateTime?
+  trustedContactAcknowledgedAt       DateTime?
+  trustedContactAcknowledgedByUserId String?
+  trustedContactAcknowledgedBy       User?          @relation("AlertTrustedContactAcknowledgedBy", fields: [trustedContactAcknowledgedByUserId], references: [id])
+  acknowledgedAt                     DateTime?
+  acknowledgedByUserId               String?
+  acknowledgedBy                     User?          @relation("AlertAcknowledgedBy", fields: [acknowledgedByUserId], references: [id])
+  resolvedAt                         DateTime?
+  resolvedByUserId                   String?
+  resolvedBy                         User?          @relation("AlertResolvedBy", fields: [resolvedByUserId], references: [id])
+  resolutionNote                     String?
+  falsePositiveReason                String?
+  dedupeKey                          String?
+  createdAt                          DateTime       @default(now())
+  updatedAt                          DateTime       @updatedAt
 
-  emergency  Emergency?
-  timeline   AlertTimelineEvent[]
+  emergency     Emergency?
+  timeline      AlertTimelineEvent[]
   notifications Notification[]
+  deliveries    NotificationDelivery[]
 
+  @@unique([deviceId, sourceEventId])
+  @@index([status, ackDeadlineAt])
+  @@index([status, trustedContactAckDeadlineAt])
+  @@index([elderId, detectedAt])
   @@index([elderId, status])
   @@index([severity, status])
   @@index([dedupeKey])
@@ -404,6 +465,7 @@ model AlertTimelineEvent {
   message     String
   actorUserId String?
   actor       User?    @relation(fields: [actorUserId], references: [id])
+  metadata    Json?
   createdAt   DateTime @default(now())
 
   @@index([alertId, createdAt])
@@ -411,14 +473,14 @@ model AlertTimelineEvent {
 }
 
 model Emergency {
-  id                          String                 @id @default(uuid())
-  alertId                     String                 @unique
-  alert                       Alert                  @relation(fields: [alertId], references: [id], onDelete: Cascade)
-  triggerSource               EmergencyTriggerSource
-  escalatedToTrustedContactAt DateTime?
+  id                             String                 @id @default(uuid())
+  alertId                        String                 @unique
+  alert                          Alert                  @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  triggerSource                  EmergencyTriggerSource
+  escalatedToTrustedContactAt    DateTime?
   escalatedToEmergencyServicesAt DateTime?
-  createdAt                   DateTime               @default(now())
-  updatedAt                   DateTime               @updatedAt
+  createdAt                      DateTime               @default(now())
+  updatedAt                      DateTime               @updatedAt
 
   @@map("emergencies")
 }
@@ -443,9 +505,50 @@ model Notification {
   readAt          DateTime?
   createdAt       DateTime            @default(now())
 
+  deliveries NotificationDelivery[]
+
   @@index([recipientUserId, isRead])
   @@index([recipientUserId, createdAt])
   @@map("notifications")
+}
+
+/// One outbound attempt-chain on an external channel (SMS/EMAIL) for a
+/// notification. The in-app Notification row is the user-visible record; this
+/// row tracks what the external provider has actually confirmed.
+model NotificationDelivery {
+  id                String              @id @default(uuid())
+  notificationId    String
+  notification      Notification        @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  alertId           String?
+  alert             Alert?              @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  recipientUserId   String
+  recipient         User                @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  channel           NotificationChannel
+  provider          String
+  /// Purpose/template key, e.g. CAREGIVER_ALERT or TRUSTED_CONTACT_ESCALATION.
+  purpose           String
+  /// Normalized destination (E.164 phone / email). Masked in every API response.
+  destination       String?
+  /// Prevents duplicate sends when jobs overlap or retry.
+  idempotencyKey    String              @unique
+  status            DeliveryStatus      @default(QUEUED)
+  attempts          Int                 @default(0)
+  maxAttempts       Int                 @default(3)
+  nextAttemptAt     DateTime            @default(now())
+  lockedUntil       DateTime?
+  providerMessageId String?             @unique
+  providerStatus    String?
+  lastError         String?
+  lastAttemptAt     DateTime?
+  acceptedAt        DateTime?
+  deliveredAt       DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([alertId])
+  @@map("notification_deliveries")
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -473,17 +576,17 @@ model Medication {
 }
 
 model MedicationDose {
-  id                String                @id @default(uuid())
+  id                String               @id @default(uuid())
   medicationId      String
-  medication        Medication            @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  medication        Medication           @relation(fields: [medicationId], references: [id], onDelete: Cascade)
   scheduledFor      DateTime
-  status            MedicationDoseStatus  @default(UPCOMING)
+  status            MedicationDoseStatus @default(UPCOMING)
   confirmedAt       DateTime?
   confirmedByUserId String?
-  confirmedBy       User?                 @relation("MedicationDoseConfirmedBy", fields: [confirmedByUserId], references: [id])
-  createdAt         DateTime              @default(now())
+  confirmedBy       User?                @relation("MedicationDoseConfirmedBy", fields: [confirmedByUserId], references: [id])
+  createdAt         DateTime             @default(now())
 
-  @@index([medicationId, scheduledFor])
+  @@unique([medicationId, scheduledFor])
   @@index([status, scheduledFor])
   @@map("medication_doses")
 }
@@ -546,7 +649,9 @@ model Report {
   generatedByUserId String?
   generatedBy       User?      @relation("ReportGeneratedBy", fields: [generatedByUserId], references: [id])
   createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @default(now()) @updatedAt
 
+  @@unique([elderId, type, periodStart, periodEnd])
   @@index([elderId, type])
   @@map("reports")
 }
@@ -567,4 +672,28 @@ model VoiceInteraction {
 
   @@index([userId, createdAt])
   @@map("voice_interactions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Reminders (typed or voice-created; delivered as in-app notifications)
+// ─────────────────────────────────────────────────────────────────────────
+
+model Reminder {
+  id              String         @id @default(uuid())
+  elderId         String
+  elder           Elder          @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  createdByUserId String
+  createdBy       User           @relation("ReminderCreatedBy", fields: [createdByUserId], references: [id])
+  text            String
+  dueAt           DateTime
+  status          ReminderStatus @default(PENDING)
+  /// MANUAL | VOICE
+  source          String         @default("MANUAL")
+  sentAt          DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([status, dueAt])
+  @@index([elderId, dueAt])
+  @@map("reminders")
 }
