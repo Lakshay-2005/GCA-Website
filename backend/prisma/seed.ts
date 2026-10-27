@@ -45,6 +45,8 @@ const ACCOUNTS: Record<"ADMIN" | "CAREGIVER" | "ELDER" | "TRUSTED_CONTACT", Demo
 const DEMO_MEDICATION_ID = "5b0c6f3e-6a4f-4f3e-9a51-6d1c0e2a0001";
 const DEMO_DEVICE_ID = "GCA-DEMO-0001";
 const LEGACY_DEVICE_IDS = ["GCA-DEV-0001"];
+/** Channel values the seed itself ever wrote. Anything else was configured by a person and is kept. */
+const SEED_CHANNEL_VALUES = ["DEMO-NOT-A-REAL-CHANNEL", "demo-channel-id"];
 export const DEMO_CHANNEL_PLACEHOLDER = "DEMO-NOT-A-REAL-CHANNEL";
 
 function passwordFor(key: keyof typeof ACCOUNTS): string {
@@ -72,7 +74,7 @@ async function upsertAccount(key: keyof typeof ACCOUNTS) {
   const data = { name: a.name, email: a.email, phone: a.phone, passwordHash, status: "ACTIVE" as const, deletedAt: null };
   const user = existing
     ? await prisma.user.update({ where: { id: existing.id }, data })
-    : await prisma.user.create({ data: { ...data, role: a.role } });
+    : await prisma.user.create({ data: { ...data, role: a.role, ...(a.role === "ELDER" ? { preferredLanguage: "HI" as const } : {}) } });
 
   // Any session issued under the previous identity/password ends now.
   await prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -91,11 +93,11 @@ async function main() {
   const caregiver = await upsertAccount("CAREGIVER");
   const elderUser = await upsertAccount("ELDER");
   const contact = await upsertAccount("TRUSTED_CONTACT");
-  await prisma.user.update({ where: { id: elderUser.id }, data: { preferredLanguage: "HI" } });
 
   const elder = await prisma.elder.upsert({
     where: { userId: elderUser.id },
-    update: { address: "14 Sector 21, Chandigarh (demo)", medicalHistory: "Hypertension, managed with medication. (Demo data.)", timezone: "Asia/Kolkata" },
+    // Profile fields are only set on creation; a reseed never overwrites edits made in the app.
+    update: {},
     create: {
       userId: elderUser.id,
       dateOfBirth: new Date("1951-03-08"),
@@ -115,7 +117,7 @@ async function main() {
 
   await prisma.trustedContactRelationship.upsert({
     where: { elderId_contactUserId: { elderId: elder.id, contactUserId: contact.id } },
-    update: { status: "ACTIVE", relationshipLabel: "Son", isPrimaryEmergencyContact: true },
+    update: { status: "ACTIVE" },
     create: { elderId: elder.id, contactUserId: contact.id, relationshipLabel: "Son", isPrimaryEmergencyContact: true, status: "ACTIVE" },
   });
 
@@ -147,11 +149,25 @@ async function main() {
         });
   }
   if (device.elderId !== elder.id) device = await prisma.device.update({ where: { id: device.id }, data: { elderId: elder.id } });
-  await prisma.telemetrySource.upsert({
-    where: { deviceId: device.id },
-    update: { channelId: DEMO_CHANNEL_PLACEHOLDER, readApiKey: null },
-    create: { deviceId: device.id, type: "THINGSPEAK", channelId: DEMO_CHANNEL_PLACEHOLDER },
+  // Only replace a channel the seed itself created; a real channel assigned later is preserved.
+  const source = await prisma.telemetrySource.findUnique({ where: { deviceId: device.id } });
+  if (!source) {
+    await prisma.telemetrySource.create({ data: { deviceId: device.id, type: "THINGSPEAK", channelId: DEMO_CHANNEL_PLACEHOLDER } });
+  } else if (SEED_CHANNEL_VALUES.includes(source.channelId) && source.channelId !== DEMO_CHANNEL_PLACEHOLDER) {
+    await prisma.telemetrySource.update({ where: { id: source.id }, data: { channelId: DEMO_CHANNEL_PLACEHOLDER, readApiKey: null, lastEntryId: null } });
+  }
+
+  // Earlier demo seeds wrote invented readings without a ThingSpeak entry id. Real readings always
+  // carry one, so any reading without it is labelled simulated rather than shown as real data.
+  const relabelled = await prisma.telemetryReading.updateMany({
+    where: { elderId: elder.id, sourceEntryId: null, simulated: false },
+    data: { simulated: true },
   });
+  const currentSource = await prisma.telemetrySource.findUnique({ where: { deviceId: device.id } });
+  if (currentSource && SEED_CHANNEL_VALUES.includes(currentSource.channelId) && device.lastTelemetryAt && !device.lastTelemetrySimulated) {
+    await prisma.device.update({ where: { id: device.id }, data: { lastTelemetrySimulated: true } });
+  }
+  if (relabelled.count) console.log(`  labelled ${relabelled.count} legacy demo reading(s) as simulated`);
 
   await prisma.medication.upsert({
     where: { id: DEMO_MEDICATION_ID },

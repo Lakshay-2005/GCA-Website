@@ -7,7 +7,7 @@
 | Backend lint | `cd backend && npm run lint` | pass (0 warnings) |
 | Backend typecheck | `npm run typecheck` | pass |
 | Prisma validate / migration drift | `npx prisma migrate deploy` + `migrate diff --exit-code` on a fresh local PostgreSQL 18 | pass, no drift |
-| Backend tests | `TEST_DATABASE_URL=… npm test` | **87/87 pass** (10 files) |
+| Backend tests | `TEST_DATABASE_URL=… npm test` | **90/90 pass** (11 files, including the real seed script run against the test database) |
 | Backend build | `npm run build` | pass |
 | Demo seed idempotency | seed run twice | pass |
 | Frontend lint / typecheck | `npm run lint`, `npm run typecheck` | pass |
@@ -29,7 +29,7 @@
 
 ### Browser verification (Playwright, 2026-10-27)
 
-Set-up: Chromium driven by `frontend/e2e/*.mjs` against the Next.js dev server and a backend on a **local development PostgreSQL**, with `TELEMETRY_MODE=mock` and `NOTIFICATION_SMS_PROVIDER=mock`. Logins go through the real UI using the new demo household.
+Set-up: Chromium driven by `frontend/e2e/*.mjs` against the Next.js **dev server and the production build** (`next build` + `next start`, with the strict production Content-Security-Policy), and a backend on a **local development PostgreSQL**, with `TELEMETRY_MODE=mock` and `NOTIFICATION_SMS_PROVIDER=mock`. Logins go through the real UI using the new demo household.
 
 **Responsive audit (`npm run qa:visual`).** Every App Router route was visited per role — 39 routes, including dynamic alert, elder, medication and device pages, plus the 404.
 - Widths: 320, 360, 390, 430, 768, 1024, 1280, 1440 and 1920 px, for **351 route/width combinations**.
@@ -46,6 +46,8 @@ Set-up: Chromium driven by `frontend/e2e/*.mjs` against the Next.js dev server a
   - links nested inside buttons;
   - ISO timestamps in the timeline;
   - consent toggles that had no effect.
+
+**Production build re-check:** workflows plus the route audit at 390 and 1440 px. No CSP violations, no console errors (apart from the expected 404), and the realtime socket connected ("Live updates on").
 
 **Workflows (`npm run qa:workflows`) — all passed:**
 1. Wrong password shows an error.

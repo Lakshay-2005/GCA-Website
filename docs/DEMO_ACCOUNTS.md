@@ -34,6 +34,13 @@ npm run prisma:seed            # idempotent: updates the same rows, never duplic
 ```
 The previous demo accounts (`*@gca.dev`) are **renamed in place** to the new IDs. Their relationships, alerts and history are preserved, the old login IDs stop existing, and every session issued to them is revoked.
 
+Reseeding is safe on a database that is already in use:
+- profile fields are only set when the household is first created;
+- a real ThingSpeak channel or read key assigned to `GCA-DEMO-0001` is kept;
+- readings that older demo seeds invented (no ThingSpeak entry id) are re-labelled as **simulated**, so they never appear as real data.
+
+These behaviours are covered by `backend/tests/integration/seed.test.ts`.
+
 ## Reset / regenerate passwords
 1. Generate four new random passwords into `local-only/demo-seed.env` and `local-only/DEMO_CREDENTIALS.md`. Use any CSPRNG (for example Python `secrets`, or `openssl rand -base64 24`), and don't echo the values into a shared terminal or chat.
 2. Run `npm run prisma:seed` again. It re-hashes the passwords and revokes existing demo sessions.

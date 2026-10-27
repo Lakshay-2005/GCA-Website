@@ -172,8 +172,12 @@ function StatStrip({ summary }: { summary: CaregiverDashboard["summary"] }) {
   ];
   return (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-neutral-200 bg-neutral-200 sm:grid-cols-3 lg:grid-cols-5">
-      {items.map((it) => (
-        <Link key={it.label} href={it.href} className="flex items-center gap-3 bg-surface px-4 py-3 hover:bg-neutral-100/70">
+      {items.map((it, i) => (
+        <Link
+          key={it.label}
+          href={it.href}
+          className={cn("flex items-center gap-3 bg-surface px-4 py-3 hover:bg-neutral-100/70", i === items.length - 1 && "col-span-2 sm:col-span-1")}
+        >
           <it.icon className={cn("h-5 w-5 shrink-0", it.alert ? "text-emergency" : "text-neutral-400")} aria-hidden="true" />
           <div>
             <p className={cn("text-stat-sm tabular-nums", it.alert ? "text-emergency" : "text-neutral-900")}>{it.value}</p>
