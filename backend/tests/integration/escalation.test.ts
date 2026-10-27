@@ -155,6 +155,19 @@ describe("trusted contact acknowledgement, resolution and false positives", () =
     expect((await prisma.alert.findUniqueOrThrow({ where: { id: alert.id } })).currentEscalationTier).toBe("TIER_3_TRUSTED_CONTACT");
   });
 
+  it("a caregiver can still acknowledge after a trusted contact acknowledged", async () => {
+    const h = await makeHousehold();
+    const alert = await sos(h.elderAcc.token);
+    await AlertService.escalateDue(new Date(Date.now() + 61_000));
+    expect((await request(app).post(`/api/v1/alerts/${alert.id}/acknowledge`).set("Authorization", `Bearer ${h.contact.token}`)).status).toBe(200);
+    const cg = await request(app).post(`/api/v1/alerts/${alert.id}/acknowledge`).set("Authorization", `Bearer ${h.caregiver.token}`);
+    expect(cg.status).toBe(200);
+    const after = await prisma.alert.findUniqueOrThrow({ where: { id: alert.id } });
+    expect(after.acknowledgedByUserId).toBe(h.caregiver.user.id);
+    expect(after.trustedContactAcknowledgedByUserId).toBe(h.contact.user.id);
+    expect((await request(app).post(`/api/v1/alerts/${alert.id}/acknowledge`).set("Authorization", `Bearer ${h.caregiver.token}`)).status).toBe(409);
+  });
+
   it("false positive closes the alert with a reason and stops escalation", async () => {
     const h = await makeHousehold();
     const alert = await sos(h.elderAcc.token);
@@ -277,6 +290,21 @@ describe("device fall events and telemetry ordering", () => {
     await TelemetryService.ingest(dev, sample({ fallStatus: true, fallEventSeq: 2, entryId: 3 }));
     expect(await prisma.alert.count({ where: { deviceId: dev.id, type: "FALL" } })).toBe(2);
     expect(await prisma.telemetryReading.count({ where: { deviceId: dev.id } })).toBe(3);
+  });
+
+  it("a reused sequence number after a firmware reset still pages someone (new epoch)", async () => {
+    const h = await makeHousehold({ withDevice: true });
+    const dev = h.device!;
+    const t = Date.now();
+    await TelemetryService.ingest(dev, sample({ fallStatus: true, fallEventSeq: 3, entryId: 1, timestamp: new Date(t).toISOString() }));
+    const first = await prisma.alert.findFirstOrThrow({ where: { deviceId: dev.id, type: "FALL" } });
+    await request(app).post(`/api/v1/alerts/${first.id}/resolve`).set("Authorization", `Bearer ${h.caregiver.token}`).send({});
+    // Board re-flashed: its counter restarts at 1.
+    await TelemetryService.ingest(dev, sample({ fallStatus: true, fallEventSeq: 1, entryId: 2, timestamp: new Date(t + 1000).toISOString() }));
+    const alerts = await prisma.alert.findMany({ where: { deviceId: dev.id, type: "FALL" }, orderBy: { receivedAt: "asc" } });
+    expect(alerts).toHaveLength(2);
+    expect(alerts[1]!.status).toBe("NOTIFIED");
+    expect(alerts[1]!.sourceEventId).toBe("fall-seq:1:1");
   });
 
   it("legacy firmware: a held flag is one incident; 0→1 again is a new one", async () => {

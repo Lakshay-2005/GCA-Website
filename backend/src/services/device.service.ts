@@ -113,9 +113,17 @@ export const DeviceService = {
 
     const updated = await prisma.$transaction(async (tx) => {
       // Status stays REGISTERED until real telemetry arrives; freshness is derived from data, not assignment.
-      const d = await tx.device.update({ where: { id: deviceId }, data: { elderId: input.elderId, status: device.lastTelemetryAt ? "ACTIVE" : "REGISTERED" } });
       const existing = await tx.telemetrySource.findUnique({ where: { deviceId } });
       const channelChanged = existing?.channelId !== input.telemetrySource.channelId;
+      const d = await tx.device.update({
+        where: { id: deviceId },
+        data: {
+          elderId: input.elderId,
+          status: device.lastTelemetryAt ? "ACTIVE" : "REGISTERED",
+          // A new channel means a new firmware sequence space.
+          ...(channelChanged && existing ? { fallSeqEpoch: { increment: 1 }, lastFallEventSeq: null, lastFallStatus: null } : {}),
+        },
+      });
       await tx.telemetrySource.upsert({
         where: { deviceId },
         update: {

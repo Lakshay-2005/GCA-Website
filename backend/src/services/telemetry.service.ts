@@ -25,6 +25,7 @@ export function deriveDeviceFreshness(lastTelemetryAt: Date | null, now = Date.n
 export interface FallTrackingState {
   lastFallStatus: boolean | null;
   lastFallEventSeq: number | null;
+  fallSeqEpoch: number;
 }
 
 /**
@@ -37,13 +38,26 @@ export interface FallTrackingState {
  * - Legacy firmware (field3 only): a rising edge 0→1 starts an incident; a
  *   continuous run of 1s is the same incident.
  */
-export function classifyFallSample(prev: FallTrackingState, t: NormalizedTelemetry): { isNew: boolean; sourceEventId: string } | null {
+export function classifyFallSample(
+  prev: FallTrackingState,
+  t: NormalizedTelemetry,
+): { isNew: boolean; sourceEventId: string; epoch: number; sequenceRestarted: boolean } | null {
   if (!t.fallStatus) return null;
   if (t.fallEventSeq != null) {
-    return { isNew: prev.lastFallEventSeq !== t.fallEventSeq, sourceEventId: `fall-seq:${t.fallEventSeq}` };
+    // A sequence number lower than the last one seen means the firmware counter restarted
+    // (EEPROM erased, board replaced). Start a new epoch so old event ids are never reused.
+    const sequenceRestarted = prev.lastFallEventSeq != null && t.fallEventSeq < prev.lastFallEventSeq;
+    const epoch = sequenceRestarted ? prev.fallSeqEpoch + 1 : prev.fallSeqEpoch;
+    const space = t.simulated ? "sim-seq" : "fall-seq";
+    return {
+      isNew: sequenceRestarted || prev.lastFallEventSeq !== t.fallEventSeq,
+      sourceEventId: `${space}:${epoch}:${t.fallEventSeq}`,
+      epoch,
+      sequenceRestarted,
+    };
   }
   const identity = t.entryId != null ? `ts-entry:${t.entryId}` : `sim:${t.timestamp}`;
-  return { isNew: prev.lastFallStatus !== true, sourceEventId: identity };
+  return { isNew: prev.lastFallStatus !== true, sourceEventId: identity, epoch: prev.fallSeqEpoch, sequenceRestarted: false };
 }
 
 async function assertVitalsAccess(auth: AuthContext, elderId: string) {
@@ -135,7 +149,10 @@ export const TelemetryService = {
     if (Number.isNaN(recordedAt.getTime())) return { stored: false as const };
     const simulated = Boolean(telemetry.simulated);
 
-    const before = await prisma.device.findUnique({ where: { id: device.id }, select: { lastFallStatus: true, lastFallEventSeq: true, lastTelemetryAt: true } });
+    const before = await prisma.device.findUnique({
+      where: { id: device.id },
+      select: { lastFallStatus: true, lastFallEventSeq: true, fallSeqEpoch: true, lastTelemetryAt: true },
+    });
     if (!before) return { stored: false as const };
 
     try {
@@ -187,7 +204,14 @@ export const TelemetryService = {
       });
     }
 
-    const fall = classifyFallSample({ lastFallStatus: before.lastFallStatus, lastFallEventSeq: before.lastFallEventSeq }, telemetry);
+    const fall = classifyFallSample(
+      { lastFallStatus: before.lastFallStatus, lastFallEventSeq: before.lastFallEventSeq, fallSeqEpoch: before.fallSeqEpoch },
+      telemetry,
+    );
+    if (fall?.sequenceRestarted) {
+      await prisma.device.updateMany({ where: { id: device.id, fallSeqEpoch: before.fallSeqEpoch }, data: { fallSeqEpoch: fall.epoch, lastFallEventSeq: telemetry.fallEventSeq } });
+      logger.warn({ deviceId: device.id, epoch: fall.epoch }, "Firmware fall sequence restarted; new epoch");
+    }
     if (!fall?.isNew) return { stored: true as const, newer: newer.count === 1 };
 
     const ageMs = Date.now() - recordedAt.getTime();

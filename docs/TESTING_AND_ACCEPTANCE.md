@@ -7,7 +7,7 @@
 | Backend lint | `cd backend && npm run lint` | pass (0 warnings) |
 | Backend typecheck | `npm run typecheck` | pass |
 | Prisma validate / migration drift | `npx prisma migrate deploy` + `migrate diff --exit-code` on a fresh local PostgreSQL 18 | pass, no drift |
-| Backend tests | `TEST_DATABASE_URL=… npm test` | **81/81 pass** (10 files) |
+| Backend tests | `TEST_DATABASE_URL=… npm test` | **86/86 pass** (10 files) |
 | Backend build | `npm run build` | pass |
 | Demo seed idempotency | seed run twice | pass |
 | Frontend lint / typecheck | `npm run lint`, `npm run typecheck` | pass |
@@ -19,10 +19,10 @@
 
 ### What the backend tests cover
 - **Escalation.** The 60 s deadline is measured from caregiver notification. The boundary is checked at −1 ms and at exactly the deadline. An ack before the deadline stops escalation. Ack and the timeout worker racing each other gives a consistent outcome. Six concurrent workers produce exactly one escalation and one SMS per contact. With no caregiver, escalation is due immediately. The emergency-services tier is a marker only. Repeated SOS presses attach to one alert.
-- **Trusted contacts.** Their ack is recorded separately and doesn't resolve. They can't resolve. Closed alerts reject ack, resolve and escalation. False positive works.
+- **Trusted contacts.** Their ack is recorded separately and doesn't resolve; the caregiver can still record their own ack afterwards. They can't resolve. Closed alerts reject ack, resolve and escalation. False positive works.
 - **Delivery.** Transient failures retry up to the max attempts, then FAILED, with a timeline entry, and the alert stays open and escalates. NOT_CONFIGURED (missing DLT). Missing phone number. Webhook idempotency, with no regression from DELIVERED.
-- **Telemetry.** Seq-based and rising-edge fall dedupe. Out-of-order samples don't overwrite newer ones. A historical fall flag on first sync is ignored. Range validation.
-- **Consent.** REST alert visibility and snapshot stripping. Vitals 403. Consent grantee validation. Admin 403s. Reports: list has no side effects, generation is idempotent, detail/generation consent matches the list, and report payloads contain no sensor snapshots.
+- **Telemetry.** Seq-based and rising-edge fall dedupe; a reused sequence after a firmware reset still raises a new alert (new epoch). Out-of-order samples don't overwrite newer ones. A historical fall flag on first sync is ignored. Range validation.
+- **Consent.** No clinical elder fields (medical history, care notes) or snapshots reach a trusted contact through any alert-bearing endpoint (list, detail, timeline, active emergency, dashboard, acknowledge). REST alert visibility and snapshot stripping. Vitals 403. Consent grantee validation. Admin 403s. Reports: list has no side effects, generation is idempotent, detail/generation consent matches the list, and report payloads contain no sensor snapshots.
 - **Realtime (live Socket.IO server).** Telemetry reaches a trusted contact only while HEART_RATE consent is granted, and revocation takes effect without reconnecting. Contacts get only sanitized CRITICAL/EMERGENCY alerts. Removing the relationship stops events. Unauthenticated sockets are rejected.
 - **Medication.** A dose from another medication is rejected, as is a future dose and a double confirmation. A trusted contact can't confirm.
 - **Units.** State machine, timezone conversion (IST, DST zones, local midnight), reminder time parsing, Exotel status mapping, SMS templates, phone normalization, backoff.

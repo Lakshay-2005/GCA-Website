@@ -7,6 +7,7 @@ PostgreSQL via Prisma 5. Schema: `backend/prisma/schema.prisma`. Migrations: `ba
 | `20260820124913_m1` | Initial schema |
 | `20260821162410_add_user_deleted_at` | Soft-delete for users |
 | `20261027120000_escalation_delivery_telemetry_reminders` | Escalation timestamps; `notification_deliveries`; reminders; elder timezone; ThingSpeak ingest state (`lastEntryId`, poll status, per-source read key); telemetry `sourceEntryId` / `simulated`; unique constraints for dose rows, reports, telemetry entries and device events. **Removes duplicate dose and report rows before adding the unique indexes.** Only exact duplicates are removed; the confirmed dose is kept. |
+| `20261027130000_device_fall_seq_epoch` | `devices.fallSeqEpoch`: firmware sequence restarts start a new event-id space |
 
 All migrations are additive (new columns are nullable or have defaults). Existing alerts are not given escalation deadlines retroactively, so deploying never triggers a burst of escalations for old alerts.
 

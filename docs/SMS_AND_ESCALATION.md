@@ -47,7 +47,7 @@ Every transition is a conditional update of the form `UPDATE … WHERE id = ? AN
 - **Ack versus timeout race.** Whichever commits first wins. If the ack wins, nothing escalates. If the escalation wins, the caregiver's ack is still recorded (`ESCALATED → ACKNOWLEDGED`), but trusted contacts who were already notified stay notified. Covered by tests.
 - **Several escalation workers or backend instances.** Exactly one wins the claim, so trusted contacts are notified exactly once. Covered by tests.
 - **Repeated SOS presses while an alert is open.** These attach to the open alert. A PostgreSQL advisory lock serializes concurrent triggers.
-- **Device events.** These are unique per `(deviceId, sourceEventId)`. Replays are idempotent, while a new firmware sequence number always creates a new alert. The old 5-minute suppression window is gone.
+- **Device events.** These are unique per `(deviceId, sourceEventId)`, with ids like `fall-seq:<epoch>:<seq>`. Replays are idempotent, while a new firmware sequence number always creates a new alert. The old 5-minute suppression window is gone. If the firmware counter restarts (a lower seq arrives, e.g. after a flash erase or board swap), the device moves to a new epoch, so a reused number can never be swallowed by an old resolved alert. Assigning a different channel also starts a new epoch. Simulated falls use their own `sim-seq:` id space.
 - **Worker cadence.** The escalation worker runs every `ESCALATION_CHECK_INTERVAL_MS` (5 s), so escalation happens 60–65 s after caregiver notification.
 
 ## Notification channels and truthful delivery states

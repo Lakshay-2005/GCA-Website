@@ -344,6 +344,9 @@ model Device {
   lastTelemetrySimulated Boolean      @default(false)
   /// Last firmware fall-event sequence number seen (ThingSpeak field5), for per-incident dedupe.
   lastFallEventSeq       Int?
+  /// Incremented when the firmware sequence restarts (flash erased, board swapped, channel changed),
+  /// so a reused sequence number can never collide with an old event.
+  fallSeqEpoch           Int          @default(0)
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
 

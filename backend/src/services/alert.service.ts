@@ -577,7 +577,8 @@ export const AlertService = {
         orderBy: { detectedAt: "desc" },
         skip: (filters.page - 1) * filters.limit,
         take: filters.limit,
-        include: { elder: { include: { user: { select: { name: true } } } } },
+        // Only the elder's display name: never medicalHistory/careNotes/address via the relation.
+        include: { elder: { select: { id: true, user: { select: { name: true } } } } },
       }),
       prisma.alert.count({ where }),
     ]);
@@ -599,7 +600,7 @@ export const AlertService = {
     const alert = await prisma.alert.findUnique({
       where: { id: alertId },
       include: {
-        elder: { include: { user: { select: { name: true } } } },
+        elder: { select: { id: true, user: { select: { name: true } } } },
         emergency: true,
         acknowledgedBy: { select: { id: true, name: true } },
         trustedContactAcknowledgedBy: { select: { id: true, name: true } },
@@ -645,12 +646,13 @@ export const AlertService = {
   },
 
   async getActiveEmergency(auth: AuthContext, elderId: string) {
-    await assertElderAccess(auth, elderId, ["SELF", "CAREGIVER", "TRUSTED_CONTACT"]);
-    return prisma.alert.findFirst({
+    const access = await assertElderAccess(auth, elderId, ["SELF", "CAREGIVER", "TRUSTED_CONTACT"]);
+    const alert = await prisma.alert.findFirst({
       where: { elderId, severity: "EMERGENCY", status: { in: [...OPEN_STATUSES] } },
       orderBy: { detectedAt: "desc" },
       include: { emergency: true },
     });
+    return alert ? projectForViewer(auth, access, alert) : null;
   },
 
   async manualEscalate(auth: AuthContext, emergencyId: string) {

@@ -35,27 +35,43 @@ describe("alert state machine", () => {
     expect(ackDeadlineFrom(notified, 60_000).toISOString()).toBe("2026-10-27T10:01:00.000Z");
   });
 
-  it("acknowledgement is not an allowed path to closure", () => {
-    expect(canTransition("caregiverAcknowledge", "ACKNOWLEDGED")).toBe(false);
+  it("acknowledgement never closes; a caregiver may still acknowledge after a trusted contact did", () => {
+    expect(canTransition("caregiverAcknowledge", "ACKNOWLEDGED")).toBe(true); // guarded by acknowledgedAt IS NULL
+    expect(canTransition("caregiverAcknowledge", "RESOLVED")).toBe(false);
     expect(canTransition("resolve", "ACKNOWLEDGED")).toBe(true);
   });
 });
 
 describe("fall incident classification", () => {
   const fall = (extra: object) => ({ heartRate: null, spo2: null, wifiRssi: null, timestamp: "2026-10-27T10:00:00Z", fallStatus: true, ...extra });
+  const prev = (o: Partial<{ lastFallStatus: boolean | null; lastFallEventSeq: number | null; fallSeqEpoch: number }>) => ({
+    lastFallStatus: null,
+    lastFallEventSeq: null,
+    fallSeqEpoch: 0,
+    ...o,
+  });
 
   it("treats each firmware event sequence as one incident, without a time window", () => {
-    expect(classifyFallSample({ lastFallStatus: null, lastFallEventSeq: null }, fall({ fallEventSeq: 1 }))).toEqual({ isNew: true, sourceEventId: "fall-seq:1" });
+    expect(classifyFallSample(prev({}), fall({ fallEventSeq: 1 }))).toMatchObject({ isNew: true, sourceEventId: "fall-seq:0:1" });
     // Held / re-uploaded flag for the same incident:
-    expect(classifyFallSample({ lastFallStatus: true, lastFallEventSeq: 1 }, fall({ fallEventSeq: 1 }))?.isNew).toBe(false);
+    expect(classifyFallSample(prev({ lastFallStatus: true, lastFallEventSeq: 1 }), fall({ fallEventSeq: 1 }))?.isNew).toBe(false);
     // A genuine second fall seconds later is still new:
-    expect(classifyFallSample({ lastFallStatus: true, lastFallEventSeq: 1 }, fall({ fallEventSeq: 2 }))?.isNew).toBe(true);
+    expect(classifyFallSample(prev({ lastFallStatus: true, lastFallEventSeq: 1 }), fall({ fallEventSeq: 2 }))?.isNew).toBe(true);
+  });
+
+  it("starts a new epoch when the firmware sequence restarts, so ids are never reused", () => {
+    const r = classifyFallSample(prev({ lastFallEventSeq: 7, fallSeqEpoch: 2 }), fall({ fallEventSeq: 1 }));
+    expect(r).toMatchObject({ isNew: true, sequenceRestarted: true, epoch: 3, sourceEventId: "fall-seq:3:1" });
+  });
+
+  it("keeps simulated falls in their own id space", () => {
+    expect(classifyFallSample(prev({}), fall({ fallEventSeq: 1, simulated: true }))?.sourceEventId).toBe("sim-seq:0:1");
   });
 
   it("uses rising edges for legacy firmware without a sequence number", () => {
-    expect(classifyFallSample({ lastFallStatus: false, lastFallEventSeq: null }, fall({ entryId: 10 }))).toEqual({ isNew: true, sourceEventId: "ts-entry:10" });
-    expect(classifyFallSample({ lastFallStatus: true, lastFallEventSeq: null }, fall({ entryId: 11 }))?.isNew).toBe(false);
-    expect(classifyFallSample({ lastFallStatus: true, lastFallEventSeq: null }, fall({ fallStatus: false }))).toBeNull();
+    expect(classifyFallSample(prev({ lastFallStatus: false }), fall({ entryId: 10 }))).toMatchObject({ isNew: true, sourceEventId: "ts-entry:10" });
+    expect(classifyFallSample(prev({ lastFallStatus: true }), fall({ entryId: 11 }))?.isNew).toBe(false);
+    expect(classifyFallSample(prev({ lastFallStatus: true }), fall({ fallStatus: false }))).toBeNull();
   });
 });
 

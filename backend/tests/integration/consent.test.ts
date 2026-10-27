@@ -41,6 +41,31 @@ describe("trusted contact REST visibility", () => {
     expect((await request(app).get(`/api/v1/elders/${h.elder.id}/vitals/latest`).set("Authorization", `Bearer ${h.contact.token}`)).status).toBe(403);
   });
 
+  it("never returns clinical elder fields or snapshots to a trusted contact on any alert-bearing endpoint", async () => {
+    const h = await makeHousehold({ vitalsConsent: false });
+    await prisma.elder.update({ where: { id: h.elder.id }, data: { medicalHistory: "SECRET-HISTORY", careNotes: "SECRET-NOTES", address: "SECRET-ADDRESS" } });
+    const a = await prisma.alert.create({
+      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "NOTIFIED", sensorSnapshot: { heartRate: 131 }, riskInfo: { r: 1 } },
+    });
+    const auth = { Authorization: `Bearer ${h.contact.token}` };
+    const bodies = [
+      (await request(app).get("/api/v1/alerts").set(auth)).body,
+      (await request(app).get(`/api/v1/alerts/${a.id}`).set(auth)).body,
+      (await request(app).get(`/api/v1/alerts/${a.id}/timeline`).set(auth)).body,
+      (await request(app).get(`/api/v1/elders/${h.elder.id}/emergency`).set(auth)).body,
+      (await request(app).get("/api/v1/trusted-contact/dashboard").set(auth)).body,
+      (await request(app).get(`/api/v1/elders/${h.elder.id}`).set(auth)).body,
+      (await request(app).post(`/api/v1/alerts/${a.id}/acknowledge`).set(auth)).body,
+    ];
+    for (const body of bodies) {
+      expect(body.success).toBe(true);
+      const text = JSON.stringify(body);
+      for (const forbidden of ["SECRET-HISTORY", "SECRET-NOTES", "sensorSnapshot", "riskInfo", "medicalHistory", "careNotes"]) {
+        expect(text).not.toContain(forbidden);
+      }
+    }
+  });
+
   it("rejects consent grants for someone who is not this elder's trusted contact", async () => {
     const h = await makeHousehold();
     const stranger = await makeUser("TRUSTED_CONTACT", "stranger");

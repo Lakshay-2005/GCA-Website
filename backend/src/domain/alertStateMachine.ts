@@ -32,7 +32,9 @@ export const OPEN_STATUSES: readonly AlertStatus[] = [
 /** Statuses from which each action is permitted. Used as `where.status.in` in conditional updates. */
 export const ALLOWED_FROM = {
   notify: ["DETECTED", "PENDING_CONFIRMATION", "CONFIRMED"],
-  caregiverAcknowledge: ["DETECTED", "PENDING_CONFIRMATION", "CONFIRMED", "NOTIFIED", "ESCALATING", "ESCALATED"],
+  // ACKNOWLEDGED is included so a caregiver can still record their own acknowledgement after a
+  // trusted contact acknowledged; the claim also requires acknowledgedAt IS NULL.
+  caregiverAcknowledge: ["DETECTED", "PENDING_CONFIRMATION", "CONFIRMED", "NOTIFIED", "ACKNOWLEDGED", "ESCALATING", "ESCALATED"],
   trustedContactAcknowledge: ["NOTIFIED", "ESCALATING", "ESCALATED", "ACKNOWLEDGED"],
   escalateToTrustedContacts: ["NOTIFIED"],
   resolve: OPEN_STATUSES,
