@@ -39,7 +39,8 @@ Configuration is validated at startup in `backend/src/config/env.ts`. In `NODE_E
 | `EXOTEL_*`, `SMS_WEBHOOK_SECRET` | — | with exotel | See [SMS_AND_ESCALATION.md](SMS_AND_ESCALATION.md) |
 | `RUN_BACKGROUND_JOBS` | true | | `false` on HTTP-only instances |
 | `LOG_LEVEL` | info | | pino level |
-| `DEMO_SEED_PASSWORD` | Password123! | | Seed only |
+| `AUTH_RATE_LIMIT_MAX` | 20 | | Auth attempts per IP per 15 min. Raise only for local browser QA. |
+| `DEMO_PASSWORD_ADMIN`, `DEMO_PASSWORD_CAREGIVER`, `DEMO_PASSWORD_ELDER`, `DEMO_PASSWORD_TRUSTED_CONTACT` | — | seed only | Read from the environment or the git-ignored `local-only/demo-seed.env`. No defaults. |
 | `ALLOW_DEMO_SEED` | false | | Never set in production |
 | `TEST_DATABASE_URL` | postgres@localhost/gca_test | tests | Tests ignore `.env` |
 

@@ -16,6 +16,9 @@ Start with the [root README](../README.md), then:
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Vercel (frontend) and a long-running Node host (backend) from one repository |
 | [TESTING_AND_ACCEPTANCE.md](TESTING_AND_ACCEPTANCE.md) | Test results, load test, manual walkthrough |
 | [OPERATIONS_AND_TROUBLESHOOTING.md](OPERATIONS_AND_TROUBLESHOOTING.md) | Diagnosing production issues |
+| [UI_AND_ROUTES.md](UI_AND_ROUTES.md) | Visual system, every route by role, browser QA scripts |
+| [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md) | Demo household, local-only passwords, reseeding |
+| [CREDENTIAL_ROTATION.md](CREDENTIAL_ROTATION.md) | Rotating ThingSpeak, Wi‑Fi, backend and demo credentials |
 
 ## Reference and archive
 - `reference/Hardware-Integration-redacted.docx` is the original hardware write-up with its credentials redacted. The unredacted original stays on the owner's machine only.

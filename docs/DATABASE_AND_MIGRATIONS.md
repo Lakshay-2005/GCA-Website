@@ -21,7 +21,7 @@ All migrations are additive (new columns are nullable or have defaults). Existin
 3. Then deploy or restart the application instances. App instances never run migrations at startup, which avoids races between instances.
 4. Never use `prisma migrate dev` or `migrate reset` against a shared or production database.
 
-> **Pending action:** the new migration has been applied to a local test database and is applied by CI to an empty database. It has **not** been applied to your Neon database. Do that with step 2 when you are ready.
+> **Neon status (2026-10-27):** both new migrations were applied to the Neon development database (`neondb`) through the direct endpoint, after a `pg_dump` backup saved to the git-ignored `local-only/backups/`. `prisma migrate status` reports the database is up to date. The demo reseed on Neon is still pending; see [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md).
 
 ## Checking for drift
 ```bash

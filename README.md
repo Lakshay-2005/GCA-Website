@@ -34,7 +34,7 @@ Website-GCA/
 ## Quick start (local)
 
 ```bash
-# backend
+# backend (create local-only/demo-seed.env first — docs/DEMO_ACCOUNTS.md)
 cd backend && cp .env.example .env    # set DATABASE_URL (a dev database) and the JWT secrets
 npm ci && npx prisma migrate deploy && npm run prisma:seed && npm run dev
 
@@ -42,7 +42,7 @@ npm ci && npx prisma migrate deploy && npm run prisma:seed && npm run dev
 cd frontend && cp .env.example .env.local && npm ci && npm run dev   # http://localhost:3000
 ```
 
-Demo accounts: `caregiver@gca.dev`, `elder@gca.dev`, `contact@gca.dev`, `admin@gca.dev`. These are for development only; see [LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
+Demo household (development only): `devendra@gca.test` (elder), `kavita@gca.test` (caregiver), `aarav@gca.test` (trusted contact), `lakshay@gca.test` (admin). Passwords live only in the git-ignored `local-only/` folder; see [DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md).
 
 Firmware: `cd firmware && pio run -e nodemcuv2` (see [FIRMWARE_SETUP.md](docs/FIRMWARE_SETUP.md)).
 
@@ -55,6 +55,7 @@ Firmware: `cd firmware && pio run -e nodemcuv2` (see [FIRMWARE_SETUP.md](docs/FI
 | Medication schedules (timezone-aware), reminders, reports | Implemented and tested |
 | ThingSpeak telemetry with fall deduplication | Implemented; real-channel validation pending |
 | SMS | Simulated by default; Exotel adapter built but not live-tested (provider and DLT approval pending) |
+| Web UI (4 roles) | Redesigned and browser-tested with Playwright at 9 widths (320–1920 px) on simulated data |
 | Firmware | Builds, logic unit-tested; **physical hardware testing pending** |
 | Voice assistant | Keyword-based (EN/partial HI) with typed fallback; no ML speech model |
 | Health baseline / anomaly model | Not implemented (no invented outputs) |

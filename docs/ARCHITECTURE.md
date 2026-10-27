@@ -47,7 +47,7 @@
 | Medication | ✓ (confirm own doses) | ✓ manage | MEDICATION consent (read) | ✗ |
 | Reports | ✓ | ✓ | alert/fall/connectivity always; vitals and medication by consent | ✗ |
 | Medical history, care notes | history | ✓ | ✗ | ✗ |
-| Accounts, devices (infrastructure), health, audit | ✗ | own devices | ✗ | ✓ |
+| Accounts, relationships (link/deactivate), devices (register/assign), health, audit | ✗ | own devices | ✗ | ✓ (names and identifiers only) |
 
 ## Realtime
 

@@ -7,7 +7,7 @@
 | Backend lint | `cd backend && npm run lint` | pass (0 warnings) |
 | Backend typecheck | `npm run typecheck` | pass |
 | Prisma validate / migration drift | `npx prisma migrate deploy` + `migrate diff --exit-code` on a fresh local PostgreSQL 18 | pass, no drift |
-| Backend tests | `TEST_DATABASE_URL=… npm test` | **86/86 pass** (10 files) |
+| Backend tests | `TEST_DATABASE_URL=… npm test` | **87/87 pass** (10 files) |
 | Backend build | `npm run build` | pass |
 | Demo seed idempotency | seed run twice | pass |
 | Frontend lint / typecheck | `npm run lint`, `npm run typecheck` | pass |
@@ -27,8 +27,40 @@
 - **Medication.** A dose from another medication is rejected, as is a future dose and a double confirmation. A trusted contact can't confirm.
 - **Units.** State machine, timezone conversion (IST, DST zones, local midnight), reminder time parsing, Exotel status mapping, SMS templates, phone normalization, backoff.
 
+### Browser verification (Playwright, 2026-10-27)
+
+Set-up: Chromium driven by `frontend/e2e/*.mjs` against the Next.js dev server and a backend on a **local development PostgreSQL**, with `TELEMETRY_MODE=mock` and `NOTIFICATION_SMS_PROVIDER=mock`. Logins go through the real UI using the new demo household.
+
+**Responsive audit (`npm run qa:visual`).** Every App Router route was visited per role — 39 routes, including dynamic alert, elder, medication and device pages, plus the 404.
+- Widths: 320, 360, 390, 430, 768, 1024, 1280, 1440 and 1920 px, for **351 route/width combinations**.
+- The audit checks horizontal overflow, controls without accessible names, console errors and 5xx responses.
+- First pass: overflow at 768 px (sidebar plus tables) and on one 320 px page. Both were fixed; the sidebar now starts at 1024 px and the content column was fixed. Re-run at 320, 768 and 1024: **0 findings**.
+- The only remaining console message is the expected 404 response on the not-found route.
+- Screenshots were reviewed by eye for the elder, caregiver, contact and admin screens. Issues found and fixed during review:
+  - raw enum text;
+  - unordered dose lists, and a "Mark as taken" button for doses that weren't due;
+  - a check icon on the active-emergency screen;
+  - single-tap SOS;
+  - a dark sidebar on the elder screens;
+  - double-highlighted navigation;
+  - links nested inside buttons;
+  - ISO timestamps in the timeline;
+  - consent toggles that had no effect.
+
+**Workflows (`npm run qa:workflows`) — all passed:**
+1. Wrong password shows an error.
+2. An elder is redirected away from `/admin`.
+3. The caregiver acknowledges a simulated fall from the overview queue.
+4. The trusted contact acknowledges, the alert stays open, and no Resolve control is shown.
+5. The caregiver resolves with a note, and the timeline shows the actor.
+6. The elder records a due dose with "I took it" (needs a dose that is due at run time; skipped otherwise — it passed on a run where one was due).
+7. SOS needs confirmation (cancel works), then shows the active state.
+8. The admin registers a device through the dialog.
+9. The admin is redirected away from caregiver pages.
+
+Not covered by the scripts: screen-reader testing with a real assistive technology, physical touch devices, Safari and Firefox.
+
 ### Not automated
-- Browser end-to-end tests and visual and responsive checks. The Chrome automation extension was not connected during this work, so **the new UI has not been visually verified**. Use the manual walkthrough below.
 - Real SMS and Exotel, real ThingSpeak, and physical hardware.
 
 ## Load test
@@ -52,7 +84,7 @@ Local measurement on 2026-10-27, made with `autocannon` against one backend inst
 1. Log in as each role. Each lands on its own area; visiting another role's URL redirects. Caregiver and admin get the dark console; elder and contact get the light UI.
 2. **Elder home.** Before any telemetry, the banner reads "Wearable has not sent data yet" (not "all clear"). After about 20 s it shows simulated vitals with a *Simulated* badge.
 3. **Caregiver → Devices → GCA-DEMO-0001 → Simulate fall.** An emergency appears on the caregiver dashboard and alert page with a 60 s countdown. The SMS delivery shows *Simulated (not sent)*.
-4. **Let it expire.** About 65 s later the alert is *Escalated*, the trusted contact (`contact@gca.dev`) sees it, and their SMS also shows Simulated.
+4. **Let it expire.** About 65 s later the alert is *Escalated*, the trusted contact (`aarav@gca.test`) sees it, and their SMS also shows Simulated.
 5. **As the trusted contact, Acknowledge.** The status becomes *Acknowledged*, the escalation step reads "Trusted contact responding", and the alert stays open. Resolve is not offered.
 6. **As the caregiver, Resolve with a note.** Every view shows Resolved, and the timeline lists each step with its actor.
 7. **Repeat with a quick caregiver Acknowledge.** No escalation happens.

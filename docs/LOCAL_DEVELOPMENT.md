@@ -20,7 +20,7 @@ cd backend
 cp .env.example .env           # set DATABASE_URL, JWT secrets
 npm ci
 npx prisma migrate deploy      # apply all migrations
-npm run prisma:seed            # demo household (refuses to run with NODE_ENV=production)
+npm run prisma:seed            # demo household; needs local-only/demo-seed.env (see DEMO_ACCOUNTS.md); refuses NODE_ENV=production
 npm run dev                    # http://localhost:4000/api/v1/health
 ```
 
@@ -34,18 +34,13 @@ npm run dev                    # http://localhost:3000
 
 ## Demo household (development only)
 
-| Role | Email | Notes |
-|---|---|---|
-| Admin | `admin@gca.dev` | Operations console; no clinical data access |
-| Caregiver | `caregiver@gca.dev` | Priya Sharma, primary caregiver of Ram |
-| Elder | `elder@gca.dev` | Ram Mittal (Asia/Kolkata), Hindi preference |
-| Trusted contact | `contact@gca.dev` | Anika Mittal (daughter). MEDICATION consent granted, HEART_RATE withheld. |
+The seed creates Devendra Mehta (elder), Kavita Rao (caregiver), Aarav Mehta (trusted contact) and Lakshay Mittal (admin), all with `@gca.test` login IDs. See [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md).
 
-The password is `DEMO_SEED_PASSWORD` if you set it; otherwise it is the documented development default printed by the seed (`Password123!`). **Never use these accounts or this password outside local or demo environments.**
+Passwords are not in the repository. Before seeding, create `local-only/demo-seed.env` with `DEMO_PASSWORD_ADMIN`, `DEMO_PASSWORD_CAREGIVER`, `DEMO_PASSWORD_ELDER` and `DEMO_PASSWORD_TRUSTED_CONTACT` (random, at least 12 characters), and write them down in `local-only/DEMO_CREDENTIALS.md`. Both files are git-ignored.
 
 The demo wearable `GCA-DEMO-0001` has a placeholder channel and no data:
-- With `TELEMETRY_MODE=mock`, it shows **simulated** vitals within about 20 s.
-- On the caregiver's device page, *Simulate telemetry → Simulate fall* exercises the full escalation, with simulated SMS.
+- with `TELEMETRY_MODE=mock` it shows **simulated** vitals within about 20 s;
+- *Caregiver → Devices → GCA-DEMO-0001 → Simulate telemetry → Simulate fall* exercises the full escalation, with simulated SMS.
 
 ## Reset / reseed (development only)
 ```bash
@@ -68,3 +63,12 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 # firmware
 cd firmware && pio run -e nodemcuv2 && pio test -e native
 ```
+
+## Browser QA (Playwright)
+```bash
+cd frontend
+npx playwright install chromium      # once
+npm run qa:visual -- --widths=360,1440
+npm run qa:workflows
+```
+Run these against a **development** database with `TELEMETRY_MODE=mock` and `NOTIFICATION_SMS_PROVIDER=mock`. The visual run logs in many times, so for local QA start the backend with `AUTH_RATE_LIMIT_MAX=1000`. Screenshots go to `local-only/qa/` (git-ignored). See [UI_AND_ROUTES.md](UI_AND_ROUTES.md#browser-qa).

@@ -28,7 +28,7 @@ GCA is a care-support capstone. It is **not a clinically validated medical devic
 
 ## Authorization and consent
 - `assertElderAccess` resolves the caller's relation to the elder (SELF, CAREGIVER, TRUSTED_CONTACT or NONE). Changing IDs in a request can't reach another elder's data.
-- **Admins have no implicit elder access.** They get 403 on elder, alert, vitals and report endpoints and never join elder socket rooms.
+- **Admins have no implicit elder access.** They get 403 on elder, alert, vitals and report endpoints and never join elder socket rooms. Admin operations (`/admin/elders`, `/admin/relationships`, `/admin/devices`) return names, emails and identifiers only. Admins can link caregivers and deactivate links, but cannot add trusted contacts or change consent, and an ADMIN account can never be linked as a caregiver.
 - **Trusted contacts:**
   - see only CRITICAL/EMERGENCY alerts;
   - see sensor snapshots only with HEART_RATE consent;
@@ -52,7 +52,8 @@ GCA is a care-support capstone. It is **not a clinically validated medical devic
 ## Secrets
 - `.env*` (except `.env.example`) and `firmware/include/secrets.h` are git-ignored.
 - History was scanned (count-only) for the credentials found in the original hardware document. None are present in Git. Only a **redacted** copy of that document is committed.
-- **Action required:** rotate the ThingSpeak write key and change the Wi-Fi password that appeared in the original `Hardware Integration.docx`. The phone number that appeared there should be considered exposed.
+- **Action required:** rotate the ThingSpeak write key and change the Wi-Fi password that appeared in the original `Hardware Integration.docx`, following [CREDENTIAL_ROTATION.md](CREDENTIAL_ROTATION.md). The phone number that appeared there should be considered exposed.
+- Demo account passwords are random, per account, and kept in git-ignored `local-only/` ([DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md)). The previous shared demo password exists in older commits. It was a development-only value and is invalidated once the seed migrates those accounts; history was not rewritten.
 - Logs redact authorization headers, passwords and tokens. Request logs strip query strings. SMS bodies are never logged in production. Admin health never contains secrets or phone numbers. Delivery destinations are masked in every API response.
 
 ## Audit
