@@ -40,3 +40,8 @@ Thumbs.db
 !.vscode/extensions.json
 *.pem
 .dist/
+
+# Local-only files (demo credentials, QA artifacts). Never commit.
+local-only/
+frontend/test-results/
+frontend/playwright-report/

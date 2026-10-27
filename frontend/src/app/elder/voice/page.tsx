@@ -108,7 +108,7 @@ export default function ElderVoicePage() {
 
       <Card className="w-full text-left">
         <form
-            className="mt-3 flex gap-2"
+            className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
               e.preventDefault();
               if (manualText.trim()) void handleUtterance(manualText.trim());
@@ -121,7 +121,7 @@ export default function ElderVoicePage() {
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
             />
-            <Button type="submit" variant="primary" className="self-end" disabled={!manualText.trim() || state === "PROCESSING"}>
+            <Button type="submit" variant="primary" size="lg" className="sm:self-end" disabled={!manualText.trim() || state === "PROCESSING"}>
               Send
             </Button>
           </form>

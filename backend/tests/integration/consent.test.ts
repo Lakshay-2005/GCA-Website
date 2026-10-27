@@ -102,6 +102,41 @@ describe("trusted contact REST visibility", () => {
   });
 });
 
+describe("admin operations (no clinical access)", () => {
+  it("manages relationships and devices but never sees clinical data", async () => {
+    const h = await makeHousehold();
+    const admin = await makeUser("ADMIN", "admin-ops");
+    const extraCaregiver = await makeUser("CAREGIVER", "cg2");
+    const auth = { Authorization: `Bearer ${admin.token}` };
+    await prisma.elder.update({ where: { id: h.elder.id }, data: { medicalHistory: "ADMIN-MUST-NOT-SEE" } });
+
+    const rels = await request(app).get("/api/v1/admin/relationships").set(auth);
+    expect(rels.status).toBe(200);
+    expect(JSON.stringify(rels.body)).not.toContain("ADMIN-MUST-NOT-SEE");
+    const elders = await request(app).get("/api/v1/admin/elders").set(auth);
+    expect(JSON.stringify(elders.body)).not.toContain("ADMIN-MUST-NOT-SEE");
+
+    const link = await request(app).post("/api/v1/admin/relationships/caregiver").set(auth).send({ caregiverUserId: extraCaregiver.user.id, elderId: h.elder.id });
+    expect(link.status).toBe(201);
+    // Admins cannot link themselves as caregivers.
+    expect((await request(app).post("/api/v1/admin/relationships/caregiver").set(auth).send({ caregiverUserId: admin.user.id, elderId: h.elder.id })).status).toBe(400);
+
+    const tcRel = await prisma.trustedContactRelationship.findFirstOrThrow({ where: { elderId: h.elder.id } });
+    expect((await request(app).patch(`/api/v1/admin/relationships/TRUSTED_CONTACT/${tcRel.id}`).set(auth).send({ status: "INACTIVE" })).status).toBe(200);
+    expect((await request(app).patch(`/api/v1/admin/relationships/TRUSTED_CONTACT/${tcRel.id}`).set(auth).send({ status: "ACTIVE" })).status).toBe(403);
+
+    const dev = await request(app).post("/api/v1/admin/devices").set(auth).send({ deviceIdentifier: `ADM-${Date.now()}` });
+    expect(dev.status).toBe(201);
+    const assign = await request(app).post(`/api/v1/admin/devices/${dev.body.data.id}/assign`).set(auth).send({ elderId: h.elder.id, channelId: "123456" });
+    expect(assign.status).toBe(200);
+    expect(assign.body.data.elderId).toBe(h.elder.id);
+    expect((await request(app).post(`/api/v1/admin/devices/${dev.body.data.id}/unassign`).set(auth)).status).toBe(200);
+
+    // Still no clinical endpoints for admins.
+    expect((await request(app).get(`/api/v1/elders/${h.elder.id}/vitals/latest`).set(auth)).status).toBe(403);
+  });
+});
+
 describe("reports", () => {
   it("listing never creates records; detail access matches list consent", async () => {
     const h = await makeHousehold({ vitalsConsent: false });

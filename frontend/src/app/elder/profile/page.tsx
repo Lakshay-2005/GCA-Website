@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
+import { ConsentManager } from "@/components/domain/ConsentManager";
+import { useOwnElderId } from "@/hooks/useOwnElderId";
 
 /** docs/11 §5.1 Profile / Settings — elder-friendly: large text, large touch targets, minimal fields. */
 export default function ElderProfilePage() {
@@ -18,6 +20,7 @@ export default function ElderProfilePage() {
   const [name, setName] = useState(user?.name ?? "");
   const [language, setLanguage] = useState<"EN" | "HI">(user?.preferredLanguage ?? "EN");
   const [isSaving, setIsSaving] = useState(false);
+  const { elderId } = useOwnElderId();
 
   if (!user) return null;
 
@@ -27,8 +30,8 @@ export default function ElderProfilePage() {
       await AuthApi.updateMe({ name, preferredLanguage: language });
       await refreshUser();
       showToast("Saved.", "success");
-    } catch {
-      showToast("Could not save changes.", "error");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not save changes.", "error");
     } finally {
       setIsSaving(false);
     }
@@ -36,7 +39,7 @@ export default function ElderProfilePage() {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-5">
-      <h1 className="text-elder-heading text-neutral-900">My Profile</h1>
+      <h1 className="text-elder-heading text-neutral-900">My profile & sharing</h1>
 
       <Card className="flex items-center gap-4">
         <Avatar name={user.name} size="lg" />
@@ -49,7 +52,7 @@ export default function ElderProfilePage() {
           <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} />
           <Input label="Email" value={user.email} disabled />
           <Select
-            label="Voice Language"
+            label="Voice assistant language"
             value={language}
             onChange={(e) => setLanguage(e.target.value as "EN" | "HI")}
             options={[
@@ -62,6 +65,8 @@ export default function ElderProfilePage() {
           </Button>
         </div>
       </Card>
+
+      {elderId && <ConsentManager elderId={elderId} large />}
 
       <Button variant="destructive" size="elder" fullWidth onClick={() => void logout()}>
         <LogOut className="h-5 w-5" strokeWidth={2} aria-hidden="true" />

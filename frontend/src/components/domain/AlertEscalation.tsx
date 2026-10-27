@@ -5,7 +5,8 @@ import { CheckCircle2, Circle, Clock, History, MessageSquare, PhoneOff, ShieldCh
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { DELIVERY_STATUS_META } from "@/lib/severity";
-import { cn, formatDateTime, formatTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { dayTime as formatDateTime, dayTime as formatTime } from "@/lib/labels";
 import type { Alert, AlertDelivery, AlertTimelineEvent } from "@/types/api";
 
 const CLOSED = ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"];

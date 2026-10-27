@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "@/lib/navigation";
+import { isNavActive, type NavItem } from "@/lib/navigation";
 
 /** Bottom navigation for mobile (docs/13 §47, docs/12 §21). Hidden on tablet/desktop where Sidebar takes over. */
 export function BottomNav({ items }: { items: NavItem[] }) {
@@ -12,11 +12,11 @@ export function BottomNav({ items }: { items: NavItem[] }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-neutral-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-1">
         {items.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = isNavActive(pathname, item.href, item.href === items[0]?.href);
           const Icon = item.icon;
           return (
             <Link

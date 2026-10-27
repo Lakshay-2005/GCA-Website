@@ -1,6 +1,8 @@
 import { apiClient } from "./client";
 import type {
   AdminDeviceView,
+  AdminElderView,
+  AdminRelationshipView,
   AdminUserView,
   Alert,
   AlertDelivery,
@@ -148,4 +150,12 @@ export const AdminApi = {
   deviceInfrastructure: () => apiClient.get<AdminDeviceView[]>("/admin/devices"),
   auditLogs: (params: { page?: number; limit?: number }) => apiClient.get<AuditLogEntry[]>("/audit-logs", params),
   configuration: () => apiClient.get<SystemConfiguration>("/admin/configuration"),
+  elders: () => apiClient.get<AdminElderView[]>("/admin/elders"),
+  relationships: () => apiClient.get<AdminRelationshipView[]>("/admin/relationships"),
+  linkCaregiver: (input: { caregiverUserId: string; elderId: string; isPrimary?: boolean }) => apiClient.post("/admin/relationships/caregiver", input),
+  setRelationshipStatus: (kind: "CAREGIVER" | "TRUSTED_CONTACT", id: string, status: "ACTIVE" | "INACTIVE") =>
+    apiClient.patch(`/admin/relationships/${kind}/${id}`, { status }),
+  registerDevice: (input: { deviceIdentifier: string; firmwareVersion?: string }) => apiClient.post<{ id: string; deviceIdentifier: string }>("/admin/devices", input),
+  assignDevice: (deviceId: string, input: { elderId: string; channelId: string; readApiKey?: string }) => apiClient.post(`/admin/devices/${deviceId}/assign`, input),
+  unassignDevice: (deviceId: string) => apiClient.post(`/admin/devices/${deviceId}/unassign`),
 };

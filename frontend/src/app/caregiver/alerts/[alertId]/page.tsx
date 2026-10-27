@@ -14,7 +14,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { AlertTimeline, DeliveryList, EscalationPanel } from "@/components/domain/AlertEscalation";
-import { formatDateTime } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ALERT_STATUS_LABEL, ALERT_TYPE_LABEL, alertStage, dayTime } from "@/lib/labels";
 import type { Alert, AlertDelivery, AlertTimelineEvent } from "@/types/api";
 
 /** docs/13 §20-21, docs/14 §15 Alert Details with escalation visibility and required actions. */
@@ -73,34 +74,30 @@ export default function CaregiverAlertDetailsPage({ params }: { params: { alertI
       <AsyncView data={alert} isLoading={isLoading} error={error} onRetry={reload}>
         {(alertData) => (
           <>
-            <div className="flex items-center justify-between">
-              <h1 className="text-page-heading text-neutral-900">{alertData.type.replace(/_/g, " ")}</h1>
-              <SeverityBadge severity={alertData.severity} />
-            </div>
+            <PageHeader
+              back={{ href: "/caregiver/alerts", label: "Alerts" }}
+              title={ALERT_TYPE_LABEL[alertData.type]}
+              description={
+                <>
+                  {alertData.elder?.user.name ?? "Elder"} · detected {dayTime(alertData.detectedAt)}
+                </>
+              }
+              actions={<SeverityBadge severity={alertData.severity} />}
+            />
 
-            <Card>
-              <dl className="grid grid-cols-1 gap-3 text-secondary sm:grid-cols-3">
-                <div>
-                  <dt className="text-caption text-neutral-500">Elder</dt>
-                  <dd className="font-medium text-neutral-900">{alertData.elder?.user.name ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-neutral-500">Status</dt>
-                  <dd className="font-medium text-neutral-900">{alertData.status.replace(/_/g, " ")}</dd>
-                </div>
-                <div>
-                  <dt className="text-caption text-neutral-500">Detected</dt>
-                  <dd className="text-neutral-900">{formatDateTime(alertData.detectedAt)}</dd>
-                </div>
-              </dl>
+            <Card className={isClosed ? undefined : "border-warning/40"}>
+              <p className="text-caption font-semibold uppercase tracking-wide text-neutral-600">{ALERT_STATUS_LABEL[alertData.status]}</p>
+              <p className="mt-1 text-body font-medium text-neutral-900" aria-live="polite">
+                {alertStage(alertData)}
+              </p>
             </Card>
 
             {!isClosed && (
-              <div className="flex flex-wrap gap-3">
+              <div className="sticky bottom-[76px] z-20 -mx-4 flex flex-wrap gap-2 border-y border-neutral-200 bg-surface/95 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
                 {!alertData.acknowledgedAt && (
                   <Button variant="primary" onClick={handleAcknowledge} isLoading={busy === "ack"}>
                     <CheckCheck className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-                    Acknowledge — I am responding
+                    Acknowledge
                   </Button>
                 )}
                 {alertData.emergency && !alertData.trustedContactNotifiedAt && (

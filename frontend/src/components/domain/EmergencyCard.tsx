@@ -1,18 +1,10 @@
 import Link from "next/link";
 import { Siren } from "lucide-react";
 import { Button } from "../ui/Button";
-import { formatTime } from "@/lib/utils";
+import { ALERT_TYPE_LABEL, alertStage, dayTime } from "@/lib/labels";
 import type { Alert } from "@/types/api";
 
-const EVENT_LABEL: Record<string, string> = {
-  FALL: "Fall detected",
-  SOS: "SOS triggered",
-  DEVICE_OFFLINE: "Device offline",
-  TELEMETRY_STALE: "Telemetry delayed",
-  HEALTH_ANOMALY: "Health anomaly",
-  MEDICATION_MISSED: "Missed medication",
-  SYSTEM: "System alert",
-};
+const EVENT_LABEL: Record<string, string> = ALERT_TYPE_LABEL;
 
 /**
  * Emergency banner — a soft red surface with a controlled accent, not a full
@@ -29,16 +21,19 @@ export function EmergencyCard({ alert, viewHref }: { alert: Alert; viewHref: str
         </span>
         <div className="min-w-0">
           <p className="text-overline text-emergency">EMERGENCY</p>
-          <p className="truncate text-card-heading font-bold text-neutral-900">{EVENT_LABEL[alert.type] ?? alert.type}</p>
+          <p className="text-card-heading font-bold text-neutral-900">{EVENT_LABEL[alert.type] ?? alert.type}</p>
           <p className="text-secondary text-neutral-600">
             {alert.elder && <span className="font-medium text-neutral-700">{alert.elder.user.name} · </span>}
-            Detected {formatTime(alert.detectedAt)}
+            Detected {dayTime(alert.detectedAt)}
+          </p>
+          <p className="mt-1 text-secondary font-medium text-neutral-800" aria-live="polite">
+            {alertStage(alert)}
           </p>
         </div>
       </div>
       <Link href={viewHref} className="shrink-0">
         <Button variant="emergency" size="md" fullWidth className="sm:w-auto">
-          View Alert
+          View details
         </Button>
       </Link>
     </div>

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { IconButton } from "@/components/ui/IconButton";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
@@ -51,10 +52,7 @@ export default function CaregiverMedicationsPage({ params }: { params: { elderId
         </Button>
       </div>
 
-      <label className="flex w-fit items-center gap-2 text-secondary text-neutral-600">
-        <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
-        Show disabled medications
-      </label>
+      <Checkbox label="Show disabled medications" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
 
       <AsyncView
         data={data}

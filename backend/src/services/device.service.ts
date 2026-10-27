@@ -99,7 +99,11 @@ export const DeviceService = {
   async assign(auth: AuthContext, deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string; readApiKey?: string } }) {
     if (auth.role !== "CAREGIVER") throw AppError.forbidden("Only caregivers can assign devices.");
     await assertElderAccess(auth, input.elderId, ["CAREGIVER"]);
+    return this.assignCore(auth.userId, deviceId, input);
+  },
 
+  /** Assignment without the caller check — used by the caregiver path above and by admins (AdminService). */
+  async assignCore(actorUserId: string, deviceId: string, input: { elderId: string; telemetrySource: { type: "THINGSPEAK"; channelId: string; readApiKey?: string } }) {
     const device = await prisma.device.findUnique({ where: { id: deviceId } });
     if (!device) throw AppError.notFound("Device not found.");
     if (device.elderId && device.elderId !== input.elderId) {
@@ -139,7 +143,7 @@ export const DeviceService = {
     });
 
     await AuditService.record({
-      actorUserId: auth.userId,
+      actorUserId,
       action: "device.assign",
       resourceType: "Device",
       resourceId: deviceId,

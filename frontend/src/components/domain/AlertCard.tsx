@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Cpu, HeartPulse, Pill, Siren, TriangleAlert, WifiOff, type LucideIcon } from "lucide-react";
 import { Card } from "../ui/Card";
 import { SeverityBadge } from "../ui/StatusIndicator";
-import { formatDateTime } from "@/lib/utils";
+import { ALERT_STATUS_LABEL, ALERT_TYPE_LABEL, dayTime } from "@/lib/labels";
 import type { Alert, AlertType } from "@/types/api";
 
 const TYPE_META: Record<AlertType, { label: string; icon: LucideIcon }> = {
@@ -16,7 +16,7 @@ const TYPE_META: Record<AlertType, { label: string; icon: LucideIcon }> = {
 };
 
 export function AlertCard({ alert, href }: { alert: Alert; href: string }) {
-  const meta = TYPE_META[alert.type];
+  const meta = { ...TYPE_META[alert.type], label: ALERT_TYPE_LABEL[alert.type] };
   const Icon = meta.icon;
 
   return (
@@ -31,8 +31,8 @@ export function AlertCard({ alert, href }: { alert: Alert; href: string }) {
             <SeverityBadge severity={alert.severity} />
           </div>
           {alert.elder && <p className="text-secondary text-neutral-600">{alert.elder.user.name}</p>}
-          <p className="text-caption text-neutral-400">{formatDateTime(alert.detectedAt)}</p>
-          <p className="mt-1.5 text-caption font-medium uppercase tracking-wide text-neutral-400">{alert.status.replace(/_/g, " ")}</p>
+          <p className="text-caption text-neutral-600">{dayTime(alert.detectedAt)}</p>
+          <p className="mt-1 text-caption font-medium text-neutral-700">{ALERT_STATUS_LABEL[alert.status]}</p>
         </div>
       </Card>
     </Link>

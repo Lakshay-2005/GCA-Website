@@ -3,7 +3,7 @@
 // It never triggers SOS/emergencies, so it cannot send SMS or create incidents.
 //
 //   k6 run -e BASE_URL=https://staging-api.example.com/api/v1 \
-//          -e EMAIL=caregiver@gca.dev -e PASSWORD=... loadtest/k6-api.js
+//          -e EMAIL=kavita@gca.test -e PASSWORD=... loadtest/k6-api.js
 //
 // Rate limits are per IP: from one load generator you will hit 429s by design.
 // Either run from several hosts or raise limits on the staging instance only.

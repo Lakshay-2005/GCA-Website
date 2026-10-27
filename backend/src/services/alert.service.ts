@@ -221,7 +221,7 @@ export const AlertService = {
       alertId,
       "CAREGIVER_NOTIFICATION_STARTED",
       caregivers.length
-        ? `Notifying ${caregivers.length} caregiver(s).${ackDeadlineAt ? ` Acknowledgement due by ${ackDeadlineAt.toISOString()}.` : ""}`
+        ? `Notifying ${caregivers.length} caregiver(s).${ackDeadlineAt ? ` Acknowledgement required within ${Math.round(env.CAREGIVER_ACK_TIMEOUT_MS / 1000)} seconds.` : ""}`
         : "No active caregiver is linked to this elder.",
       { metadata: { caregiverNotifiedAt: notifiedAt.toISOString(), ackDeadlineAt: ackDeadlineAt?.toISOString() ?? null }, at: notifiedAt },
     );

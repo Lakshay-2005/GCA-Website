@@ -11,7 +11,7 @@ export function Header({ notificationsHref, profileHref }: { notificationsHref: 
   if (!user) return null;
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-touch items-center justify-between border-b border-neutral-200 bg-surface/95 px-4 py-2.5 backdrop-blur sm:hidden">
+    <header className="sticky top-0 z-30 flex min-h-touch items-center justify-between border-b border-neutral-200 bg-surface/95 px-4 py-2.5 backdrop-blur lg:hidden">
       <Logo tone="light" showWordmark={false} markClassName="h-8 w-8" />
       <div className="flex items-center gap-1.5">
         <Link

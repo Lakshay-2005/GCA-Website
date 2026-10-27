@@ -6,6 +6,7 @@ import {
   Fingerprint,
   Home,
   LayoutDashboard,
+  Link2,
   Mic,
   Pill,
   ShieldAlert,
@@ -44,7 +45,13 @@ export const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/admin/users", label: "Users", icon: Users },
+    { href: "/admin/relationships", label: "Relationships", icon: Link2 },
     { href: "/admin/devices", label: "Devices", icon: Cpu },
     { href: "/admin/audit-logs", label: "Audit Logs", icon: Fingerprint },
   ],
 };
+
+/** Root items (a role's home) match only exactly; other items also match their sub-pages. */
+export function isNavActive(pathname: string, href: string, isRoot: boolean): boolean {
+  return pathname === href || (!isRoot && pathname.startsWith(`${href}/`));
+}

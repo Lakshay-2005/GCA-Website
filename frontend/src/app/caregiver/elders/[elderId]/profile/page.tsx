@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ApiClientError } from "@/lib/api/client";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ConsentManager } from "@/components/domain/ConsentManager";
 import { UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { ElderApi } from "@/lib/api/endpoints";
@@ -16,15 +18,6 @@ import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import type { ConsentEntry, ElderSummary, TrustedContactView } from "@/types/api";
 
-const CONSENT_CATEGORIES: { value: ConsentEntry["category"]; label: string }[] = [
-  { value: "WEEKLY_REPORT", label: "Weekly Report" },
-  { value: "MEDICATION", label: "Medication" },
-  { value: "DAILY_WELLNESS", label: "Daily Wellness" },
-  { value: "HEART_RATE", label: "Heart Rate" },
-  { value: "MEDICAL_HISTORY", label: "Medical History" },
-  { value: "CLINICAL_REPORTS", label: "Clinical Reports" },
-];
-
 /** docs/13 §23 Caregiver Elder Profile — personal info, medical history, emergency contacts, privacy/consent. */
 export default function CaregiverElderProfilePage({ params }: { params: { elderId: string } }) {
   const { elderId } = params;
@@ -33,7 +26,7 @@ export default function CaregiverElderProfilePage({ params }: { params: { elderI
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-page-heading text-neutral-900">Elder Profile</h1>
+      <PageHeader back={{ href: `/caregiver/elders/${elderId}`, label: "Elder" }} title="Profile, contacts & sharing" />
 
       <AsyncView data={elder} isLoading={isLoading} error={error} onRetry={reload}>
         {(elderData) => <PersonalInfoCard elderId={elderId} elder={elderData} onSaved={reload} />}
@@ -48,6 +41,8 @@ export default function CaregiverElderProfilePage({ params }: { params: { elderI
           ))}
         </div>
       </Card>
+
+      <ConsentManager key={contacts?.length ?? 0} elderId={elderId} />
     </div>
   );
 }
@@ -95,19 +90,8 @@ function PersonalInfoCard({ elderId, elder, onSaved }: { elderId: string; elder:
 }
 
 function ContactRow({ elderId, contact, onChanged }: { elderId: string; contact: TrustedContactView; onChanged: () => void }) {
-  const { data: policy, reload: reloadPolicy } = useFetch<ConsentEntry[]>(() => ElderApi.getAccessPolicy(elderId), [elderId]);
   const { showToast } = useToast();
-
-  const contactConsents = policy?.filter((p) => p.granteeUserId === contact.userId) ?? [];
-
-  async function toggleCategory(category: ConsentEntry["category"], current: boolean) {
-    try {
-      await ElderApi.updateAccessPolicy(elderId, contact.userId, [{ category, isGranted: !current }]);
-      reloadPolicy();
-    } catch (err) {
-      showToast(err instanceof ApiClientError ? err.message : "Could not update access.", "error");
-    }
-  }
+  void elderId;
 
   async function handleRemove() {
     try {
@@ -134,18 +118,6 @@ function ContactRow({ elderId, contact, onChanged }: { elderId: string; contact:
         <Button variant="destructive" size="sm" onClick={handleRemove}>
           Remove
         </Button>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 sm:grid-cols-3">
-        {CONSENT_CATEGORIES.map((cat) => {
-          const entry = contactConsents.find((c) => c.category === cat.value);
-          const isGranted = entry?.isGranted ?? false;
-          return (
-            <div key={cat.value} className="flex items-center justify-between gap-2 text-secondary text-neutral-700">
-              {cat.label}
-              <Toggle label={`Share ${cat.label} with ${contact.name}`} checked={isGranted} onChange={() => toggleCategory(cat.value, isGranted)} />
-            </div>
-          );
-        })}
       </div>
     </div>
   );

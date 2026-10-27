@@ -16,6 +16,8 @@ const envSchema = z.object({
   // Express "trust proxy" setting. Required behind Render/Railway/Vercel-style proxies so rate
   // limiting keys on the real client IP instead of the proxy's. "false" | "true" | hop count.
   TRUST_PROXY: z.string().default("false"),
+  // Auth attempts allowed per IP per 15 minutes (login/register/refresh/reset).
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
   // Public base URL of this backend (used to build provider webhook callback URLs).
   PUBLIC_BACKEND_URL: z.string().url().optional(),
 
@@ -31,7 +33,11 @@ const envSchema = z.object({
   THINGSPEAK_BASE_URL: z.string().default("https://api.thingspeak.com"),
   // Fallback read key used when a device's telemetry source has no per-channel key. ThingSpeak read keys
   // are per channel, so this only works for a single private channel. Public channels need no key.
-  THINGSPEAK_READ_API_KEY: z.string().optional(),
+  THINGSPEAK_READ_API_KEY: z
+    .string()
+    .optional()
+    // Template placeholders ("replace-with-real-key") are treated as "not configured".
+    .transform((v) => (v && !/^(replace|change-me|your[-_])/i.test(v.trim()) ? v.trim() : undefined)),
   THINGSPEAK_POLL_INTERVAL_MS: z.coerce.number().int().min(5000).default(20000),
   // Entries fetched per poll. Covering several firmware upload intervals lets the backend catch up after
   // short outages without missing a fall-flagged entry.

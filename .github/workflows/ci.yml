@@ -56,6 +56,13 @@ jobs:
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: npm test
       - run: npm run build
+      - name: Generate throwaway demo passwords (masked)
+        run: |
+          for role in ADMIN CAREGIVER ELDER TRUSTED_CONTACT; do
+            pw="$(openssl rand -base64 24)"
+            echo "::add-mask::$pw"
+            echo "DEMO_PASSWORD_${role}=$pw" >> "$GITHUB_ENV"
+          done
       - name: Demo seed is idempotent
         run: npx tsx prisma/seed.ts && npx tsx prisma/seed.ts
 

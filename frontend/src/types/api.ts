@@ -430,3 +430,21 @@ export interface PaginationMeta {
   totalPages: number;
   availableTypes?: ReportType[];
 }
+
+export interface AdminElderView {
+  elderId: string;
+  name: string;
+  email: string;
+  status: AccountStatus;
+  devices: { id: string; deviceIdentifier: string }[];
+}
+
+export interface AdminRelationshipView {
+  id: string;
+  kind: "CAREGIVER" | "TRUSTED_CONTACT";
+  status: "ACTIVE" | "INACTIVE";
+  elderId: string;
+  elderName: string;
+  person: { id: string; name: string; email: string };
+  detail: string;
+}

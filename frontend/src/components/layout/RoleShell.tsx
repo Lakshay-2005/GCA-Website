@@ -71,12 +71,12 @@ export function RoleShell({ role, children }: { role: UserRole; children: ReactN
         Skip to content
       </a>
       <Sidebar items={items} profileHref={profileHref} />
-      <div className="flex min-h-screen flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <Header notificationsHref={notificationsHref} profileHref={profileHref} />
-        <div className="border-b border-neutral-200 bg-surface px-4 py-1.5 sm:hidden">
+        <div className="border-b border-neutral-200 bg-surface px-4 py-1.5 lg:hidden">
           <RealtimeIndicator />
         </div>
-        <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-5 pb-28 sm:px-8 sm:py-8 sm:pb-8">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-28 sm:px-8 sm:py-8 lg:pb-8">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
         <BottomNav items={items} />

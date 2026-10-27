@@ -17,16 +17,11 @@ export function TelemetryCard({ vitals, elderFriendly = false }: { vitals: Lates
 
   return (
     <Card>
-      <CardHeader
-        title={elderFriendly ? "Latest readings" : "Current telemetry"}
-        icon={Activity}
-        action={
-          <div className="flex flex-wrap items-center gap-1.5">
-            {vitals.simulated && <Badge icon={FlaskConical} label="Simulated" className="bg-info-light text-info" />}
-            <Badge icon={fresh.icon} label={fresh.label} className={fresh.badgeClass} />
-          </div>
-        }
-      />
+      <CardHeader title={elderFriendly ? "Latest readings" : "Current telemetry"} icon={Activity} />
+      <div className="-mt-1.5 mb-3.5 flex flex-wrap items-center gap-1.5">
+        <Badge icon={fresh.icon} label={fresh.label} className={fresh.badgeClass} />
+        {vitals.simulated && <Badge icon={FlaskConical} label="Simulated data" className="bg-info-light text-info" />}
+      </div>
 
       {vitals.freshness === "NO_DATA" ? (
         <p className={elderFriendly ? "text-elder-body text-neutral-600" : "text-secondary text-neutral-600"}>No readings received from the wearable yet.</p>

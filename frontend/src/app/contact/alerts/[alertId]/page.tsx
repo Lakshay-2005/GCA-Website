@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { AlertTimeline, DeliveryList, EscalationPanel } from "@/components/domain/AlertEscalation";
 import { formatDateTime } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ALERT_TYPE_LABEL, alertStage, dayTime } from "@/lib/labels";
 import type { Alert, AlertDelivery, AlertTimelineEvent } from "@/types/api";
 
 const CLOSED = ["RESOLVED", "CANCELLED", "FALSE_POSITIVE"];
@@ -72,15 +74,22 @@ export default function ContactAlertDetailsPage({ params }: { params: { alertId:
           const closed = CLOSED.includes(a.status);
           return (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h1 className="text-page-heading text-neutral-900">{a.type.replace(/_/g, " ")}</h1>
-                  <p className="text-secondary text-neutral-600">
-                    {a.elder?.user.name} · detected {formatDateTime(a.detectedAt)}
-                  </p>
-                </div>
-                <SeverityBadge severity={a.severity} />
-              </div>
+              <PageHeader
+                back={{ href: "/contact", label: "Home" }}
+                title={ALERT_TYPE_LABEL[a.type]}
+                description={
+                  <>
+                    {a.elder?.user.name} · detected {dayTime(a.detectedAt)}
+                  </>
+                }
+                actions={<SeverityBadge severity={a.severity} />}
+              />
+              <Card>
+                <p className="text-caption font-semibold uppercase tracking-wide text-neutral-600">What is happening now</p>
+                <p className="mt-1 text-body font-medium text-neutral-900" aria-live="polite">
+                  {alertStage(a)}
+                </p>
+              </Card>
 
               {!closed && (
                 <Card className="flex flex-col gap-3">
@@ -91,7 +100,7 @@ export default function ContactAlertDetailsPage({ params }: { params: { alertId:
                   ) : (
                     <Button size="lg" onClick={acknowledge} isLoading={busy === "ack"} className="self-start">
                       <CheckCheck className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-                      Acknowledge — I am responding
+                      Acknowledge
                     </Button>
                   )}
                   <p className="flex items-start gap-2 text-secondary text-neutral-600">

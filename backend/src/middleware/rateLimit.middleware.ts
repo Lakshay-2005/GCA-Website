@@ -1,5 +1,5 @@
 import rateLimit from "express-rate-limit";
-import { isTest } from "../config/env";
+import { env, isTest } from "../config/env";
 
 /*
  * Limits are kept in process memory. That is correct for a single backend
@@ -11,7 +11,7 @@ import { isTest } from "../config/env";
 /** Protects abuse-sensitive endpoints (docs/17 §25). */
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 20,
+  limit: env.AUTH_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
   // Automated tests exercise many flows from one IP; limits are not under test there.
