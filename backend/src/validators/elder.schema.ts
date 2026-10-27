@@ -1,0 +1,41 @@
+import { z } from "zod";
+
+export const elderIdParamSchema = z.object({ elderId: z.string().uuid() });
+
+export const updateElderSchema = z.object({
+  dateOfBirth: z.coerce.date().optional(),
+  gender: z.string().max(32).optional(),
+  address: z.string().max(255).optional(),
+  medicalHistory: z.string().max(4000).optional(),
+  careNotes: z.string().max(4000).optional(),
+  interfaceMode: z.enum(["SIMPLE", "DETAILED"]).optional(),
+});
+
+export const createElderSchema = z.object({
+  name: z.string().min(1).max(120),
+  email: z.string().email(),
+  password: z.string().min(8).max(128),
+  phone: z.string().max(32).optional(),
+  dateOfBirth: z.coerce.date().optional(),
+  gender: z.string().max(32).optional(),
+});
+
+export const addTrustedContactSchema = z.object({
+  email: z.string().email(),
+  relationshipLabel: z.string().min(1).max(60),
+  isPrimaryEmergencyContact: z.boolean().optional(),
+});
+
+export const contactCaregiverSchema = z.object({
+  message: z.string().max(500).optional(),
+});
+
+export const updateAccessPolicySchema = z.object({
+  granteeUserId: z.string().uuid(),
+  updates: z.array(
+    z.object({
+      category: z.enum(["WEEKLY_REPORT", "MEDICATION", "DAILY_WELLNESS", "HEART_RATE", "MEDICAL_HISTORY", "CLINICAL_REPORTS"]),
+      isGranted: z.boolean(),
+    }),
+  ).min(1),
+});
