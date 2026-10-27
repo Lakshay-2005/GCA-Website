@@ -92,10 +92,11 @@ function DoseRowItem({ dose, large, showMedication, onConfirm, onSkip, onSnooze 
               {dayTime(dose.scheduledFor)}
               {dose.confirmedAt && done && <span> · taken {dayTime(dose.confirmedAt).replace(/^Today /, "")}</span>}
               {isSnoozed(dose) && <span> · reminding again {dayTime(dose.snoozedUntil).replace(/^Today /, "")}</span>}
+              {!confirmable && <span className="sm:hidden"> · {meta.label}</span>}
             </p>
           </div>
         </div>
-        {!confirmable && <Badge icon={meta.icon} label={meta.label} className={meta.badgeClass} />}
+        {!confirmable && <Badge icon={meta.icon} label={meta.label} className={cn("hidden shrink-0 sm:inline-flex", meta.badgeClass)} />}
       </div>
       {confirmable && <DoseActionsBar dose={dose} large={large} onConfirm={onConfirm!} onSkip={onSkip} onSnooze={onSnooze} />}
     </li>
