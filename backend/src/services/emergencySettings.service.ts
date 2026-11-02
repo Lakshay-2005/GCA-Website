@@ -71,7 +71,14 @@ export const EmergencySettingsService = {
       (input.deviceFallbackSmsMessage !== undefined && input.deviceFallbackSmsMessage !== before.deviceFallbackSmsMessage);
     const updated = await prisma.elder.update({
       where: { id: elderId },
-      data: { ...input, ...(deviceChanged ? { deviceConfigVersion: { increment: 1 } } : {}) },
+      data: {
+        caregiverAckTimeoutSec: input.caregiverAckTimeoutSec,
+        trustedContactTimeoutSec: input.trustedContactTimeoutSec,
+        caregiverSmsTemplate: input.caregiverSmsTemplate,
+        trustedContactSmsTemplate: input.trustedContactSmsTemplate,
+        deviceFallbackSmsNumber: input.deviceFallbackSmsNumber,
+        deviceFallbackSmsMessage: input.deviceFallbackSmsMessage,
+        ...(deviceChanged ? { deviceConfigVersion: { increment: 1 } } : {}) },
       select: SELECT,
     });
     await AuditService.record({

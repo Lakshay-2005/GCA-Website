@@ -154,26 +154,65 @@ String cleanMessage(const String& m) {
   return out;
 }
 
+// ── I2C bus recovery + scan (a sensor caught mid-transfer by a reset can hold SDA low) ──
+uint8_t imuAddr = IMU_I2C_ADDR;
+
+void i2cRecover() {
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  pinMode(PIN_I2C_SCL, OUTPUT);
+  for (int i = 0; i < 9; ++i) {
+    digitalWrite(PIN_I2C_SCL, LOW);
+    delayMicroseconds(5);
+    digitalWrite(PIN_I2C_SCL, HIGH);
+    delayMicroseconds(5);
+  }
+  // STOP: SDA low -> high while SCL high
+  pinMode(PIN_I2C_SDA, OUTPUT);
+  digitalWrite(PIN_I2C_SDA, LOW);
+  delayMicroseconds(5);
+  digitalWrite(PIN_I2C_SCL, HIGH);
+  delayMicroseconds(5);
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  Wire.setClock(100000);
+}
+
+void i2cScan() {
+  Serial.print(F("[i2c] devices:"));
+  int n = 0;
+  for (uint8_t a = 1; a < 127; ++a) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf(" 0x%02X", a);
+      ++n;
+    }
+  }
+  Serial.println(n ? "" : " none (check sensor power/GND and SDA=D2 SCL=D1)");
+}
+
 // ── IMU (raw registers; works for MPU6500 and MPU6050) ───────────────────
 bool imuWrite(uint8_t reg, uint8_t value) {
-  Wire.beginTransmission(IMU_I2C_ADDR);
+  Wire.beginTransmission(imuAddr);
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
 }
 
 int imuRead(uint8_t reg, uint8_t* buf, uint8_t len) {
-  Wire.beginTransmission(IMU_I2C_ADDR);
+  Wire.beginTransmission(imuAddr);
   Wire.write(reg);
   if (Wire.endTransmission(false) != 0) return -1;
-  if (Wire.requestFrom((int)IMU_I2C_ADDR, (int)len) != len) return -1;
+  if (Wire.requestFrom((int)imuAddr, (int)len) != len) return -1;
   for (uint8_t i = 0; i < len; ++i) buf[i] = Wire.read();
   return len;
 }
 
 bool initImu() {
   uint8_t who = 0;
+  imuAddr = IMU_I2C_ADDR;
+  if (imuRead(0x75, &who, 1) != 1) imuAddr = 0x69;  // AD0 pulled high / floating
   if (imuRead(0x75, &who, 1) != 1) {
+    imuAddr = IMU_I2C_ADDR;
     Serial.println(F("[imu] not responding on I2C"));
     return false;
   }
@@ -345,7 +384,7 @@ void serviceConfigPull(uint32_t now) {
   }
   WiFiClient client;
   HTTPClient http;
-  http.setTimeout(HTTP_TIMEOUT_MS);
+  http.setTimeout(1500);
   if (!http.begin(client, url)) return;
   http.addHeader("X-Device-Key", DEVICE_CONFIG_KEY);
   const int code = http.GET();
@@ -481,8 +520,8 @@ void setup() {
   fallbackPolicy.smsConfigured = activeNumber()[0] != 0;
   Serial.printf("[gca] last event seq %lu, SMS fallback %s\n", (unsigned long)lastSeq, fallbackPolicy.smsConfigured ? "configured" : "DISABLED");
 
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setClock(100000);
+  i2cRecover();
+  i2cScan();
   imuOk = initImu();
   lastImuInitAttemptMs = millis();
   if (!imuOk) Serial.println(F("[imu] FALL DETECTION UNAVAILABLE - will retry every 30 s"));
@@ -527,9 +566,18 @@ void loop() {
       imuOk = false;
       Serial.println(F("[imu] read failed - fall detection unavailable"));
     }
-  } else if (!imuOk && now - lastImuInitAttemptMs >= 30000UL) {
+  } else if ((!imuOk || !poxOk) && now - lastImuInitAttemptMs >= 30000UL) {
     lastImuInitAttemptMs = now;
-    imuOk = initImu();
+    i2cRecover();
+    i2cScan();
+    if (!imuOk) imuOk = initImu();
+#ifndef GCA_PULSE_SENSOR_NONE
+    if (!poxOk) {
+      poxOk = pox.begin();
+      if (poxOk) pox.setIRLedCurrent(POX_IR_LED_CURRENT);
+      Serial.println(poxOk ? F("[pox] MAX30100 ok (recovered)") : F("[pox] MAX30100 still not found"));
+    }
+#endif
   }
 
   serviceButton(now);
