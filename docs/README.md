@@ -11,6 +11,7 @@ Start with the [root README](../README.md), then:
 | [THINGSPEAK_SETUP.md](THINGSPEAK_SETUP.md) | Channel, keys, device assignment, validation, troubleshooting |
 | [SMS_AND_ESCALATION.md](SMS_AND_ESCALATION.md) | Alert state machine, delivery states, Exotel/DLT, SIM900A fallback protocol |
 | [FIRMWARE_SETUP.md](FIRMWARE_SETUP.md) | Wiring, building, flashing, the physical acceptance checklist |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | Prototype ↔ website: what is done, what is left, how it works after deployment |
 | [DATABASE_AND_MIGRATIONS.md](DATABASE_AND_MIGRATIONS.md) | Schema changes, safe migration procedure, retention |
 | [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md) | Threat boundaries, auth, consent, secrets, audit |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Vercel (frontend) and a long-running Node host (backend) from one repository |

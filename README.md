@@ -329,7 +329,7 @@ Firmware: `cd firmware && pio run -e nodemcuv2` (see [FIRMWARE_SETUP.md](docs/FI
 
 ## What works and what doesn't
 
-Details are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+Details are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Prototype connection progress, next steps and how the deployed setup works: **[PROJECT_STATUS.md](docs/PROJECT_STATUS.md)**.
 
 | Area | Status |
 |---|---|
@@ -338,9 +338,11 @@ Details are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 | Consent-enforced data sharing (REST and realtime) | ✅ Implemented and tested |
 | Medication schedules (timezone-aware), reminders, taken / snooze / skip, adherence reports | ✅ Implemented and tested |
 | Web UI, 4 roles, laptop and phone, light and dark | ✅ Redesigned; browser-checked with Playwright on simulated data |
-| ThingSpeak telemetry with fall deduplication | 🟡 Implemented; real-channel validation pending |
+| ThingSpeak telemetry with fall deduplication | ✅ Live: the prototype uploads to a real channel and the demo device shows real data |
+| Emergency settings on the website (response windows, SMS text, wearable backup number and text) | ✅ Implemented; the wearable pulls them every 5 min |
+| Wearable Wi-Fi setup portal (`GCA-Setup`, 5 s button hold) | ✅ Implemented (firmware 0.3.0) |
 | SMS | 🟡 Simulated by default; Exotel adapter built but not live-tested (provider and India DLT approval pending) |
-| Firmware | 🟡 Builds and logic is unit-tested; **physical hardware testing pending** |
+| Firmware | 🟡 Flashed to the prototype; Wi-Fi, ThingSpeak and remote config verified. **Sensor wiring currently not detected**, and the fall and SIM900A tests are pending |
 | Voice assistant | 🟡 Keyword-based (EN / partial HI) with typed fallback; no ML speech model |
 | Health baseline / anomaly model | ❌ Not implemented (the app never invents outputs) |
 | Deployment / hosting | ❌ Not configured yet; see [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
