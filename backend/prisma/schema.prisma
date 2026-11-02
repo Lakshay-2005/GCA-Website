@@ -273,6 +273,17 @@ model Elder {
   interfaceMode  InterfaceMode @default(SIMPLE)
   /// IANA timezone used to interpret medication schedule times ("08:00").
   timezone       String        @default("Asia/Kolkata")
+  /// Emergency settings editable by caregivers/admins (null = use the server default from env).
+  caregiverAckTimeoutSec   Int?
+  trustedContactTimeoutSec Int?
+  /// Custom SMS text for caregiver / trusted-contact messages. Placeholders: {elder} {event} {ref}.
+  caregiverSmsTemplate     String?
+  trustedContactSmsTemplate String?
+  /// Wearable local GSM fallback (pulled by the device from GET /device-config).
+  deviceFallbackSmsNumber  String?
+  deviceFallbackSmsMessage String?
+  /// Bumped on every change so the wearable only rewrites flash when something changed.
+  deviceConfigVersion      Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 

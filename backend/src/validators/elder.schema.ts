@@ -41,3 +41,19 @@ export const updateAccessPolicySchema = z.object({
     }),
   ).min(1),
 });
+
+const optText = (max: number) => z.string().trim().max(max).nullable().optional().transform((v) => (v === "" ? null : v));
+export const emergencySettingsSchema = z.object({
+  caregiverAckTimeoutSec: z.number().int().min(15).max(3600).nullable().optional(),
+  trustedContactTimeoutSec: z.number().int().min(30).max(86400).nullable().optional(),
+  caregiverSmsTemplate: optText(300),
+  trustedContactSmsTemplate: optText(300),
+  deviceFallbackSmsNumber: z
+    .string()
+    .trim()
+    .regex(/^(\+[1-9]\d{7,14})?$/, "Use international format, e.g. +919876543210")
+    .nullable()
+    .optional()
+    .transform((v) => (v === "" ? null : v)),
+  deviceFallbackSmsMessage: optText(130),
+});

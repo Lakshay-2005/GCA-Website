@@ -450,3 +450,14 @@ export interface AdminRelationshipView {
   person: { id: string; name: string; email: string };
   detail: string;
 }
+
+export interface EmergencySettings {
+  caregiverAckTimeoutSec: number | null;
+  trustedContactTimeoutSec: number | null;
+  caregiverSmsTemplate: string | null;
+  trustedContactSmsTemplate: string | null;
+  deviceFallbackSmsNumber: string | null;
+  deviceFallbackSmsMessage: string | null;
+  deviceConfigVersion: number;
+  defaults: { caregiverAckTimeoutSec: number; trustedContactTimeoutSec: number };
+}

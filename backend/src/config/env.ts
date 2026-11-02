@@ -46,6 +46,8 @@ const envSchema = z.object({
 
   DEVICE_STALE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(60000),
   DEVICE_OFFLINE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(180000),
+  // Shared key the wearable sends (X-Device-Key) to read its config from GET /device-config/:id. Unset = endpoint disabled.
+  DEVICE_CONFIG_KEY: z.string().trim().min(16).optional().or(z.literal("").transform(() => undefined)),
 
   // Required caregiver acknowledgement window for EMERGENCY alerts (from caregiver-notification initiation).
   CAREGIVER_ACK_TIMEOUT_MS: z.coerce.number().int().min(1000).default(60000),

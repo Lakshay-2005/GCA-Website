@@ -19,3 +19,11 @@
 // Bump whenever FALLBACK_SMS_NUMBER changes, so serial logs show which
 // configuration a device is running (the number itself is never printed).
 #define FALLBACK_CONFIG_VERSION 1
+
+// Optional: backend the wearable pulls its config from (SMS number/message set on the website).
+// Plain http only, e.g. "http://192.168.1.20:4000". Can also be set in the GCA-Setup portal.
+#define BACKEND_URL ""
+// Must match DEVICE_CONFIG_KEY in backend/.env (at least 16 characters).
+#define DEVICE_CONFIG_KEY ""
+// Must match the device identifier registered on the website.
+#define DEVICE_IDENTIFIER "GCA-DEMO-0001"

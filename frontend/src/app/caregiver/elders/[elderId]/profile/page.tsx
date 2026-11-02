@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ApiClientError } from "@/lib/api/client";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ConsentManager } from "@/components/domain/ConsentManager";
+import { EmergencySettingsCard } from "@/components/domain/EmergencySettingsCard";
 import { UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { ElderApi } from "@/lib/api/endpoints";
@@ -41,6 +42,8 @@ export default function CaregiverElderProfilePage({ params }: { params: { elderI
           ))}
         </div>
       </Card>
+
+      <EmergencySettingsCard elderId={elderId} />
 
       <ConsentManager key={contacts?.length ?? 0} elderId={elderId} />
     </div>

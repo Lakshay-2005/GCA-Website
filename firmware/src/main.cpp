@@ -7,6 +7,7 @@
 #include <EEPROM.h>
 #include <SoftwareSerial.h>
 #include <Wire.h>
+#include <WiFiManager.h>
 
 #include "config.h"
 #if __has_include("secrets.h")
@@ -15,6 +16,15 @@
 // CI / first build: placeholders only. The device will not connect until secrets.h exists.
 #include "secrets.example.h"
 #define GCA_USING_EXAMPLE_SECRETS 1
+#endif
+#ifndef BACKEND_URL
+#define BACKEND_URL ""
+#endif
+#ifndef DEVICE_CONFIG_KEY
+#define DEVICE_CONFIG_KEY ""
+#endif
+#ifndef DEVICE_IDENTIFIER
+#define DEVICE_IDENTIFIER "GCA-DEMO-0001"
 #endif
 
 #ifndef GCA_PULSE_SENSOR_NONE
@@ -50,7 +60,7 @@ PulseOximeter pox;
 
 FallDetector detector({FALL_THRESHOLD_G, FALL_MIN_REARM_MS, FALL_SETTLE_BAND_G, FALL_SETTLE_MS});
 FallEvent event;
-const FallbackPolicy fallbackPolicy{FALLBACK_AFTER_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1};
+FallbackPolicy fallbackPolicy{FALLBACK_AFTER_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1};
 
 // ── State ────────────────────────────────────────────────────────────────
 bool imuOk = false;
@@ -76,7 +86,7 @@ const uint32_t EEPROM_MAGIC = 0x47434131;  // "GCA1"
 uint32_t lastSeq = 0;
 
 void loadSeq() {
-  EEPROM.begin(16);
+  EEPROM.begin(512);
   uint32_t magic = 0;
   EEPROM.get(0, magic);
   if (magic == EEPROM_MAGIC) EEPROM.get(4, lastSeq);
@@ -89,26 +99,120 @@ void saveSeq() {
   EEPROM.commit();
 }
 
+// ── Remote config (set on the website, pulled from the backend; stored after the seq) ──
+const uint32_t CFG_MAGIC = 0x47434643;  // "GCFC"
+const int CFG_ADDR = 32;                 // bytes 0..7 hold the event seq; never overlap it
+struct RemoteCfg {
+  uint32_t magic;
+  int32_t version;      // backend deviceConfigVersion last applied (0 = never)
+  char number[20];      // "" = use FALLBACK_SMS_NUMBER from secrets.h
+  char message[132];    // "" = built-in message
+  char backendUrl[96];  // "" = BACKEND_URL from secrets.h
+  char deviceId[32];    // "" = DEVICE_IDENTIFIER from secrets.h
+};
+RemoteCfg cfg;
+uint32_t lastConfigPullMs = 0;
+bool configPulledOnce = false;
+
+void loadCfg() {
+  EEPROM.get(CFG_ADDR, cfg);
+  if (cfg.magic != CFG_MAGIC) {
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.magic = CFG_MAGIC;
+  }
+  cfg.number[sizeof(cfg.number) - 1] = 0;
+  cfg.message[sizeof(cfg.message) - 1] = 0;
+  cfg.backendUrl[sizeof(cfg.backendUrl) - 1] = 0;
+  cfg.deviceId[sizeof(cfg.deviceId) - 1] = 0;
+}
+
+void saveCfg() {  // only called when something actually changed (flash wear)
+  EEPROM.put(CFG_ADDR, cfg);
+  EEPROM.commit();
+}
+
+const char* activeNumber() { return cfg.number[0] ? cfg.number : FALLBACK_SMS_NUMBER; }
+const char* activeBackend() { return cfg.backendUrl[0] ? cfg.backendUrl : BACKEND_URL; }
+const char* activeDeviceId() { return cfg.deviceId[0] ? cfg.deviceId : DEVICE_IDENTIFIER; }
+
+// E.164: "+" then 8-15 digits.
+bool validNumber(const String& n) {
+  if (n.length() < 9 || n.length() > 16 || n[0] != '+') return false;
+  for (unsigned i = 1; i < n.length(); ++i)
+    if (!isdigit((unsigned char)n[i])) return false;
+  return true;
+}
+
+// Keep only printable ASCII that cannot break AT+CMGS (no quotes, Ctrl-Z, ESC).
+String cleanMessage(const String& m) {
+  String out;
+  for (unsigned i = 0; i < m.length() && out.length() < sizeof(cfg.message) - 1; ++i) {
+    const char c = m[i];
+    if (c >= 32 && c < 127 && c != '"') out += c;
+  }
+  out.trim();
+  return out;
+}
+
+// ── I2C bus recovery + scan (a sensor caught mid-transfer by a reset can hold SDA low) ──
+uint8_t imuAddr = IMU_I2C_ADDR;
+
+void i2cRecover() {
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  pinMode(PIN_I2C_SCL, OUTPUT);
+  for (int i = 0; i < 9; ++i) {
+    digitalWrite(PIN_I2C_SCL, LOW);
+    delayMicroseconds(5);
+    digitalWrite(PIN_I2C_SCL, HIGH);
+    delayMicroseconds(5);
+  }
+  // STOP: SDA low -> high while SCL high
+  pinMode(PIN_I2C_SDA, OUTPUT);
+  digitalWrite(PIN_I2C_SDA, LOW);
+  delayMicroseconds(5);
+  digitalWrite(PIN_I2C_SCL, HIGH);
+  delayMicroseconds(5);
+  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  Wire.setClock(100000);
+}
+
+void i2cScan() {
+  Serial.print(F("[i2c] devices:"));
+  int n = 0;
+  for (uint8_t a = 1; a < 127; ++a) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf(" 0x%02X", a);
+      ++n;
+    }
+  }
+  Serial.println(n ? "" : " none (check sensor power/GND and SDA=D2 SCL=D1)");
+}
+
 // ── IMU (raw registers; works for MPU6500 and MPU6050) ───────────────────
 bool imuWrite(uint8_t reg, uint8_t value) {
-  Wire.beginTransmission(IMU_I2C_ADDR);
+  Wire.beginTransmission(imuAddr);
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
 }
 
 int imuRead(uint8_t reg, uint8_t* buf, uint8_t len) {
-  Wire.beginTransmission(IMU_I2C_ADDR);
+  Wire.beginTransmission(imuAddr);
   Wire.write(reg);
   if (Wire.endTransmission(false) != 0) return -1;
-  if (Wire.requestFrom((int)IMU_I2C_ADDR, (int)len) != len) return -1;
+  if (Wire.requestFrom((int)imuAddr, (int)len) != len) return -1;
   for (uint8_t i = 0; i < len; ++i) buf[i] = Wire.read();
   return len;
 }
 
 bool initImu() {
   uint8_t who = 0;
+  imuAddr = IMU_I2C_ADDR;
+  if (imuRead(0x75, &who, 1) != 1) imuAddr = 0x69;  // AD0 pulled high / floating
   if (imuRead(0x75, &who, 1) != 1) {
+    imuAddr = IMU_I2C_ADDR;
     Serial.println(F("[imu] not responding on I2C"));
     return false;
   }
@@ -133,12 +237,67 @@ bool readAccel(int16_t& ax, int16_t& ay, int16_t& az) {
 }
 
 // ── Wi-Fi (non-blocking) ─────────────────────────────────────────────────
+WiFiManager wm;
+WiFiManagerParameter pBackend("backend", "Backend URL (http://ip:4000)", "", 95);
+WiFiManagerParameter pDevice("device", "Device ID", "", 31);
+bool portalActive = false;
+bool everConnected = false;
+bool autoPortalTried = false;
+
+void onPortalSave() {
+  bool changed = false;
+  if (strcmp(pBackend.getValue(), cfg.backendUrl) != 0) {
+    strncpy(cfg.backendUrl, pBackend.getValue(), sizeof(cfg.backendUrl) - 1);
+    changed = true;
+  }
+  if (strcmp(pDevice.getValue(), cfg.deviceId) != 0) {
+    strncpy(cfg.deviceId, pDevice.getValue(), sizeof(cfg.deviceId) - 1);
+    changed = true;
+  }
+  if (changed) {
+    saveCfg();
+    configPulledOnce = false;  // pull from the (new) backend right away
+  }
+  Serial.println(F("[portal] settings saved"));
+}
+
+void startPortal() {
+  if (portalActive) return;
+  pBackend.setValue(activeBackend(), 95);
+  pDevice.setValue(activeDeviceId(), 31);
+  portalActive = true;
+  wm.startConfigPortal(PORTAL_AP_NAME);  // non-blocking (see setup)
+  Serial.printf("[portal] open: join Wi-Fi \"%s\" on your phone, then open 192.168.4.1\n", PORTAL_AP_NAME);
+}
+
+void servicePortal() {
+  if (!portalActive) return;
+  wm.process();
+  if (!wm.getConfigPortalActive()) {
+    portalActive = false;
+    WiFi.mode(WIFI_STA);
+    Serial.println(F("[portal] closed"));
+  }
+}
+
 void maintainWifi(uint32_t now) {
-  if (WiFi.status() == WL_CONNECTED) return;
+  if (portalActive) return;
+  if (WiFi.status() == WL_CONNECTED) {
+    everConnected = true;
+    return;
+  }
+  if (!everConnected && !autoPortalTried && now >= PORTAL_AUTO_AFTER_MS) {
+    autoPortalTried = true;
+    Serial.println(F("[wifi] never connected since boot - opening setup portal"));
+    startPortal();
+    return;
+  }
   if (now - lastWifiAttemptMs < WIFI_RETRY_INTERVAL_MS && lastWifiAttemptMs != 0) return;
   lastWifiAttemptMs = now;
   Serial.println(F("[wifi] connecting..."));
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // returns immediately; status polled later
+  // Use credentials saved by the setup portal; the compiled-in ones only when none are stored.
+  if (WiFi.SSID().length() > 0) WiFi.begin();
+  else WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // returns immediately; status polled later
 }
 
 // ── Vitals ───────────────────────────────────────────────────────────────
@@ -209,6 +368,66 @@ void serviceUpload(uint32_t now) {
   }
 }
 
+// ── Remote config pull ───────────────────────────────────────────────────
+void serviceConfigPull(uint32_t now) {
+  if (portalActive || WiFi.status() != WL_CONNECTED) return;
+  if (!activeBackend()[0] || !DEVICE_CONFIG_KEY[0]) return;
+  if (configPulledOnce && now - lastConfigPullMs < CONFIG_PULL_INTERVAL_MS) return;
+  if (event.active) return;  // never delay a fall upload with a config request
+  lastConfigPullMs = now;
+  configPulledOnce = true;
+
+  const String url = String(activeBackend()) + "/api/v1/device-config/" + activeDeviceId();
+  if (!url.startsWith("http://")) {
+    Serial.println(F("[cfg] backend URL must start with http://"));
+    return;
+  }
+  WiFiClient client;
+  HTTPClient http;
+  http.setTimeout(1500);
+  if (!http.begin(client, url)) return;
+  http.addHeader("X-Device-Key", DEVICE_CONFIG_KEY);
+  const int code = http.GET();
+  String body = code == 200 ? http.getString() : String();
+  http.end();
+  if (code != 200) {
+    Serial.printf("[cfg] pull failed HTTP %d (keeping current config)\n", code);
+    return;
+  }
+  long version = -1;
+  String number, message;
+  int start = 0;
+  while (start < (int)body.length()) {
+    int end = body.indexOf('\n', start);
+    if (end < 0) end = body.length();
+    const String line = body.substring(start, end);
+    if (line.startsWith("v=")) version = line.substring(2).toInt();
+    else if (line.startsWith("number=")) number = line.substring(7);
+    else if (line.startsWith("message=")) message = line.substring(8);
+    start = end + 1;
+  }
+  number.trim();
+  if (version < 0) return;
+  if (version == cfg.version) {
+    Serial.printf("[cfg] up to date (v%ld)\n", version);
+    return;
+  }
+  if (number.length() && !validNumber(number)) {
+    Serial.println(F("[cfg] ignoring invalid number from backend"));
+    number = "";
+  }
+  strncpy(cfg.number, number.c_str(), sizeof(cfg.number) - 1);
+  cfg.number[sizeof(cfg.number) - 1] = 0;
+  const String clean = cleanMessage(message);
+  strncpy(cfg.message, clean.c_str(), sizeof(cfg.message) - 1);
+  cfg.message[sizeof(cfg.message) - 1] = 0;
+  cfg.version = version;
+  saveCfg();
+  fallbackPolicy.smsConfigured = activeNumber()[0] != 0;
+  Serial.printf("[cfg] applied v%ld from website (number %s, message %s)\n", version, cfg.number[0] ? "set" : "default",
+                cfg.message[0] ? "custom" : "default");
+}
+
 // ── Fall handling, buzzer, button ────────────────────────────────────────
 void startFallEvent(uint32_t now) {
   lastSeq++;
@@ -227,6 +446,11 @@ void serviceButton(uint32_t now) {
   if (reading != buttonLastRead) {
     buttonLastRead = reading;
     buttonChangedMs = now;
+  }
+  // Long hold (buzzer silent) opens the Wi-Fi setup portal. Never a hold-at-boot: D3 is GPIO0.
+  if (buttonStable == LOW && !buzzerOn && !portalActive && now - buttonChangedMs >= PORTAL_HOLD_MS) {
+    buttonChangedMs = now;  // one trigger per hold
+    startPortal();
   }
   if (now - buttonChangedMs >= BUTTON_DEBOUNCE_MS && reading != buttonStable) {
     buttonStable = reading;
@@ -262,11 +486,12 @@ void serviceFallback(uint32_t now) {
     char body[160];
     snprintf(body, sizeof(body), "GCA ALERT: possible fall detected by the wearable (event %lu). The app could not be reached. Please check immediately.",
              (unsigned long)event.seq);
-    if (sms.begin(FALLBACK_SMS_NUMBER, body, now)) {
+    if (cfg.message[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.message, (unsigned long)event.seq);
+    if (sms.begin(activeNumber(), body, now)) {
       event.smsAttempts++;
       event.fallback = FALLBACK_SENDING;
       Serial.printf("[gsm] normal path unconfirmed after %lus; sending fallback SMS (config v%d)\n", (unsigned long)(FALLBACK_AFTER_MS / 1000),
-                    FALLBACK_CONFIG_VERSION);
+                    cfg.version > 0 ? (int)cfg.version : FALLBACK_CONFIG_VERSION);
     }
   }
 
@@ -291,10 +516,12 @@ void setup() {
   simSerial.begin(SIM_BAUD);
 
   loadSeq();
+  loadCfg();
+  fallbackPolicy.smsConfigured = activeNumber()[0] != 0;
   Serial.printf("[gca] last event seq %lu, SMS fallback %s\n", (unsigned long)lastSeq, fallbackPolicy.smsConfigured ? "configured" : "DISABLED");
 
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setClock(100000);
+  i2cRecover();
+  i2cScan();
   imuOk = initImu();
   lastImuInitAttemptMs = millis();
   if (!imuOk) Serial.println(F("[imu] FALL DETECTION UNAVAILABLE - will retry every 30 s"));
@@ -309,6 +536,13 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  wm.setConfigPortalBlocking(false);  // fall detection and GSM fallback keep running
+  wm.setConfigPortalTimeout(PORTAL_TIMEOUT_S);
+  wm.setSaveConfigCallback(onPortalSave);
+  wm.setSaveParamsCallback(onPortalSave);
+  wm.addParameter(&pBackend);
+  wm.addParameter(&pDevice);
+  Serial.printf("[cfg] device %s, backend %s, config v%ld\n", activeDeviceId(), activeBackend()[0] ? "set" : "not set", (long)cfg.version);
   maintainWifi(millis());
 }
 
@@ -332,15 +566,26 @@ void loop() {
       imuOk = false;
       Serial.println(F("[imu] read failed - fall detection unavailable"));
     }
-  } else if (!imuOk && now - lastImuInitAttemptMs >= 30000UL) {
+  } else if ((!imuOk || !poxOk) && now - lastImuInitAttemptMs >= 30000UL) {
     lastImuInitAttemptMs = now;
-    imuOk = initImu();
+    i2cRecover();
+    i2cScan();
+    if (!imuOk) imuOk = initImu();
+#ifndef GCA_PULSE_SENSOR_NONE
+    if (!poxOk) {
+      poxOk = pox.begin();
+      if (poxOk) pox.setIRLedCurrent(POX_IR_LED_CURRENT);
+      Serial.println(poxOk ? F("[pox] MAX30100 ok (recovered)") : F("[pox] MAX30100 still not found"));
+    }
+#endif
   }
 
   serviceButton(now);
   serviceBuzzer(now);
+  servicePortal();
   maintainWifi(now);
   serviceUpload(now);
+  serviceConfigPull(now);
   serviceFallback(now);
 
   if (now - lastStatusMs >= STATUS_PRINT_INTERVAL_MS) {
