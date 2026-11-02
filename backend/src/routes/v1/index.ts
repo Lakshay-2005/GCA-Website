@@ -17,6 +17,7 @@ import auditRoutes from "./audit.routes";
 import adminRoutes from "./admin.routes";
 import remindersRoutes from "./reminders.routes";
 import webhooksRoutes from "./webhooks.routes";
+import { EmergencySettingsController } from "../../controllers/emergencySettings.controller";
 
 const router = Router();
 
@@ -30,6 +31,9 @@ router.get("/health/ready", async (_req, res) => {
     res.status(503).json({ success: false, error: { code: "SERVICE_UNAVAILABLE", message: "Database unavailable." } });
   }
 });
+
+// Wearable config pull (shared device key, plain text). No user session.
+router.get("/device-config/:deviceIdentifier", EmergencySettingsController.deviceConfig);
 
 router.use("/auth", authRoutes);
 router.use("/users", usersRoutes);

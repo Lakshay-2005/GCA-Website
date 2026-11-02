@@ -1,6 +1,7 @@
 import { Prisma, type Alert, type AlertSeverity, type AlertStatus, type AlertType, type EmergencyTriggerSource } from "@prisma/client";
 import { prisma } from "../db/prisma";
 import { env } from "../config/env";
+import { escalationTimeoutsMs } from "./emergencySettings.service";
 import { AppError } from "../errors/AppError";
 import { logger } from "../utils/logger";
 import { assertElderAccess, hasConsent, type ElderAccess } from "./access.service";
@@ -209,8 +210,9 @@ export const AlertService = {
     const notifiedAt = new Date();
     const caregivers = await activeCaregivers(alert.elderId);
     const autoEscalates = escalatesAutomatically(alert.severity);
+    const { caregiverAckMs } = await escalationTimeoutsMs(alert.elderId);
     // With no caregiver to wait for, an emergency becomes due for escalation immediately.
-    const ackDeadlineAt = autoEscalates ? (caregivers.length ? ackDeadlineFrom(notifiedAt, env.CAREGIVER_ACK_TIMEOUT_MS) : notifiedAt) : null;
+    const ackDeadlineAt = autoEscalates ? (caregivers.length ? ackDeadlineFrom(notifiedAt, caregiverAckMs) : notifiedAt) : null;
 
     const claim = await prisma.alert.updateMany({
       where: { id: alertId, status: { in: [...ALLOWED_FROM.notify] } },
@@ -222,7 +224,7 @@ export const AlertService = {
       alertId,
       "CAREGIVER_NOTIFICATION_STARTED",
       caregivers.length
-        ? `Notifying ${caregivers.length} caregiver(s).${ackDeadlineAt ? ` Acknowledgement required within ${Math.round(env.CAREGIVER_ACK_TIMEOUT_MS / 1000)} seconds.` : ""}`
+        ? `Notifying ${caregivers.length} caregiver(s).${ackDeadlineAt ? ` Acknowledgement required within ${Math.round(caregiverAckMs / 1000)} seconds.` : ""}`
         : "No active caregiver is linked to this elder.",
       { metadata: { caregiverNotifiedAt: notifiedAt.toISOString(), ackDeadlineAt: ackDeadlineAt?.toISOString() ?? null }, at: notifiedAt },
     );
@@ -285,7 +287,9 @@ export const AlertService = {
    */
   async escalateToTrustedContacts(alertId: string, opts: { reason: "TIMEOUT" | "MANUAL"; now?: Date; actorUserId?: string }) {
     const now = opts.now ?? new Date();
-    const tcDeadline = new Date(now.getTime() + env.TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS);
+    const elderRef = await prisma.alert.findUnique({ where: { id: alertId }, select: { elderId: true } });
+    const { trustedContactMs } = elderRef ? await escalationTimeoutsMs(elderRef.elderId) : { trustedContactMs: env.TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS };
+    const tcDeadline = new Date(now.getTime() + trustedContactMs);
     const escalationData = {
       currentEscalationTier: "TIER_3_TRUSTED_CONTACT" as const,
       trustedContactNotifiedAt: now,

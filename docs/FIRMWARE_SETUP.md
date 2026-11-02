@@ -125,3 +125,9 @@ Steps:
 - A MAX30102 isn't supported yet (`nodemcuv2_no_pulse` reports vitals as unavailable).
 - ThingSpeak acceptance is used as "the normal path is working". If ThingSpeak works but the backend is down, no SMS fallback is sent; the backend catches up from feed history when it is back.
 - These failures defeat every path: no power, a broken IMU, no GSM coverage or credit, or Wi‑Fi and GSM both down. GCA never contacts emergency services.
+
+## 9. Wi-Fi setup portal and website-managed config (firmware ≥ 0.3.0)
+- **Change Wi-Fi without reflashing:** with the buzzer silent, hold the button for **5 s**. If the board has never connected 2 minutes after boot, the portal also opens by itself. On your phone, join the Wi-Fi network **`GCA-Setup`** and open `192.168.4.1`. Pick the new network and enter its password. You can also set the **Backend URL** (`http://<laptop-ip>:4000`) and the **Device ID** there. The portal closes after 5 minutes. Fall detection and the GSM fallback keep running while it is open. Don't hold the button while powering on, because D3 is GPIO0.
+- **Backup SMS number and text from the website:** as the caregiver or an admin, open **Elder → Profile → Emergency settings**. The wearable pulls `GET /api/v1/device-config/<device-id>` every 5 minutes, sending the `X-Device-Key` header, which must equal `DEVICE_CONFIG_KEY` in `backend/.env` and in `secrets.h`. It writes the config to flash only when the version changes, and keeps its last config (or the `secrets.h` values) when the backend can't be reached.
+- The same card sets the caregiver and trusted-contact response windows, and the SMS wording for each (placeholders `{elder}`, `{event}`, `{ref}`). With Exotel, India's DLT rules require custom text to match a registered template.
+- The wearable must be able to reach the backend URL. For a local demo, the laptop running the backend must be on the same Wi-Fi as the wearable.

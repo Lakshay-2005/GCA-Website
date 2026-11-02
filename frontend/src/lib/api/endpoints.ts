@@ -26,6 +26,7 @@ import type {
   ReportType,
   SystemConfiguration,
   SystemHealth,
+  EmergencySettings,
   TrustedContactDashboardEntry,
   TrustedContactView,
   VoiceProcessResult,
@@ -60,6 +61,9 @@ export const ElderApi = {
   getAccessPolicy: (elderId: string) => apiClient.get<ConsentEntry[]>(`/elders/${elderId}/access`),
   updateAccessPolicy: (elderId: string, granteeUserId: string, updates: { category: string; isGranted: boolean }[]) =>
     apiClient.patch(`/elders/${elderId}/access`, { granteeUserId, updates }),
+  getEmergencySettings: (elderId: string) => apiClient.get<EmergencySettings>(`/elders/${elderId}/emergency-settings`),
+  updateEmergencySettings: (elderId: string, input: Partial<Omit<EmergencySettings, "defaults" | "deviceConfigVersion">>) =>
+    apiClient.put<EmergencySettings>(`/elders/${elderId}/emergency-settings`, input),
   contactCaregiver: (elderId: string, message?: string) => apiClient.post<{ notified: number }>(`/elders/${elderId}/contact-caregiver`, { message }),
 };
 

@@ -162,6 +162,12 @@ export const DeliveryService = {
       alertType: delivery.alert?.type ?? "SYSTEM",
       elderName: delivery.alert?.elder.user.name ?? "",
       reference: delivery.alertId ?? delivery.id,
+      customTemplate:
+        delivery.purpose === "CAREGIVER_ALERT"
+          ? delivery.alert?.elder.caregiverSmsTemplate
+          : delivery.purpose === "TRUSTED_CONTACT_ESCALATION"
+            ? delivery.alert?.elder.trustedContactSmsTemplate
+            : null,
     });
 
     let result;

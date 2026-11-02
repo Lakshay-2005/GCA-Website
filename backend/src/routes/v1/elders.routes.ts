@@ -12,6 +12,8 @@ import { historyQuerySchema } from "../../validators/telemetry.schema";
 import { createMedicationSchema } from "../../validators/medication.schema";
 import { createReminderSchema, generateReportSchema, listReportsQuerySchema } from "../../validators/report.schema";
 import { ReminderController } from "../../controllers/reminder.controller";
+import { EmergencySettingsController } from "../../controllers/emergencySettings.controller";
+import { emergencySettingsSchema } from "../../validators/elder.schema";
 import { sensitiveMutationRateLimiter } from "../../middleware/rateLimit.middleware";
 
 const router = Router();
@@ -36,6 +38,12 @@ router.post(
 router.get("/:elderId/access", validate({ params: elderIdParamSchema }), ElderController.getAccessPolicy);
 router.patch("/:elderId/access", validate({ params: elderIdParamSchema, body: updateAccessPolicySchema }), ElderController.updateAccessPolicy);
 
+router.get("/:elderId/emergency-settings", validate({ params: elderIdParamSchema }), EmergencySettingsController.get);
+router.put(
+  "/:elderId/emergency-settings",
+  validate({ params: elderIdParamSchema, body: emergencySettingsSchema }),
+  EmergencySettingsController.update,
+);
 router.get("/:elderId/emergency", validate({ params: elderIdParamSchema }), EmergencyController.getActive);
 
 router.get("/:elderId/medications", validate({ params: elderIdParamSchema }), MedicationController.list);

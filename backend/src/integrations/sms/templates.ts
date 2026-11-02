@@ -25,9 +25,20 @@ function safeName(name: string): string {
   return first.replace(/[^\p{L} .'-]/gu, "").slice(0, 30) || "your elder";
 }
 
-export function renderSms(purpose: SmsPurpose, input: { alertType: AlertType; elderName: string; reference: string }): string {
+export function renderSms(
+  purpose: SmsPurpose,
+  input: { alertType: AlertType; elderName: string; reference: string; customTemplate?: string | null },
+): string {
   const label = EVENT_LABEL[input.alertType];
   const ref = input.reference.slice(0, 8).toUpperCase();
+  // Caregiver-edited text (Emergency settings). With Exotel/DLT it must match a registered template.
+  if (input.customTemplate?.trim()) {
+    return input.customTemplate
+      .replace(/\{elder\}/g, safeName(input.elderName))
+      .replace(/\{event\}/g, label)
+      .replace(/\{ref\}/g, ref)
+      .slice(0, 480);
+  }
   if (purpose === "CAREGIVER_ALERT") {
     return `GCA ALERT: ${label} for ${safeName(input.elderName)}. Open the GCA app now to acknowledge. Ref ${ref}`;
   }

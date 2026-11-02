@@ -58,5 +58,16 @@
 #define SIM_PROMPT_TIMEOUT_MS 10000
 #define SIM_SEND_TIMEOUT_MS 60000
 
+// ── Wi-Fi setup portal and remote config ─────────────────────────────────
+// Hold the button for this long (while the buzzer is silent) to open the
+// "GCA-Setup" Wi-Fi portal. Fall detection keeps running while it is open.
+#define PORTAL_HOLD_MS 5000UL
+#define PORTAL_TIMEOUT_S 300
+#define PORTAL_AP_NAME "GCA-Setup"
+// Also open the portal automatically if Wi-Fi has never connected this long after boot.
+#define PORTAL_AUTO_AFTER_MS 120000UL
+// How often the wearable pulls its SMS number / message from the backend.
+#define CONFIG_PULL_INTERVAL_MS 300000UL
+
 // ── Diagnostics ──────────────────────────────────────────────────────────
 #define STATUS_PRINT_INTERVAL_MS 2000UL
