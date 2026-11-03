@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Cpu, Link as LinkIcon, Plus, Unlink } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
+import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { AdminApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
 import { AsyncView } from "@/components/ui/AsyncView";
@@ -34,6 +35,7 @@ const POLL_LABEL: Record<string, string> = {
  */
 export default function AdminDevicesPage() {
   const devices = useFetch<AdminDeviceView[]>(() => AdminApi.deviceInfrastructure(), []);
+  useLiveDevice(devices.reload);
   const elders = useFetch<AdminElderView[]>(() => AdminApi.elders(), []);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<AdminDeviceView | null>(null);

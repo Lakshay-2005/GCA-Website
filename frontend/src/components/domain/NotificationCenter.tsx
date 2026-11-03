@@ -14,21 +14,33 @@ import type { AppNotification } from "@/types/api";
  * In-app notification center (docs/13 §35, docs/14 §22).
  * Reading a notification is distinct from acknowledging its underlying alert.
  */
-export function NotificationCenter({ alertHrefPrefix }: { alertHrefPrefix: string }) {
+/** `alertPath` is where a click on an alert notification goes; ":id" is replaced by the alert id. Omit it for roles without an alert page. */
+export function NotificationCenter({ alertPath }: { alertPath?: string }) {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const { data, isLoading, error, reload } = useFetch<AppNotification[]>(() => NotificationApi.list({ page, limit: 20 }), [page]);
 
   useRealtimeEvent("notification.created", useCallback(() => reload(), [reload]));
 
-  async function handleClick(notification: AppNotification) {
-    if (!notification.isRead) await NotificationApi.markRead(notification.id);
-    if (notification.alertId) router.push(`${alertHrefPrefix}/${notification.alertId}`);
-    reload();
+  const [readIds, setReadIds] = useState<Set<string>>(new Set());
+  const [allRead, setAllRead] = useState(false);
+
+  // Optimistic: navigate / mark read immediately, sync with the server in the background.
+  function handleClick(notification: AppNotification) {
+    if (!notification.isRead) {
+      setReadIds((prev) => new Set(prev).add(notification.id));
+      NotificationApi.markRead(notification.id).catch(() => undefined);
+    }
+    if (notification.alertId && alertPath) router.push(alertPath.replace(":id", notification.alertId));
   }
 
   async function markAllRead() {
-    await NotificationApi.markAllRead();
+    setAllRead(true);
+    try {
+      await NotificationApi.markAllRead();
+    } catch {
+      setAllRead(false);
+    }
     reload();
   }
 
@@ -53,7 +65,11 @@ export function NotificationCenter({ alertHrefPrefix }: { alertHrefPrefix: strin
         {(items) => (
           <div className="flex flex-col gap-2">
             {items.map((n) => (
-              <NotificationItem key={n.id} notification={n} onClick={() => handleClick(n)} />
+              <NotificationItem
+                key={n.id}
+                notification={allRead || readIds.has(n.id) ? { ...n, isRead: true } : n}
+                onClick={() => handleClick(n)}
+              />
             ))}
           </div>
         )}

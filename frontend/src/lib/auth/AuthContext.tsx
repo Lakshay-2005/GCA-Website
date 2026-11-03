@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useRouter } from "next/navigation";
 import { tokenStore } from "./tokenStore";
 import { AuthApi } from "../api/endpoints";
-import { tryRefresh } from "../api/client";
+import { takeRefreshedUser, tryRefresh } from "../api/client";
 import { disconnectSocket } from "../realtime/socket";
 import type { PublicUser, UserRole } from "@/types/api";
 
@@ -37,6 +37,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!tokenStore.getAccessToken() && !(tokenStore.getRefreshToken() && (await tryRefresh()))) {
       tokenStore.clear();
       setUser(null);
+      setIsLoading(false);
+      return;
+    }
+    const restored = takeRefreshedUser();
+    if (restored) {
+      setUser(restored);
       setIsLoading(false);
       return;
     }

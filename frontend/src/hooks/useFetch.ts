@@ -21,12 +21,21 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>, deps: unknown[]
 
   const hasData = useRef(false);
 
+  // A different resource (new deps, not a plain reload) starts again from the loading state.
+  // Declared before the fetch effect so it runs first.
+  useEffect(() => {
+    hasData.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
   useEffect(() => {
     let cancelled = false;
     // Background refreshes (e.g. realtime-triggered reloads) keep showing the current data
     // instead of flashing a skeleton; only the first load shows the loading state.
-    if (!hasData.current) setIsLoading(true);
-    setError(null);
+    if (!hasData.current) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     fetcherRef
       .current()
@@ -34,10 +43,13 @@ export function useFetch<T>(fetcher: () => Promise<{ data: T }>, deps: unknown[]
         if (!cancelled) {
           hasData.current = true;
           setData(res.data);
+          setError(null);
         }
       })
       .catch((err) => {
         if (cancelled) return;
+        // A failed background refresh keeps the data already on screen; the next refresh retries.
+        if (hasData.current) return;
         const message = err instanceof ApiClientError ? err.message : "The connection may be unavailable.";
         setError(message);
       })
