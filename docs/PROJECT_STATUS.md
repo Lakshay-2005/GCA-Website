@@ -33,7 +33,7 @@ This page records what has been done to connect the physical prototype to the we
 |---|---|---|---|
 | 1 | **The sensors are not detected** (the I²C scan finds no devices). They worked once, so this is most likely a loose power, GND, SDA or SCL connection to the sensor modules | You / a lab partner | Re-seat or re-solder the 4 wires (VCC→3V3, GND→G, SDA→D2, SCL→D1). The serial log shows `[i2c] devices: 0x57 0x68` when they are fixed |
 | 2 | **Deploy the website** (frontend, backend) | Next step | See §3 |
-| 3 | **HTTPS in the firmware config pull**: the firmware only accepts `http://` backend URLs today. A hosted backend is HTTPS-only | Code (small) | Use `BearSSL::WiFiClientSecure` for `https://` URLs |
+| 3 | ~~**HTTPS in the firmware config pull**~~ Done in 0.4.0 (BearSSL). Board pulls from https://geriatric-care-backend.onrender.com | Done | |
 | 4 | Real SMS from the website (Exotel + India DLT template approval) | You (account) | Simulated until then. The SIM900A on the board can already send a real backup SMS |
 | 5 | SIM900A test: SIM with credit, no PIN, antenna, a supply rated for 2 A peaks | You | [FIRMWARE_SETUP.md §7](FIRMWARE_SETUP.md#7-physical-acceptance-checklist) |
 | 6 | Physical acceptance checklist (tap test, buzzer, button, Wi-Fi drop, escalation timing) | You + board | [FIRMWARE_SETUP.md §7](FIRMWARE_SETUP.md#7-physical-acceptance-checklist) |
