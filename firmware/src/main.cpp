@@ -642,7 +642,7 @@ void setup() {
   Serial.begin(115200);
   delay(50);
   Serial.printf("\n[gca] firmware %s, reset reason: %s\n", GCA_FW_VERSION, ESP.getResetReason().c_str());
-  if (ESP.getResetInfoPtr()->reason == REASON_WDT_RST || ESP.getResetInfoPtr()->reason == REASON_EXT_SYS_RST)
+  if (ESP.getResetInfoPtr()->reason == REASON_WDT_RST)
     Serial.println(F("[gca] last reset looks like a power dip: run on the battery pack, the SIM900A needs up to 2 A"));
 #ifdef GCA_USING_EXAMPLE_SECRETS
   Serial.println(F("[gca] WARNING: include/secrets.h missing - using placeholders, uploads will fail"));
