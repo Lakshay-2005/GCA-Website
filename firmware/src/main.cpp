@@ -59,9 +59,9 @@ Sim900Sms sms(simStream, {SIM_CMD_TIMEOUT_MS, SIM_PROMPT_TIMEOUT_MS, SIM_SEND_TI
 PulseOximeter pox;
 #endif
 
-FallDetector detector({FALL_THRESHOLD_G, FALL_MIN_REARM_MS, FALL_SETTLE_BAND_G, FALL_SETTLE_MS});
+FallDetector detector({FALL_THRESHOLD_G, FALL_MIN_REARM_MS, FALL_SETTLE_BAND_G, FALL_SETTLE_MS, FALL_MIN_ABOVE_MS});
 FallEvent event;
-FallbackPolicy fallbackPolicy{FALLBACK_AFTER_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1};
+SmsPolicy smsPolicy{CAREGIVER_WINDOW_DEFAULT_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1, false};
 
 // ── State ────────────────────────────────────────────────────────────────
 bool imuOk = false;
@@ -101,7 +101,7 @@ void saveSeq() {
 }
 
 // ── Remote config (set on the website, pulled from the backend; stored after the seq) ──
-const uint32_t CFG_MAGIC = 0x47434643;  // "GCFC"
+const uint32_t CFG_MAGIC = 0x47434632;  // "GCF2" (layout with trusted-contact fields)
 const int CFG_ADDR = 32;                 // bytes 0..7 hold the event seq; never overlap it
 struct RemoteCfg {
   uint32_t magic;
@@ -110,6 +110,9 @@ struct RemoteCfg {
   char message[132];    // "" = built-in message
   char backendUrl[96];  // "" = BACKEND_URL from secrets.h
   char deviceId[32];    // "" = DEVICE_IDENTIFIER from secrets.h
+  char contactNumber[20];    // trusted-contact SMS number ("" = no trusted-contact SMS)
+  char contactMessage[132];  // "" = built-in escalation text
+  int32_t windowSec;         // caregiver acknowledgement window (0 = default)
 };
 RemoteCfg cfg;
 uint32_t lastConfigPullMs = 0;
@@ -126,6 +129,8 @@ void loadCfg() {
   cfg.message[sizeof(cfg.message) - 1] = 0;
   cfg.backendUrl[sizeof(cfg.backendUrl) - 1] = 0;
   cfg.deviceId[sizeof(cfg.deviceId) - 1] = 0;
+  cfg.contactNumber[sizeof(cfg.contactNumber) - 1] = 0;
+  cfg.contactMessage[sizeof(cfg.contactMessage) - 1] = 0;
   // Firmware <= 0.3.0 stored a plain-http LAN URL from the portal. Once the build points at an
   // https backend, drop that stale override so the device follows secrets.h.
   if (strncmp(cfg.backendUrl, "http://", 7) == 0 && strncmp(BACKEND_URL, "https://", 8) == 0) {
@@ -143,6 +148,12 @@ void saveCfg() {  // only called when something actually changed (flash wear)
 const char* activeNumber() { return cfg.number[0] ? cfg.number : FALLBACK_SMS_NUMBER; }
 const char* activeBackend() { return cfg.backendUrl[0] ? cfg.backendUrl : BACKEND_URL; }
 const char* activeDeviceId() { return cfg.deviceId[0] ? cfg.deviceId : DEVICE_IDENTIFIER; }
+
+void applySmsPolicy() {
+  smsPolicy.caregiverConfigured = activeNumber()[0] != 0;
+  smsPolicy.contactConfigured = cfg.contactNumber[0] != 0;
+  smsPolicy.contactAfterMs = cfg.windowSec >= 15 && cfg.windowSec <= 3600 ? (uint32_t)cfg.windowSec * 1000UL : CAREGIVER_WINDOW_DEFAULT_MS;
+}
 
 // E.164: "+" then 8-15 digits.
 bool validNumber(const String& n) {
@@ -246,8 +257,11 @@ bool initImu() {
     Serial.printf("[imu] unexpected WHO_AM_I 0x%02X\n", who);
     return false;
   }
-  bool ok = imuWrite(0x6B, 0x01)       // wake, PLL clock
-            && imuWrite(0x1C, IMU_ACCEL_FS_BITS);  // accelerometer full scale
+  bool ok = imuWrite(0x6B, 0x01)                  // wake, PLL clock
+            && imuWrite(0x1C, IMU_ACCEL_FS_BITS)  // accelerometer full scale
+            && imuWrite(0x1A, IMU_DLPF_BITS);     // low-pass (MPU6050: accel + gyro; MPU6500: gyro)
+  // The MPU6500 family has a separate accelerometer low-pass (ACCEL_CONFIG2). It smooths away sharp taps.
+  if (ok && who != 0x68) ok = imuWrite(0x1D, IMU_DLPF_BITS);
   Serial.printf("[imu] WHO_AM_I 0x%02X, init %s, range +-8g\n", who, ok ? "ok" : "FAILED");
   return ok;
 }
@@ -360,7 +374,8 @@ long uploadThingSpeak() {
   if (imuOk || event.active) url += String("&field3=") + (event.active ? "1" : "0");
   url += "&field4=" + String(WiFi.RSSI());
   if (event.active) url += "&field5=" + String(event.seq);
-  url += "&field6=" + String((int)event.fallback);
+  // field6: caregiver SMS status. "Sending" is reported as 0 so the website never shows it as failed.
+  url += "&field6=" + String(event.fallback == FALLBACK_SENDING ? 0 : (int)event.fallback);
   // field7: sensor health bitmask (bit0 IMU, bit1 pulse oximeter) — diagnostics only.
   url += "&field7=" + String((imuOk ? 1 : 0) | (poxOk ? 2 : 0));
 
@@ -394,20 +409,14 @@ void serviceUpload(uint32_t now) {
   }
 }
 
-// ── Remote config pull ───────────────────────────────────────────────────
-void serviceConfigPull(uint32_t now) {
-  if (portalActive || WiFi.status() != WL_CONNECTED) return;
-  if (!activeBackend()[0] || !DEVICE_CONFIG_KEY[0]) return;
-  if (configPulledOnce && now - lastConfigPullMs < CONFIG_PULL_INTERVAL_MS) return;
-  if (event.active) return;  // never delay a fall upload with a config request
-  lastConfigPullMs = now;
-  configPulledOnce = true;
-
-  const String url = String(activeBackend()) + "/api/v1/device-config/" + activeDeviceId();
+// ── Backend requests (config pull, acknowledgement check) ────────────────
+// GET <backend><path> with the device key. Returns the HTTP code (negative on network failure).
+int backendGet(const String& path, String& body) {
+  const String url = String(activeBackend()) + path;
   const bool tls = url.startsWith("https://");
   if (!tls && !url.startsWith("http://")) {
     Serial.println(F("[cfg] backend URL must start with https:// or http://"));
-    return;
+    return -1;
   }
   // TLS without certificate pinning: hosted certificates rotate, and the ESP8266 has no CA store.
   // The link is encrypted; the device key is a low-privilege, read-only credential.
@@ -420,17 +429,31 @@ void serviceConfigPull(uint32_t now) {
   WiFiClient& client = tls ? static_cast<WiFiClient&>(secureClient) : plainClient;
   HTTPClient http;
   http.setTimeout(CONFIG_PULL_TIMEOUT_MS);
-  if (!http.begin(client, url)) return;
+  if (!http.begin(client, url)) return -1;
   http.addHeader("X-Device-Key", DEVICE_CONFIG_KEY);
   const int code = http.GET();
-  String body = code == 200 ? http.getString() : String();
+  body = code == 200 ? http.getString() : String();
   http.end();
+  return code;
+}
+
+void serviceConfigPull(uint32_t now) {
+  if (portalActive || WiFi.status() != WL_CONNECTED) return;
+  if (!activeBackend()[0] || !DEVICE_CONFIG_KEY[0]) return;
+  if (configPulledOnce && now - lastConfigPullMs < CONFIG_PULL_INTERVAL_MS) return;
+  if (event.active) return;  // never delay a fall upload with a config request
+  lastConfigPullMs = now;
+  configPulledOnce = true;
+
+  String body;
+  const int code = backendGet(String("/api/v1/device-config/") + activeDeviceId(), body);
   if (code != 200) {
     Serial.printf("[cfg] pull failed HTTP %d (keeping current config)\n", code);
     return;
   }
   long version = -1;
-  String number, message;
+  String number, message, contact, contactMsg;
+  long windowSec = 0;
   int start = 0;
   while (start < (int)body.length()) {
     int end = body.indexOf('\n', start);
@@ -439,9 +462,13 @@ void serviceConfigPull(uint32_t now) {
     if (line.startsWith("v=")) version = line.substring(2).toInt();
     else if (line.startsWith("number=")) number = line.substring(7);
     else if (line.startsWith("message=")) message = line.substring(8);
+    else if (line.startsWith("contact=")) contact = line.substring(8);
+    else if (line.startsWith("contactmsg=")) contactMsg = line.substring(11);
+    else if (line.startsWith("window=")) windowSec = line.substring(7).toInt();
     start = end + 1;
   }
   number.trim();
+  contact.trim();
   if (version < 0) return;
   if (version == cfg.version) {
     Serial.printf("[cfg] up to date (v%ld)\n", version);
@@ -456,11 +483,18 @@ void serviceConfigPull(uint32_t now) {
   const String clean = cleanMessage(message);
   strncpy(cfg.message, clean.c_str(), sizeof(cfg.message) - 1);
   cfg.message[sizeof(cfg.message) - 1] = 0;
+  if (contact.length() && !validNumber(contact)) contact = "";
+  strncpy(cfg.contactNumber, contact.c_str(), sizeof(cfg.contactNumber) - 1);
+  cfg.contactNumber[sizeof(cfg.contactNumber) - 1] = 0;
+  const String cleanContact = cleanMessage(contactMsg);
+  strncpy(cfg.contactMessage, cleanContact.c_str(), sizeof(cfg.contactMessage) - 1);
+  cfg.contactMessage[sizeof(cfg.contactMessage) - 1] = 0;
+  cfg.windowSec = windowSec;
   cfg.version = version;
   saveCfg();
-  fallbackPolicy.smsConfigured = activeNumber()[0] != 0;
-  Serial.printf("[cfg] applied v%ld from website (number %s, message %s)\n", version, cfg.number[0] ? "set" : "default",
-                cfg.message[0] ? "custom" : "default");
+  applySmsPolicy();
+  Serial.printf("[cfg] applied v%ld from website (caregiver %s, contact %s, window %lus)\n", version, activeNumber()[0] ? "set" : "none",
+                cfg.contactNumber[0] ? "set" : "none", (unsigned long)(smsPolicy.contactAfterMs / 1000));
 }
 
 // ── Fall handling, buzzer, button ────────────────────────────────────────
@@ -491,7 +525,7 @@ void serviceButton(uint32_t now) {
     buttonStable = reading;
     if (buttonStable == LOW && buzzerOn) {
       // The button ONLY silences the local buzzer. It does not cancel the event,
-      // the backend escalation, or a pending fallback SMS.
+      // the backend escalation, or the SMS chain.
       buzzerOn = false;
       Serial.println(F("[button] buzzer muted (event still reported)"));
     }
@@ -503,35 +537,65 @@ void serviceBuzzer(uint32_t now) {
   digitalWrite(PIN_BUZZER, buzzerOn ? HIGH : LOW);
 }
 
-void serviceFallback(uint32_t now) {
+// Asks the website whether the caregiver acknowledged this fall. Unreachable = not acknowledged.
+ContactDecision checkAcknowledged() {
+  if (WiFi.status() != WL_CONNECTED || !activeBackend()[0] || !DEVICE_CONFIG_KEY[0]) return CONTACT_SEND;
+  String body;
+  const int code = backendGet(String("/api/v1/device-config/") + activeDeviceId() + "/event/" + String(event.seq), body);
+  const bool acked = code == 200 && body.indexOf("state=acked") >= 0;
+  Serial.printf("[ack] seq %lu: HTTP %d, %s\n", (unsigned long)event.seq, code, acked ? "acknowledged on website" : "NOT acknowledged");
+  return acked ? CONTACT_SKIP : CONTACT_SEND;
+}
+
+void finishSms(FallbackStatus& status, uint8_t attempts, const char* who) {
+  if (sms.state() == Sim900Sms::SUCCEEDED) {
+    status = FALLBACK_ACCEPTED;
+    Serial.printf("[gsm] %s SMS accepted by modem for seq %lu\n", who, (unsigned long)event.seq);
+  } else {
+    Serial.printf("[gsm] %s SMS attempt %u failed: %s\n", who, attempts, sms.lastError());
+    status = attempts >= FALLBACK_MAX_SMS_ATTEMPTS ? FALLBACK_FAILED : FALLBACK_NONE;
+  }
+}
+
+void serviceSms(uint32_t now) {
   sms.poll(now);
 
-  if (event.fallback == FALLBACK_SENDING && !sms.busy()) {
-    if (sms.state() == Sim900Sms::SUCCEEDED) {
-      event.fallback = FALLBACK_ACCEPTED;
-      Serial.printf("[gsm] fallback SMS accepted by modem for seq %lu (delivery not confirmed)\n", (unsigned long)event.seq);
-    } else {
-      Serial.printf("[gsm] fallback SMS attempt %u failed: %s\n", event.smsAttempts, sms.lastError());
-      event.fallback = event.smsAttempts >= FALLBACK_MAX_SMS_ATTEMPTS ? FALLBACK_FAILED : FALLBACK_NONE;
-    }
+  if (!sms.busy() && (event.fallback == FALLBACK_SENDING || event.contactSms == FALLBACK_SENDING)) {
+    if (event.fallback == FALLBACK_SENDING) finishSms(event.fallback, event.smsAttempts, "caregiver");
+    else finishSms(event.contactSms, event.contactAttempts, "trusted-contact");
     sms.reset();
   }
 
-  if (shouldStartFallbackSms(event, fallbackPolicy, now) && !sms.busy()) {
+  // 1) Caregiver: on every fall, right away.
+  if (shouldSendCaregiverSms(event, smsPolicy) && !sms.busy()) {
     char body[160];
-    snprintf(body, sizeof(body), "GCA ALERT: possible fall detected by the wearable (event %lu). The app could not be reached. Please check immediately.",
-             (unsigned long)event.seq);
     if (cfg.message[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.message, (unsigned long)event.seq);
+    else snprintf(body, sizeof(body), "GCA ALERT: possible fall detected by the wearable (event %lu). Please check immediately and acknowledge in the GCA app.", (unsigned long)event.seq);
     if (sms.begin(activeNumber(), body, now)) {
       event.smsAttempts++;
       event.fallback = FALLBACK_SENDING;
-      Serial.printf("[gsm] normal path unconfirmed after %lus; sending fallback SMS (config v%d)\n", (unsigned long)(FALLBACK_AFTER_MS / 1000),
-                    cfg.version > 0 ? (int)cfg.version : FALLBACK_CONFIG_VERSION);
+      Serial.printf("[gsm] fall seq %lu: texting caregiver\n", (unsigned long)event.seq);
     }
   }
 
-  if (event.active && eventFullyHandled(event)) {
-    Serial.printf("[fall] event seq %lu fully reported\n", (unsigned long)event.seq);
+  // 2) Trusted contact: when the caregiver window ends without an acknowledgement on the website.
+  if (contactCheckDue(event, smsPolicy, now)) {
+    event.contact = smsPolicy.contactConfigured ? checkAcknowledged() : CONTACT_SKIP;
+  }
+  if (shouldSendContactSms(event, smsPolicy) && !sms.busy() && event.fallback != FALLBACK_SENDING) {
+    char body[160];
+    if (cfg.contactMessage[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.contactMessage, (unsigned long)event.seq);
+    else snprintf(body, sizeof(body), "GCA ESCALATION: possible fall (event %lu). The caregiver has not responded. Please check immediately.", (unsigned long)event.seq);
+    if (sms.begin(cfg.contactNumber, body, now)) {
+      event.contactAttempts++;
+      event.contactSms = FALLBACK_SENDING;
+      Serial.printf("[gsm] fall seq %lu: not acknowledged within %lus, texting trusted contact\n", (unsigned long)event.seq,
+                    (unsigned long)(smsPolicy.contactAfterMs / 1000));
+    }
+  }
+
+  if (event.active && eventFullyHandled(event, smsPolicy)) {
+    Serial.printf("[fall] event seq %lu fully handled\n", (unsigned long)event.seq);
     event.active = false;
   }
 }
@@ -552,8 +616,9 @@ void setup() {
 
   loadSeq();
   loadCfg();
-  fallbackPolicy.smsConfigured = activeNumber()[0] != 0;
-  Serial.printf("[gca] last event seq %lu, SMS fallback %s\n", (unsigned long)lastSeq, fallbackPolicy.smsConfigured ? "configured" : "DISABLED");
+  applySmsPolicy();
+  Serial.printf("[gca] last event seq %lu, caregiver SMS %s, trusted-contact SMS %s\n", (unsigned long)lastSeq,
+                smsPolicy.caregiverConfigured ? "on" : "OFF", smsPolicy.contactConfigured ? "on" : "OFF");
 
   i2cRecover();
   i2cScan();
@@ -626,7 +691,7 @@ void loop() {
   maintainWifi(now);
   serviceUpload(now);
   serviceConfigPull(now);
-  serviceFallback(now);
+  serviceSms(now);
 
   if (now - lastStatusMs >= STATUS_PRINT_INTERVAL_MS) {
     lastStatusMs = now;

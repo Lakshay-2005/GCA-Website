@@ -9,4 +9,13 @@ export const EmergencySettingsController = {
     const text = await EmergencySettingsService.deviceConfig(req.params.deviceIdentifier as string, req.header("x-device-key") ?? undefined);
     res.type("text/plain").set("Cache-Control", "no-store").send(text);
   }),
+  deviceEventState: asyncHandler(async (req, res) => {
+    const seq = Number.parseInt(req.params.seq as string, 10);
+    if (!Number.isFinite(seq) || seq < 0) {
+      res.status(400).type("text/plain").send("state=unknown\n");
+      return;
+    }
+    const text = await EmergencySettingsService.deviceEventState(req.params.deviceIdentifier as string, seq, req.header("x-device-key") ?? undefined);
+    res.type("text/plain").set("Cache-Control", "no-store").send(text);
+  }),
 };

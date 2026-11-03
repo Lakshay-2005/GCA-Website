@@ -1,4 +1,5 @@
 import { prisma } from "../db/prisma";
+import { TRUSTED_CONTACT_ALERT_WHERE } from "./alertView";
 import { AppError } from "../errors/AppError";
 import { assertElderAccess, resolveElderRelation } from "./access.service";
 import { AuditService } from "./audit.service";
@@ -256,7 +257,7 @@ export const ElderService = {
           include: {
             user: true,
             alerts: {
-              where: { severity: { in: ["EMERGENCY", "CRITICAL"] } },
+              where: TRUSTED_CONTACT_ALERT_WHERE,
               orderBy: { detectedAt: "desc" },
               take: 10,
             },

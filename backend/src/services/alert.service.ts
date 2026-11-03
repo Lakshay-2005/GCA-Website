@@ -9,7 +9,7 @@ import { AuditService } from "./audit.service";
 import { NotificationService } from "./notification.service";
 import { DeliveryService } from "./delivery.service";
 import { addTimelineEvent } from "./alertTimeline";
-import { isVisibleToTrustedContact, toTrustedContactAlert } from "./alertView";
+import { isVisibleToTrustedContact, toTrustedContactAlert, TRUSTED_CONTACT_ALERT_WHERE } from "./alertView";
 import { emitAlertEvent } from "../realtime/socket";
 import {
   ALLOWED_FROM,
@@ -617,6 +617,7 @@ export const AlertService = {
       ...(filters.status ? { status: filters.status } : filters.open ? { status: { in: [...OPEN_STATUSES] } } : {}),
       ...(severityFilter ? { severity: severityFilter } : {}),
       ...(filters.type ? { type: filters.type } : {}),
+      ...(auth.role === "TRUSTED_CONTACT" ? { OR: TRUSTED_CONTACT_ALERT_WHERE.OR } : {}),
     };
 
     const [items, total] = await Promise.all([

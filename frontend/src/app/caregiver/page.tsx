@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCheck, CheckCircle2, ChevronDown, ChevronRight, CircleCheckBig, FlaskConical, Keyboard, ShieldX, UserPlus } from "lucide-react";
+import { CheckCheck, CheckCircle2, ChevronRight, CircleCheckBig, FlaskConical, HeartPulse, Keyboard, ShieldX, UserPlus } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
@@ -13,6 +13,8 @@ import { AsyncView } from "@/components/ui/AsyncView";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Panel, StatTile } from "@/components/ui/Panel";
+import { CareLog, type CareLogTone } from "@/components/domain/CareLog";
 import { SeverityBadge, DeviceFreshnessDot } from "@/components/ui/StatusIndicator";
 import { useToast } from "@/components/ui/Toast";
 import { ALERT_ICON, AlertQueue, AckCountdown, sortByPriority } from "@/components/domain/AlertQueue";
@@ -90,55 +92,66 @@ export default function CaregiverDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-[14px] font-medium text-neutral-500">{today}</p>
-        <h1 className="text-[30px] font-bold leading-tight tracking-tight text-neutral-900 sm:text-[36px]">
-          {queue.data === null ? "Checking…" : open.length === 0 ? "All quiet right now" : `${open.length} ${open.length === 1 ? "thing needs" : "things need"} you`}
+        <p className="text-[14px] text-neutral-500">{today}</p>
+        <h1 className="text-[28px] font-semibold leading-9 text-neutral-900">
+          {queue.data === null ? "Checking alerts" : open.length === 0 ? "No open alerts" : `${open.length} open ${open.length === 1 ? "alert needs" : "alerts need"} you`}
         </h1>
-        {dash.data && <SummaryLine summary={dash.data.summary} />}
       </header>
 
       <AsyncView data={dash.data} isLoading={dash.isLoading} error={dash.error} onRetry={reloadDash} loadingFallback={<DashSkeleton />}>
         {(d) => (
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-6">
-              <section aria-labelledby="queue-heading">
-                <SectionTitle id="queue-heading" title="Needs you" count={open.length} href="/caregiver/alerts" linkLabel="All alerts" />
+          <div className="flex flex-col gap-6">
+            <StatRow dashboard={d} openCount={open.length} />
+
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
+              <Panel id="queue-heading" title="Open alerts" meta={open.length || undefined} href="/caregiver/alerts" linkLabel="All alerts" bodyClassName="p-3 sm:p-4">
                 {queue.error ? (
-                  <p className="rounded-[18px] bg-emergency-light p-4 text-[14px] text-emergency">Could not load open alerts: {queue.error}</p>
+                  <p className="rounded-xl bg-emergency-light p-4 text-[14px] text-emergency">Could not load open alerts: {queue.error}</p>
                 ) : queue.data === null ? (
-                  <Skeleton className="h-24 rounded-[18px]" />
+                  <Skeleton className="h-24 rounded-xl" />
                 ) : open.length === 0 ? (
-                  <div className="flex items-center gap-3 rounded-[18px] border border-dashed border-neutral-300 p-5">
-                    <CheckCircle2 className="h-6 w-6 text-success" aria-hidden="true" />
-                    <p className="text-[15px] text-neutral-600">No open alerts. Check each person&apos;s wearable below before assuming monitoring is live.</p>
+                  <div className="flex items-start gap-3 p-2">
+                    <CheckCircle2 className="mt-0.5 h-[18px] w-[18px] shrink-0 text-success" strokeWidth={1.75} aria-hidden="true" />
+                    <p className="text-[14px] text-neutral-600">Nothing needs you. A fall from the wearable appears here within seconds, with a countdown before family is told.</p>
                   </div>
                 ) : (
                   <AlertQueue alerts={open} hrefBase="/caregiver/alerts" onChanged={refresh} selectedId={wide ? selected?.id : null} onSelect={wide ? (a) => setSelectedId(a.id) : undefined} />
                 )}
-              </section>
+              </Panel>
 
-              <PeopleList elders={d.elders} />
-              <EarlierToday activity={d.recentActivity} />
+              {wide && (
+                <div className="min-w-0 xl:sticky xl:top-8 xl:self-start">
+                  <AnimatePresence mode="wait">
+                    {selected ? (
+                      <AlertDetailPane key={selected.id} alert={selected} onChanged={refresh} />
+                    ) : (
+                      <motion.div
+                        key="empty"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="flex min-h-[360px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-300 p-10 text-center"
+                      >
+                        <CircleCheckBig className="h-8 w-8 text-success" strokeWidth={1.5} aria-hidden="true" />
+                        <p className="text-[17px] font-semibold text-neutral-900">Nothing to triage</p>
+                        <p className="max-w-sm text-[14px] text-neutral-500">The selected alert opens here, with its timeline and the next action</p>
+                        <p className="mt-2 flex items-center gap-2 text-[12px] text-neutral-500">
+                          <Keyboard className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <kbd className="rounded border border-neutral-300 px-1.5 font-mono text-[11px]">J</kbd>
+                          <kbd className="rounded border border-neutral-300 px-1.5 font-mono text-[11px]">K</kbd> move
+                          <kbd className="ml-1 rounded border border-neutral-300 px-1.5 font-mono text-[11px]">A</kbd> acknowledge
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
             </div>
 
-            {wide && (
-              <div className="min-w-0 xl:sticky xl:top-8 xl:self-start">
-                <AnimatePresence mode="wait">
-                  {selected ? (
-                    <AlertDetailPane key={selected.id} alert={selected} onChanged={refresh} />
-                  ) : (
-                    <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-[24px] border border-dashed border-neutral-300 p-10 text-center">
-                      <CircleCheckBig className="h-10 w-10 text-success" strokeWidth={1.75} aria-hidden="true" />
-                      <p className="text-[18px] font-bold text-neutral-900">Nothing to triage</p>
-                      <p className="max-w-sm text-[14px] text-neutral-500">New alerts appear here instantly, with a countdown before they escalate to family.</p>
-                      <p className="mt-2 flex items-center gap-2 text-[12px] text-neutral-400">
-                        <Keyboard className="h-4 w-4" aria-hidden="true" /> J / K to move · A to acknowledge
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <PeopleList elders={d.elders} />
+              <ActivityLog activity={d.recentActivity} />
+            </div>
           </div>
         )}
       </AsyncView>
@@ -146,70 +159,60 @@ export default function CaregiverDashboardPage() {
   );
 }
 
-function SummaryLine({ summary }: { summary: CaregiverDashboard["summary"] }) {
-  const parts = [
-    `${summary.totalElders} ${summary.totalElders === 1 ? "person" : "people"} in your care`,
-    summary.devicesOffline ? `${summary.devicesOffline} wearable${summary.devicesOffline === 1 ? "" : "s"} offline` : "wearables reporting",
-    summary.medicationsNeedingAttention ? `${summary.medicationsNeedingAttention} dose${summary.medicationsNeedingAttention === 1 ? "" : "s"} due or missed` : "no doses overdue",
-  ];
+function StatRow({ dashboard, openCount }: { dashboard: CaregiverDashboard; openCount: number }) {
+  const withDevice = dashboard.elders.filter((e) => e.device);
+  const online = withDevice.filter((e) => e.device?.freshness === "ONLINE").length;
+  const s = dashboard.summary;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-[15px] text-neutral-500">
-      {parts.map((p, i) => (
-        <span key={p} className={cn((p.includes("offline") || p.includes("missed")) && "font-semibold text-warning")}>
-          {i > 0 && <span className="mr-2 text-neutral-300">·</span>}
-          {p}
-        </span>
-      ))}
-    </p>
-  );
-}
-
-function SectionTitle({ id, title, count, href, linkLabel }: { id: string; title: string; count?: number; href?: string; linkLabel?: string }) {
-  return (
-    <div className="mb-3 flex items-center justify-between">
-      <h2 id={id} className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-neutral-500">
-        {title}
-        {count !== undefined && count > 0 && <span className="rounded-full bg-emergency px-2 py-0.5 text-[11px] text-white">{count}</span>}
-      </h2>
-      {href && (
-        <Link href={href} className="pressable inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-primary hover:bg-primary-light">
-          {linkLabel} <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      )}
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+      <StatTile label="Open alerts" value={openCount} tone={openCount ? "alert" : "neutral"} note={s.emergencyAlerts ? `${s.emergencyAlerts} emergency` : "None urgent"} />
+      <StatTile label="People in care" value={s.totalElders} note={s.totalElders === 1 ? dashboard.elders[0]?.name : "Linked to you"} />
+      <StatTile
+        label="Wearables online"
+        value={withDevice.length ? `${online}/${withDevice.length}` : "0"}
+        tone={withDevice.length && online < withDevice.length ? "warn" : "neutral"}
+        note={withDevice.length ? (online === withDevice.length ? "Fall detection live" : `${withDevice.length - online} not reporting`) : "None assigned"}
+      />
+      <StatTile
+        label="Doses to check"
+        value={s.medicationsNeedingAttention}
+        tone={s.medicationsNeedingAttention ? "warn" : "neutral"}
+        note={s.medicationsNeedingAttention ? "Due now or missed" : "Nothing overdue"}
+      />
     </div>
   );
 }
 
 function PeopleList({ elders }: { elders: CaregiverDashboard["elders"] }) {
   return (
-    <section aria-labelledby="people-heading">
-      <SectionTitle id="people-heading" title="People" href="/caregiver/elders" linkLabel="Manage" />
+    <Panel id="people-heading" title="People" meta={elders.length || undefined} href="/caregiver/elders" linkLabel="Manage" bodyClassName="p-2">
       {elders.length === 0 ? (
-        <Link href="/caregiver/elders" className="flex items-center gap-3 rounded-[18px] border border-dashed border-neutral-300 p-5 text-[15px] font-semibold text-primary">
-          <UserPlus className="h-5 w-5" aria-hidden="true" /> Add the first person you care for
+        <Link href="/caregiver/elders" className="flex items-center gap-3 rounded-xl p-3 text-[14px] font-medium text-primary transition-colors hover:bg-primary-light">
+          <UserPlus className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" /> Add the first person you care for
         </Link>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {elders.map((e) => (
             <li key={e.id}>
-              <Link href={`/caregiver/elders/${e.id}`} className="pressable group flex items-center gap-3 rounded-[18px] border border-neutral-200/80 bg-surface p-3.5 hover:border-neutral-300">
+              <Link href={`/caregiver/elders/${e.id}`} className="group flex min-h-[64px] items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-neutral-100/70">
                 <Avatar name={e.name} size="md" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[15px] font-bold text-neutral-900">{e.name}</span>
+                    <span className="text-[15px] font-medium text-neutral-900">{e.name}</span>
                     {e.highestActiveSeverity && <SeverityBadge severity={e.highestActiveSeverity} />}
                   </div>
                   {e.device ? (
                     <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-neutral-500">
                       <DeviceFreshnessDot freshness={e.device.freshness} />
                       {e.device.lastTelemetryAt && (
-                        <span className="tabular">
-                          ♥ {e.device.lastHeartRate ?? "—"} · O₂ {e.device.lastSpo2 ?? "—"}% · {timeAgo(e.device.lastTelemetryAt)}
+                        <span className="tabular inline-flex items-center gap-1">
+                          <HeartPulse className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          {e.device.lastHeartRate ?? "–"} bpm · SpO₂ {e.device.lastSpo2 ?? "–"}% · {timeAgo(e.device.lastTelemetryAt)}
                         </span>
                       )}
                       {e.device.simulated && (
-                        <span className="inline-flex items-center gap-1 text-info">
-                          <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" /> simulated
+                        <span className="inline-flex items-center gap-1">
+                          <FlaskConical className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> simulated
                         </span>
                       )}
                     </div>
@@ -217,72 +220,36 @@ function PeopleList({ elders }: { elders: CaregiverDashboard["elders"] }) {
                     <p className="text-[13px] text-neutral-500">No wearable assigned</p>
                   )}
                 </div>
-                <ChevronRight className="h-5 w-5 shrink-0 text-neutral-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }
 
-/** Closed alerts grouped by person + type so repeats read as one line ("×4"), folded by default. */
-function EarlierToday({ activity }: { activity: CaregiverDashboard["recentActivity"] }) {
-  const [openList, setOpenList] = useState(false);
-  const groups = useMemo(() => {
-    const map = new Map<string, { key: string; first: (typeof activity)[number]; count: number }>();
-    for (const a of activity.filter((x) => !isAlertOpen(x as unknown as Alert))) {
-      const key = `${a.elderId}:${a.type}:${a.status}`;
-      const g = map.get(key);
-      if (g) g.count += 1;
-      else map.set(key, { key, first: a, count: 1 });
-    }
-    return [...map.values()];
-  }, [activity]);
-  if (!groups.length) return null;
-  const total = groups.reduce((n, g) => n + g.count, 0);
+const LOG_TONE = (a: CaregiverDashboard["recentActivity"][number]): CareLogTone => {
+  if (a.status === "FALSE_POSITIVE" || a.status === "CANCELLED") return "neutral";
+  if (a.status === "RESOLVED") return "ok";
+  return a.severity === "EMERGENCY" || a.severity === "CRITICAL" ? "emergency" : "warning";
+};
 
+/** Everything that happened recently, open or closed, as a timed care log. */
+function ActivityLog({ activity }: { activity: CaregiverDashboard["recentActivity"] }) {
+  const entries = activity.slice(0, 8).map((a) => ({
+    id: a.id,
+    at: a.detectedAt,
+    tone: LOG_TONE(a),
+    title: `${ALERT_TYPE_LABEL[a.type]} · ${a.elderName}`,
+    detail: isAlertOpen(a as unknown as Alert) ? `Open · ${ALERT_STATUS_LABEL[a.status]}` : ALERT_STATUS_LABEL[a.status],
+    href: `/caregiver/alerts/${a.id}`,
+  }));
   return (
-    <section aria-labelledby="earlier-heading">
-      <button
-        id="earlier-heading"
-        onClick={() => setOpenList((v) => !v)}
-        aria-expanded={openList}
-        className="pressable flex w-full items-center justify-between rounded-[14px] px-1 py-2 text-[13px] font-bold uppercase tracking-wider text-neutral-500 hover:text-neutral-800"
-      >
-        <span>Earlier · {total} closed</span>
-        <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", openList && "rotate-180")} aria-hidden="true" />
-      </button>
-      <AnimatePresence initial={false}>
-        {openList && (
-          <motion.ul
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden rounded-[18px] border border-neutral-200/80 bg-surface"
-          >
-            {groups.map(({ key, first, count }) => (
-              <li key={key} className="border-b border-neutral-200/60 last:border-0">
-                <Link href={`/caregiver/alerts/${first.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-neutral-100/70">
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold text-neutral-800">
-                      {ALERT_TYPE_LABEL[first.type]} · {first.elderName}
-                      {count > 1 && <span className="ml-1.5 rounded-full bg-neutral-100 px-1.5 text-[12px] font-bold text-neutral-600">×{count}</span>}
-                    </span>
-                    <span className="block text-[12.5px] text-neutral-500">
-                      {ALERT_STATUS_LABEL[first.status]} · latest {dayTime(first.detectedAt)}
-                    </span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
-    </section>
+    <Panel id="log-heading" title="Activity log" meta={activity.length || undefined} href="/caregiver/alerts" linkLabel="History">
+      <CareLog entries={entries} empty="No alerts in the last few days" />
+    </Panel>
   );
 }
 
@@ -316,24 +283,24 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
 
   return (
     <motion.article
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: -8 }}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-      className="overflow-hidden rounded-[24px] border border-neutral-200/80 bg-surface shadow-card"
+      className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-surface shadow-card"
       aria-label="Selected alert"
     >
-      <div className={cn("p-6", urgent ? "bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-500/10 dark:to-transparent" : "bg-surface-2")}>
+      <div className={cn("border-l-4 p-6", urgent ? "border-l-emergency bg-emergency-light/40" : "border-l-transparent bg-surface-2")}>
         <div className="flex items-start gap-4">
-          <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl", urgent ? "pulse-ring bg-emergency text-white" : "bg-neutral-100 text-neutral-600")}>
-            <Icon className="h-7 w-7" strokeWidth={2.25} aria-hidden="true" />
+          <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl", urgent ? "pulse-ring bg-emergency text-white" : "bg-neutral-100 text-neutral-600")}>
+            <Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <SeverityBadge severity={alert.severity} />
               {awaiting && alert.ackDeadlineAt && <AckCountdown deadline={alert.ackDeadlineAt} />}
             </div>
-            <h2 className="mt-1.5 text-[26px] font-bold leading-tight tracking-tight text-neutral-900">
+            <h2 className="mt-2 text-[24px] font-semibold leading-8 text-neutral-900">
               {ALERT_TYPE_LABEL[alert.type]}
               {alert.elder?.user.name && <span className="text-neutral-500"> · {alert.elder.user.name}</span>}
             </h2>
@@ -369,7 +336,7 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
             <motion.div key="actions" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-5 flex flex-wrap gap-2">
               {!alert.acknowledgedAt && (
                 <Button variant={urgent ? "emergency" : "primary"} onClick={() => void act("ack")} isLoading={busy === "ack"}>
-                  <CheckCheck className="h-4 w-4" aria-hidden="true" /> Acknowledge <kbd className="ml-1 rounded bg-white/20 px-1.5 text-[11px]">A</kbd>
+                  <CheckCheck className="h-4 w-4" aria-hidden="true" /> Acknowledge <kbd className="ml-1 rounded border border-white/30 px-1.5 font-mono text-[11px]">A</kbd>
                 </Button>
               )}
               <Button variant={alert.acknowledgedAt ? "primary" : "secondary"} onClick={() => setClosing("resolve")}>
@@ -378,7 +345,7 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
               <Button variant="ghost" onClick={() => setClosing("false")}>
                 <ShieldX className="h-4 w-4" aria-hidden="true" /> False alarm
               </Button>
-              <Link href={`/caregiver/alerts/${alert.id}`} className="pressable ml-auto inline-flex min-h-touch items-center gap-1 rounded-xl px-3 text-[14px] font-semibold text-primary hover:bg-primary-light">
+              <Link href={`/caregiver/alerts/${alert.id}`} className="ml-auto inline-flex min-h-touch items-center gap-1 rounded-xl px-3 text-[14px] font-medium text-primary transition-colors hover:bg-primary-light">
                 Full details <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </motion.div>
@@ -387,7 +354,7 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
       </div>
 
       <div className="border-t border-neutral-200/70 p-6">
-        <h3 className="mb-4 text-[13px] font-bold uppercase tracking-wider text-neutral-500">Timeline</h3>
+        <h3 className="mb-4 text-[15px] font-semibold text-neutral-900">Timeline</h3>
         {timeline.data === null ? (
           <div className="flex flex-col gap-3">
             <Skeleton className="h-10" />
@@ -396,16 +363,16 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
         ) : (
           <ol className="relative flex flex-col gap-4 before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-px before:bg-neutral-200">
             {timeline.data.map((ev, i) => (
-              <motion.li key={ev.id} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }} className="relative flex gap-4 pl-0">
+              <li key={ev.id} className="relative flex gap-4 pl-0">
                 <span className={cn("relative z-10 mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-[3px] border-surface", i === timeline.data!.length - 1 ? "bg-primary" : "bg-neutral-300")} />
                 <div className="min-w-0">
                   <p className="text-[14px] font-medium text-neutral-800">{ev.message}</p>
                   <p className="text-[12.5px] text-neutral-500">
-                    {new Date(ev.createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}
+                    <span className="tabular font-mono">{new Date(ev.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}</span>
                     {ev.actor && ` · ${ev.actor.name}`}
                   </p>
                 </div>
-              </motion.li>
+              </li>
             ))}
           </ol>
         )}
@@ -416,13 +383,20 @@ function AlertDetailPane({ alert, onChanged }: { alert: Alert; onChanged: () => 
 
 function DashSkeleton() {
   return (
-    <div className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]" role="status" aria-label="Loading">
-      <div className="flex flex-col gap-3">
-        <Skeleton className="h-24 rounded-[18px]" />
-        <Skeleton className="h-20 rounded-[18px]" />
-        <Skeleton className="h-20 rounded-[18px]" />
+    <div className="flex flex-col gap-6" role="status" aria-label="Loading">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-[104px] rounded-2xl" />
+        ))}
       </div>
-      <Skeleton className="hidden h-[420px] rounded-[24px] xl:block" />
+      <div className="grid gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="hidden h-[360px] rounded-2xl xl:block" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+      </div>
     </div>
   );
 }

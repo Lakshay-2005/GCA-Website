@@ -143,7 +143,8 @@ describe("SMS provider mapping and templates", () => {
 describe("trusted-contact alert projection", () => {
   it("hides non-critical alerts and strips snapshots without vitals consent", () => {
     expect(isVisibleToTrustedContact({ severity: "WARNING" })).toBe(false);
-    expect(isVisibleToTrustedContact({ severity: "EMERGENCY" })).toBe(true);
+    expect(isVisibleToTrustedContact({ severity: "EMERGENCY" })).toBe(false); // not escalated to the contact yet
+    expect(isVisibleToTrustedContact({ severity: "EMERGENCY", currentEscalationTier: "TIER_3_TRUSTED_CONTACT" })).toBe(true);
     const alert = { id: "a", severity: "EMERGENCY", sensorSnapshot: { heartRate: 80 }, riskInfo: { x: 1 } };
     expect(toTrustedContactAlert(alert, { vitalsConsent: false })).toEqual({ id: "a", severity: "EMERGENCY" });
     expect(toTrustedContactAlert(alert, { vitalsConsent: true })).toEqual({ id: "a", severity: "EMERGENCY", sensorSnapshot: { heartRate: 80 } });

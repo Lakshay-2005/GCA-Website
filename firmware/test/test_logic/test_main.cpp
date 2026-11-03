@@ -7,7 +7,14 @@
 
 using namespace gca;
 
-static FallDetector makeDetector() { return FallDetector({2.5f, 3000, 0.35f, 1500}); }
+static FallDetector makeDetector() { return FallDetector({2.5f, 3000, 0.35f, 1500, 30}); }
+
+// Feeds `n` consecutive 10 ms samples at `g`; returns how many events were reported.
+static int feed(FallDetector& d, float g, uint32_t& t, int n) {
+  int events = 0;
+  for (int i = 0; i < n; ++i, t += 10) events += d.update(g, t);
+  return events;
+}
 
 void setUp() {}
 void tearDown() {}
@@ -36,17 +43,40 @@ void test_spike_triggers_exactly_once_per_impact() {
 void test_rearms_after_settling_so_a_second_fall_is_new() {
   FallDetector d = makeDetector();
   uint32_t t = 0;
-  TEST_ASSERT_TRUE(d.update(3.0f, t));
-  for (t = 10; t < 5000; t += 10) d.update(1.0f, t);  // at rest > settle time and > min re-arm
+  TEST_ASSERT_EQUAL(1, feed(d, 3.0f, t, 5));
+  feed(d, 1.0f, t, 500);  // at rest > settle time and > min re-arm
   TEST_ASSERT_TRUE(d.isArmed());
-  TEST_ASSERT_TRUE(d.update(3.1f, t));  // second genuine fall seconds later -> new event
+  TEST_ASSERT_EQUAL(1, feed(d, 3.1f, t, 5));  // second genuine fall seconds later -> new event
 }
 
 void test_does_not_rearm_while_still_moving() {
   FallDetector d = makeDetector();
-  d.update(3.0f, 0);
-  for (uint32_t t = 10; t < 20000; t += 10) d.update((t / 10) % 2 ? 1.6f : 0.4f, t);  // struggling / moving
+  uint32_t t0 = 0;
+  feed(d, 3.0f, t0, 5);
+  for (uint32_t t = t0; t < 20000; t += 10) d.update((t / 10) % 2 ? 1.6f : 0.4f, t);  // struggling / moving
   TEST_ASSERT_FALSE(d.isArmed());
+}
+
+void test_single_tap_spike_is_ignored() {
+  FallDetector d = makeDetector();
+  uint32_t t = 0;
+  int events = feed(d, 1.0f, t, 50);
+  for (int tap = 0; tap < 5; ++tap) {  // isolated sharp taps, one sample each
+    events += feed(d, 4.0f, t, 1);
+    events += feed(d, 1.0f, t, 30);
+  }
+  TEST_ASSERT_EQUAL(0, events);
+}
+
+void test_shake_triggers() {
+  FallDetector d = makeDetector();
+  uint32_t t = 0;
+  int events = 0;
+  for (int i = 0; i < 4; ++i) {  // vigorous shake: ~40 ms peaks every ~150 ms
+    events += feed(d, 3.2f, t, 4);
+    events += feed(d, 0.6f, t, 11);
+  }
+  TEST_ASSERT_EQUAL(1, events);
 }
 
 void test_magnitude_from_raw_counts() {
@@ -55,46 +85,64 @@ void test_magnitude_from_raw_counts() {
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 5.0f, magnitudeG(3 * 4096, 4 * 4096, 0, 4096.0f));
 }
 
-// ── Fallback policy ──────────────────────────────────────────────────────
-void test_fallback_only_after_window_without_upload_confirmation() {
-  FallbackPolicy p{60000, 2, true};
+// ── SMS chain policy ─────────────────────────────────────────────────────
+void test_caregiver_sms_on_every_fall_with_bounded_retries() {
+  SmsPolicy p{60000, 2, true, true};
   FallEvent e;
   e.active = true;
-  e.seq = 7;
-  e.detectedAtMs = 1000;
-  TEST_ASSERT_FALSE(shouldStartFallbackSms(e, p, 60999));
-  TEST_ASSERT_TRUE(shouldStartFallbackSms(e, p, 61000));
-  e.uploadConfirmed = true;  // ThingSpeak confirmed: normal path owns escalation
-  TEST_ASSERT_FALSE(shouldStartFallbackSms(e, p, 90000));
-}
-
-void test_fallback_sent_at_most_once_per_event_and_bounded_retries() {
-  FallbackPolicy p{60000, 2, true};
-  FallEvent e;
-  e.active = true;
-  e.detectedAtMs = 0;
+  TEST_ASSERT_TRUE(shouldSendCaregiverSms(e, p));  // immediately, even with Wi-Fi up
+  e.uploadConfirmed = true;
+  TEST_ASSERT_TRUE(shouldSendCaregiverSms(e, p));
+  e.fallback = FALLBACK_SENDING;
+  TEST_ASSERT_FALSE(shouldSendCaregiverSms(e, p));
   e.fallback = FALLBACK_ACCEPTED;
-  TEST_ASSERT_FALSE(shouldStartFallbackSms(e, p, 100000));
-  e.fallback = FALLBACK_NONE;
+  TEST_ASSERT_FALSE(shouldSendCaregiverSms(e, p));
+  e.fallback = FALLBACK_FAILED;
   e.smsAttempts = 2;
-  TEST_ASSERT_FALSE(shouldStartFallbackSms(e, p, 100000));
-  FallbackPolicy disabled{60000, 2, false};
-  e.smsAttempts = 0;
-  TEST_ASSERT_FALSE(shouldStartFallbackSms(e, disabled, 100000));
+  TEST_ASSERT_FALSE(shouldSendCaregiverSms(e, p));
+  SmsPolicy none{60000, 2, false, true};
+  FallEvent f;
+  f.active = true;
+  TEST_ASSERT_FALSE(shouldSendCaregiverSms(f, none));
 }
 
-void test_event_kept_until_fallback_status_reported() {
+void test_contact_only_after_window_and_only_if_not_acknowledged() {
+  SmsPolicy p{60000, 2, true, true};
+  FallEvent e;
+  e.active = true;
+  e.detectedAtMs = 1000;
+  TEST_ASSERT_FALSE(contactCheckDue(e, p, 60999));
+  TEST_ASSERT_TRUE(contactCheckDue(e, p, 61000));
+  TEST_ASSERT_FALSE(shouldSendContactSms(e, p));  // undecided
+  e.contact = CONTACT_SKIP;                        // caregiver acknowledged on the website
+  TEST_ASSERT_FALSE(contactCheckDue(e, p, 90000));
+  TEST_ASSERT_FALSE(shouldSendContactSms(e, p));
+  e.contact = CONTACT_SEND;
+  TEST_ASSERT_TRUE(shouldSendContactSms(e, p));
+  e.contactSms = FALLBACK_ACCEPTED;
+  TEST_ASSERT_FALSE(shouldSendContactSms(e, p));
+}
+
+void test_event_kept_until_sms_chain_finished_and_reported() {
+  SmsPolicy p{60000, 2, true, true};
   FallEvent e;
   e.active = true;
   e.uploadConfirmed = true;
   e.fallback = FALLBACK_ACCEPTED;
-  TEST_ASSERT_FALSE(eventFullyHandled(e));
+  TEST_ASSERT_FALSE(eventFullyHandled(e, p));  // contact decision pending
+  e.contact = CONTACT_SEND;
+  TEST_ASSERT_FALSE(eventFullyHandled(e, p));  // contact SMS not sent yet
+  e.contactSms = FALLBACK_ACCEPTED;
+  TEST_ASSERT_FALSE(eventFullyHandled(e, p));  // caregiver status not uploaded yet
   e.reportedFallbackOnce = true;
-  TEST_ASSERT_TRUE(eventFullyHandled(e));
-  FallEvent normal;
-  normal.active = true;
-  normal.uploadConfirmed = true;
-  TEST_ASSERT_TRUE(eventFullyHandled(normal));
+  TEST_ASSERT_TRUE(eventFullyHandled(e, p));
+  FallEvent acked;
+  acked.active = true;
+  acked.uploadConfirmed = true;
+  acked.fallback = FALLBACK_ACCEPTED;
+  acked.reportedFallbackOnce = true;
+  acked.contact = CONTACT_SKIP;
+  TEST_ASSERT_TRUE(eventFullyHandled(acked, p));
 }
 
 // ── SIM900A driver against a scripted fake modem ─────────────────────────
@@ -156,10 +204,12 @@ int main(int, char**) {
   RUN_TEST(test_spike_triggers_exactly_once_per_impact);
   RUN_TEST(test_rearms_after_settling_so_a_second_fall_is_new);
   RUN_TEST(test_does_not_rearm_while_still_moving);
+  RUN_TEST(test_single_tap_spike_is_ignored);
+  RUN_TEST(test_shake_triggers);
   RUN_TEST(test_magnitude_from_raw_counts);
-  RUN_TEST(test_fallback_only_after_window_without_upload_confirmation);
-  RUN_TEST(test_fallback_sent_at_most_once_per_event_and_bounded_retries);
-  RUN_TEST(test_event_kept_until_fallback_status_reported);
+  RUN_TEST(test_caregiver_sms_on_every_fall_with_bounded_retries);
+  RUN_TEST(test_contact_only_after_window_and_only_if_not_acknowledged);
+  RUN_TEST(test_event_kept_until_sms_chain_finished_and_reported);
   RUN_TEST(test_sms_success_requires_cmgs_then_ok);
   RUN_TEST(test_sms_times_out_without_modem);
   RUN_TEST(test_sms_error_fails_fast);
