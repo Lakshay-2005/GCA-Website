@@ -59,6 +59,8 @@
 // The caregiver is texted on every fall. If the website shows no acknowledgement within this window
 // (overridden by the caregiver response time set on the website), the trusted contact is texted too.
 #define CAREGIVER_WINDOW_DEFAULT_MS 60000UL
+// The caregiver SMS waits for the fall to reach ThingSpeak first (normally 1-3 s), at most this long.
+#define SMS_AFTER_UPLOAD_MAX_WAIT_MS 20000UL
 #define FALLBACK_MAX_SMS_ATTEMPTS 2
 #define SIM_BAUD 9600
 #define SIM_CMD_TIMEOUT_MS 5000
