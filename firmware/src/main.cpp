@@ -598,8 +598,13 @@ void loop() {
         startFallEvent(now);
       }
     } else {
-      imuOk = false;
-      Serial.println(F("[imu] read failed - fall detection unavailable"));
+      // An aborted transfer (e.g. Wi-Fi interrupt timing) can leave a slave holding SDA. Recover
+      // at once rather than leaving fall detection off until the 30 s retry.
+      i2cRecover();
+      imuOk = initImu();
+      lastImuInitAttemptMs = now;
+      Serial.println(imuOk ? F("[imu] read glitch - bus recovered, fall detection running")
+                           : F("[imu] read failed - fall detection unavailable, retrying every 30 s"));
     }
   } else if ((!imuOk || !poxOk) && now - lastImuInitAttemptMs >= 30000UL) {
     lastImuInitAttemptMs = now;
