@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Cpu, Plus } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
+import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { DeviceApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
 import { AsyncView } from "@/components/ui/AsyncView";
@@ -16,6 +17,7 @@ import type { DeviceView } from "@/types/api";
 /** docs/13 §24 Device Management. Current prototype: ESP8266 -> Wi-Fi -> ThingSpeak -> GCA Backend (no BLE pairing). */
 export default function CaregiverDevicesPage() {
   const { data, isLoading, error, reload } = useFetch<DeviceView[]>(() => DeviceApi.list(), []);
+  useLiveDevice(reload);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   return (

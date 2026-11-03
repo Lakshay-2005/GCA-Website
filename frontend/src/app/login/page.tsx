@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Eye, EyeOff, HeartPulse, Lock, Mail, OctagonAlert, Pill, ShieldCheck } from "lucide-react";
+import { BellRing, CheckCircle2, Eye, EyeOff, HeartPulse, Lock, Mail, OctagonAlert, Pill, ServerCog, ShieldCheck } from "lucide-react";
 import { useAuth, ROLE_HOME } from "@/lib/auth/AuthContext";
-import { ApiClientError } from "@/lib/api/client";
+import { API_BASE_URL, ApiClientError } from "@/lib/api/client";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/brand/Logo";
@@ -27,22 +27,39 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // "slow" = the request is taking longer than a warm server needs (the free host may be waking up).
+  const [phase, setPhase] = useState<"idle" | "slow" | "success">("idle");
+  const slowTimer = useRef<number | undefined>(undefined);
+
+  // Wake the backend while the user is still typing, and preload every dashboard so the
+  // redirect after login is instant.
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/health`, { cache: "no-store" }).catch(() => undefined);
+    Object.values(ROLE_HOME).forEach((href) => router.prefetch(href));
+    return () => window.clearTimeout(slowTimer.current);
+  }, [router]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setIsSubmitting(true);
+    setPhase("idle");
+    slowTimer.current = window.setTimeout(() => setPhase("slow"), 2500);
     try {
       const user = await login(email, password);
-      router.push(ROLE_HOME[user.role]);
+      window.clearTimeout(slowTimer.current);
+      setPhase("success");
+      // Stay in the loading state until the dashboard replaces this page.
+      router.replace(ROLE_HOME[user.role]);
     } catch (err) {
+      window.clearTimeout(slowTimer.current);
+      setPhase("idle");
+      setIsSubmitting(false);
       if (err instanceof ApiClientError) {
         setError(err.code === "UNAUTHORIZED" ? "Invalid email or password." : err.message);
       } else {
         setError("Unable to reach the server. Please check your connection.");
       }
-    } finally {
-      setIsSubmitting(false);
     }
   }
 
@@ -144,9 +161,45 @@ export default function LoginPage() {
               )}
             </AnimatePresence>
 
-            <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
-              Log in
+            <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting} disabled={isSubmitting}>
+              {phase === "success" ? "Opening your dashboard…" : isSubmitting ? "Signing in…" : "Log in"}
             </Button>
+
+            <AnimatePresence mode="wait">
+              {phase === "slow" && (
+                <motion.div
+                  key="slow"
+                  role="status"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden rounded-xl bg-primary-light/60 px-3.5 py-3 text-[14px] text-neutral-700"
+                >
+                  <span className="flex items-center gap-2 font-semibold text-neutral-900">
+                    <ServerCog className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    Waking up the server…
+                  </span>
+                  <span className="mt-0.5 block">After a quiet period the first sign-in can take up to a minute. Later ones are quick.</span>
+                  <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-primary/15" aria-hidden="true">
+                    <span className="indeterminate-bar block h-full w-1/3 rounded-full bg-primary" />
+                  </span>
+                </motion.div>
+              )}
+              {phase === "success" && (
+                <motion.p
+                  key="ok"
+                  role="status"
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.2 }}
+                  className="flex items-center justify-center gap-2 text-[14px] font-semibold text-success"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Signed in
+                </motion.p>
+              )}
+            </AnimatePresence>
           </form>
 
           <p className="mt-8 text-center text-[15px] text-neutral-500">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCheck, CheckCircle2, ChevronDown, ChevronRight, CircleCheckBig, FlaskConical, Keyboard, ShieldX, UserPlus } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
+import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
 import { AlertApi, ElderApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
@@ -53,6 +54,7 @@ export default function CaregiverDashboardPage() {
   useRealtimeEvent("alert.resolved", refresh);
   useRealtimeEvent("device.updated", refresh);
   useRealtimeEvent("telemetry.updated", reloadDash);
+  useLiveDevice(reloadDash, 30_000);
 
   const wide = useIsWide();
   const open = useMemo(() => sortByPriority(queue.data ?? []), [queue.data]);

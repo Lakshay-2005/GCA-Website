@@ -150,6 +150,27 @@
   .pulse-ring {
     animation: pulse-ring 2.2s cubic-bezier(0.2, 0, 0, 1) infinite;
   }
+
+  /* Indeterminate progress: a segment sliding across its track. */
+  .indeterminate-bar {
+    animation: indeterminate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+.nav-progress-grow {
+  animation: nav-progress-grow 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  box-shadow: 0 0 8px rgb(var(--primary) / 0.6);
+}
+
+@keyframes nav-progress-grow {
+  from { width: 0%; }
+  12% { width: 45%; }
+  to { width: 85%; }
+}
+
+@keyframes indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
 }
 
 @keyframes shimmer {

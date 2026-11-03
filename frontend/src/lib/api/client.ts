@@ -1,5 +1,5 @@
 import { tokenStore } from "../auth/tokenStore";
-import type { ApiError, PaginationMeta } from "@/types/api";
+import type { ApiError, PaginationMeta, PublicUser } from "@/types/api";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 
@@ -25,6 +25,14 @@ interface RequestOptions {
 }
 
 let refreshPromise: Promise<boolean> | null = null;
+let refreshedUser: PublicUser | null = null;
+
+/** The user returned by the most recent successful refresh (consumed once), so a reload needs no extra /auth/me call. */
+export function takeRefreshedUser(): PublicUser | null {
+  const u = refreshedUser;
+  refreshedUser = null;
+  return u;
+}
 
 /**
  * Exchanges the stored refresh token for a new pair. Concurrent callers share
@@ -45,6 +53,7 @@ export async function tryRefresh(): Promise<boolean> {
       if (res.ok) {
         const json = await res.json();
         tokenStore.setTokens(json.data.accessToken, json.data.refreshToken);
+        refreshedUser = json.data.user ?? null;
         return true;
       }
       const latest = tokenStore.getRefreshToken();

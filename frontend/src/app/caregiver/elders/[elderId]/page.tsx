@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import Link from "next/link";
 import { Activity, ChevronRight, ClipboardList, FileText, Inbox, Pill, UserRound, type LucideIcon } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
+import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
 import { AlertApi, ElderApi, MedicationApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
@@ -48,6 +49,7 @@ export default function CaregiverElderDetailsPage({ params }: { params: { elderI
   useRealtimeEvent("alert.acknowledged", refresh);
   useRealtimeEvent("alert.resolved", refresh);
   useRealtimeEvent("medication.updated", refresh);
+  useLiveDevice(dash.reload);
 
   async function confirm(dose: DoseRow) {
     try {

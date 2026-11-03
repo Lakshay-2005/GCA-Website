@@ -9,7 +9,7 @@ import { Sidebar } from "./Sidebar";
 import { BottomNav } from "./BottomNav";
 import { Header } from "./Header";
 import { CommandPalette } from "./CommandPalette";
-import { LogoMark } from "../brand/Logo";
+import { ShellSkeleton } from "../ui/Skeleton";
 import { getSocket } from "@/lib/realtime/socket";
 import type { UserRole } from "@/types/api";
 
@@ -49,13 +49,7 @@ export function RoleShell({ role, children }: { role: UserRole; children: ReactN
   }, [isLoading, user, role, router]);
 
   if (isLoading || !user || user.role !== role) {
-    return (
-      <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Loading">
-        <motion.div animate={{ scale: [1, 1.08, 1], opacity: [0.7, 1, 0.7] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}>
-          <LogoMark className="h-12 w-12" />
-        </motion.div>
-      </div>
-    );
+    return <ShellSkeleton />;
   }
 
   const items = NAV_ITEMS[role];

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Ban, CheckCircle2, FlaskConical, LinkIcon, Pencil, Trash2, Unlink, Watch, Wifi } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
+import { useLiveDevice } from "@/hooks/useLiveDevice";
 import { DeviceApi, ElderApi } from "@/lib/api/endpoints";
 import { ApiClientError } from "@/lib/api/client";
 import { AsyncView } from "@/components/ui/AsyncView";
@@ -23,6 +24,7 @@ export default function CaregiverDeviceDetailsPage({ params }: { params: { devic
   const { deviceId } = params;
   const router = useRouter();
   const { data: device, isLoading, error, reload } = useFetch<DeviceView>(() => DeviceApi.get(deviceId), [deviceId]);
+  useLiveDevice(reload);
   const { data: elders } = useFetch<ElderSummary[]>(() => ElderApi.list(), []);
   const { showToast } = useToast();
   const [elderId, setElderId] = useState("");

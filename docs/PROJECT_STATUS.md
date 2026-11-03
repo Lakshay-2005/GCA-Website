@@ -31,7 +31,7 @@ This page records what has been done to connect the physical prototype to the we
 
 | # | Item | Who | Notes |
 |---|---|---|---|
-| 1 | **The sensors are not detected** (the I²C scan finds no devices). They worked once, so this is most likely a loose power, GND, SDA or SCL connection to the sensor modules | You / a lab partner | Re-seat or re-solder the 4 wires (VCC→3V3, GND→G, SDA→D2, SCL→D1). The serial log shows `[i2c] devices: 0x57 0x68` when they are fixed |
+| 1 | ~~**The sensors are not detected**~~ Fixed in firmware 0.4.1. It was a firmware bug, not wiring: the I²C bus-recovery routine left the SCL output latch HIGH, so the ESP8266 I²C driver could never pull SCL low and every address NACKed. The board now logs `[i2c] devices: 0x57 0x68` and `[imu] WHO_AM_I 0x70, init ok` | Done | |
 | 2 | **Deploy the website** (frontend, backend) | Next step | See §3 |
 | 3 | ~~**HTTPS in the firmware config pull**~~ Done in 0.4.0 (BearSSL). Board pulls from https://geriatric-care-backend.onrender.com | Done | |
 | 4 | Real SMS from the website (Exotel + India DLT template approval) | You (account) | Simulated until then. The SIM900A on the board can already send a real backup SMS |
