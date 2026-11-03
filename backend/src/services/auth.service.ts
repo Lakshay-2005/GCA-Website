@@ -1,7 +1,7 @@
 import { randomBytes } from "crypto";
 import { prisma } from "../db/prisma";
 import { AppError } from "../errors/AppError";
-import { hashPassword, verifyPassword } from "../utils/password";
+import { hashPassword, needsRehash, verifyPassword } from "../utils/password";
 import { hashToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { parseDurationMs } from "../utils/time";
 import { env } from "../config/env";
@@ -106,7 +106,14 @@ export const AuthService = {
       throw AppError.unauthorized("Invalid email or password.");
     }
 
-    await AuditService.record({ actorUserId: user.id, action: "auth.login", resourceType: "User" });
+    // Off the response path: the audit write never throws (it logs its own failures), and a
+    // cost upgrade of the stored hash only has to happen eventually.
+    void AuditService.record({ actorUserId: user.id, action: "auth.login", resourceType: "User" });
+    if (needsRehash(user.passwordHash)) {
+      void hashPassword(password)
+        .then((passwordHash) => prisma.user.updateMany({ where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash } }))
+        .catch((err) => logger.warn({ err }, "Password rehash after login failed"));
+    }
 
     const tokens = await issueTokenPair(user);
     return { user: toPublicUser(user), ...tokens };
