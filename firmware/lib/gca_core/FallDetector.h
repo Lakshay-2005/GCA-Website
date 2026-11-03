@@ -7,7 +7,9 @@ namespace gca {
  * Threshold fall detector on the resultant acceleration |a| (in g).
  *
  * Behaviour (edge-triggered, self-re-arming):
- *  - ARMED: when |a| exceeds `thresholdG`, a NEW event is reported once.
+ *  - ARMED: |a| above `thresholdG` adds sample time to a leaky accumulator; time below drains
+ *    it at half speed. A NEW event is reported once the accumulator reaches `minAboveMs`, so a
+ *    single sharp tap (one short spike) is ignored while a real shake or impact is not.
  *  - TRIGGERED: further spikes belong to the same impact and are ignored.
  *  - Re-arms only after BOTH `minRearmMs` have passed since the trigger AND
  *    |a| has stayed inside the "at rest" band (1 g ± settleBandG) for
@@ -25,18 +27,31 @@ class FallDetector {
     uint32_t minRearmMs;
     float settleBandG;
     uint32_t settleMs;
+    uint32_t minAboveMs;  // accumulated time above threshold needed to trigger (0 = first sample)
   };
 
   explicit FallDetector(const Config& cfg) : cfg_(cfg) {}
 
   /** Feed one sample; returns true exactly once per new fall event. */
   bool update(float magnitudeG, uint32_t nowMs) {
+    // Gaps (e.g. a blocking network call) count as at most one 50 ms sample.
+    uint32_t dt = haveLast_ ? nowMs - lastMs_ : 10;
+    if (dt > 50) dt = 50;
+    lastMs_ = nowMs;
+    haveLast_ = true;
+
     if (!triggered_) {
       if (magnitudeG > cfg_.thresholdG) {
+        aboveMs_ += dt;
+      } else {
+        aboveMs_ = aboveMs_ > dt / 2 ? aboveMs_ - dt / 2 : 0;
+      }
+      if (magnitudeG > cfg_.thresholdG && aboveMs_ >= cfg_.minAboveMs) {
         triggered_ = true;
         triggeredAtMs_ = nowMs;
         settledSinceMs_ = 0;
         settling_ = false;
+        aboveMs_ = 0;
         return true;
       }
       return false;
@@ -66,6 +81,9 @@ class FallDetector {
   bool settling_ = false;
   uint32_t triggeredAtMs_ = 0;
   uint32_t settledSinceMs_ = 0;
+  uint32_t aboveMs_ = 0;
+  uint32_t lastMs_ = 0;
+  bool haveLast_ = false;
 };
 
 /** |a| in g from raw accelerometer counts at the configured LSB-per-g scale. */

@@ -19,8 +19,13 @@ describe("trusted contact REST visibility", () => {
     const h = await makeHousehold({ vitalsConsent: false });
     const warning = await prisma.alert.create({ data: { elderId: h.elder.id, type: "DEVICE_OFFLINE", severity: "WARNING", status: "NOTIFIED" } });
     const emergency = await prisma.alert.create({
-      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "NOTIFIED", sensorSnapshot: { heartRate: 120 } },
+      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "ESCALATED", currentEscalationTier: "TIER_3_TRUSTED_CONTACT", sensorSnapshot: { heartRate: 120 } },
     });
+    // Handled by the caregiver within the window: never escalated, so never shown to the contact.
+    const handled = await prisma.alert.create({
+      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "ACKNOWLEDGED", currentEscalationTier: "TIER_2_CAREGIVER", acknowledgedAt: new Date() },
+    });
+    expect((await request(app).get(`/api/v1/alerts/${handled.id}`).set("Authorization", `Bearer ${h.contact.token}`)).status).toBe(404);
 
     expect((await request(app).get(`/api/v1/alerts/${warning.id}`).set("Authorization", `Bearer ${h.contact.token}`)).status).toBe(404);
     expect((await request(app).get(`/api/v1/alerts/${warning.id}/timeline`).set("Authorization", `Bearer ${h.contact.token}`)).status).toBe(404);
@@ -45,7 +50,7 @@ describe("trusted contact REST visibility", () => {
     const h = await makeHousehold({ vitalsConsent: false });
     await prisma.elder.update({ where: { id: h.elder.id }, data: { medicalHistory: "SECRET-HISTORY", careNotes: "SECRET-NOTES", address: "SECRET-ADDRESS" } });
     const a = await prisma.alert.create({
-      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "NOTIFIED", sensorSnapshot: { heartRate: 131 }, riskInfo: { r: 1 } },
+      data: { elderId: h.elder.id, type: "FALL", severity: "EMERGENCY", status: "ESCALATED", currentEscalationTier: "TIER_3_TRUSTED_CONTACT", sensorSnapshot: { heartRate: 131 }, riskInfo: { r: 1 } },
     });
     const auth = { Authorization: `Bearer ${h.contact.token}` };
     const bodies = [
@@ -275,8 +280,9 @@ describe("realtime consent enforcement", () => {
     const tc = await connect(h.contact.token);
     const got = collect(tc, "alert.created") as Record<string, unknown>[];
 
-    emitAlertEvent(h.elder.id, "alert.created", { id: "w", severity: "WARNING", sensorSnapshot: { x: 1 } });
-    emitAlertEvent(h.elder.id, "alert.created", { id: "e", severity: "EMERGENCY", sensorSnapshot: { heartRate: 130 } });
+    emitAlertEvent(h.elder.id, "alert.created", { id: "w", severity: "WARNING", currentEscalationTier: "TIER_3_TRUSTED_CONTACT", sensorSnapshot: { x: 1 } });
+    emitAlertEvent(h.elder.id, "alert.created", { id: "c", severity: "EMERGENCY", currentEscalationTier: "TIER_2_CAREGIVER" });
+    emitAlertEvent(h.elder.id, "alert.created", { id: "e", severity: "EMERGENCY", currentEscalationTier: "TIER_3_TRUSTED_CONTACT", sensorSnapshot: { heartRate: 130 } });
     await sleep(150);
     expect(got.map((a) => a.id)).toEqual(["e"]);
     expect(got[0]!.sensorSnapshot).toBeUndefined();
@@ -284,7 +290,7 @@ describe("realtime consent enforcement", () => {
     const rel = await prisma.trustedContactRelationship.findFirstOrThrow({ where: { elderId: h.elder.id, contactUserId: h.contact.user.id } });
     const del = await request(app).delete(`/api/v1/trusted-contacts/${rel.id}`).set("Authorization", `Bearer ${h.caregiver.token}`);
     expect(del.status).toBe(200);
-    emitAlertEvent(h.elder.id, "alert.created", { id: "e2", severity: "EMERGENCY" });
+    emitAlertEvent(h.elder.id, "alert.created", { id: "e2", severity: "EMERGENCY", currentEscalationTier: "TIER_3_TRUSTED_CONTACT" });
     await sleep(150);
     expect(got.map((a) => a.id)).toEqual(["e"]);
   });

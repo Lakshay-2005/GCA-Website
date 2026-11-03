@@ -23,12 +23,16 @@
 #define IMU_ACCEL_FS_BITS 0x10  // ACCEL_CONFIG[4:3] = 2 -> ±8 g
 #define IMU_LSB_PER_G 4096.0f
 #define IMU_SAMPLE_INTERVAL_MS 10  // 100 Hz
+// Accelerometer low-pass ~20 Hz (DLPF_CFG / A_DLPF_CFG = 4): a light tap is a sharp spike and is
+// smoothed away; a shake or a fall lasts long enough to pass.
+#define IMU_DLPF_BITS 0x04
 
 // ── Fall detection (prototype threshold rule — tune on real hardware) ────
 #define FALL_THRESHOLD_G 2.5f     // resultant |a| above this starts an event
 #define FALL_MIN_REARM_MS 3000    // same impact for at least this long
 #define FALL_SETTLE_BAND_G 0.35f  // "at rest" = 1 g ± this
 #define FALL_SETTLE_MS 1500       // must be at rest this long before re-arming
+#define FALL_MIN_ABOVE_MS 30      // time above threshold needed (a single tap spike is ignored)
 
 // ── Pulse oximeter ───────────────────────────────────────────────────────
 // MAX30100 is supported via oxullo/MAX30100lib. A MAX30102 needs a different
@@ -52,6 +56,9 @@
 // If ThingSpeak has not confirmed an upload carrying a fall event within this
 // window, the wearable sends ONE local SMS for that event via the SIM900A.
 #define FALLBACK_AFTER_MS 60000UL
+// The caregiver is texted on every fall. If the website shows no acknowledgement within this window
+// (overridden by the caregiver response time set on the website), the trusted contact is texted too.
+#define CAREGIVER_WINDOW_DEFAULT_MS 60000UL
 #define FALLBACK_MAX_SMS_ATTEMPTS 2
 #define SIM_BAUD 9600
 #define SIM_CMD_TIMEOUT_MS 5000

@@ -250,8 +250,8 @@ export const TelemetryService = {
         alert.id,
         "DEVICE_FALLBACK_SMS_REPORTED",
         telemetry.fallbackSmsStatus === 1
-          ? "The wearable reports its local GSM fallback SMS was accepted by the modem (handset delivery not confirmed)."
-          : "The wearable reports its local GSM fallback SMS failed.",
+          ? "The wearable texted the caregiver from its SIM card (accepted by the modem; handset delivery not confirmed)."
+          : "The wearable could not send its SMS to the caregiver (SIM card or network problem).",
       );
     }
     return { stored: true as const, newer: newer.count === 1, alertId: alert.id };

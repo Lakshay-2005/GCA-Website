@@ -34,6 +34,7 @@ router.get("/health/ready", async (_req, res) => {
 
 // Wearable config pull (shared device key, plain text). No user session.
 router.get("/device-config/:deviceIdentifier", EmergencySettingsController.deviceConfig);
+router.get("/device-config/:deviceIdentifier/event/:seq", EmergencySettingsController.deviceEventState);
 
 router.use("/auth", authRoutes);
 router.use("/users", usersRoutes);
