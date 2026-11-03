@@ -111,6 +111,7 @@ export function AlertQueue({
                     <Link
                       href={`${hrefBase}/${a.id}`}
                       onClick={(e) => onSelect && e.preventDefault()}
+                      data-no-progress={onSelect ? "" : undefined}
                       className="text-[15px] font-bold text-neutral-900 hover:underline"
                     >
                       {ALERT_TYPE_LABEL[a.type]}
