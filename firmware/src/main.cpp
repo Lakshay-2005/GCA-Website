@@ -166,24 +166,40 @@ String cleanMessage(const String& m) {
 // ── I2C bus recovery + scan (a sensor caught mid-transfer by a reset can hold SDA low) ──
 uint8_t imuAddr = IMU_I2C_ADDR;
 
+// Open-drain helpers: a line is either released (pulled up) or actively pulled LOW. It is never
+// driven HIGH, which would fight a slave holding the line low.
+static void lineRelease(uint8_t pin) { pinMode(pin, INPUT_PULLUP); }
+static void lineLow(uint8_t pin) {
+  digitalWrite(pin, LOW);
+  pinMode(pin, OUTPUT);
+}
+
 void i2cRecover() {
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
-  pinMode(PIN_I2C_SCL, OUTPUT);
-  for (int i = 0; i < 9; ++i) {
-    digitalWrite(PIN_I2C_SCL, LOW);
+  lineRelease(PIN_I2C_SDA);
+  lineRelease(PIN_I2C_SCL);
+  delayMicroseconds(10);
+  if (digitalRead(PIN_I2C_SDA) == LOW) {
+    // A slave reset mid-byte is holding SDA: clock it out (max 9 pulses), then send a STOP.
+    Serial.println(F("[i2c] SDA held low - recovering bus"));
+    for (int i = 0; i < 9 && digitalRead(PIN_I2C_SDA) == LOW; ++i) {
+      lineLow(PIN_I2C_SCL);
+      delayMicroseconds(5);
+      lineRelease(PIN_I2C_SCL);
+      delayMicroseconds(5);
+    }
+    lineLow(PIN_I2C_SDA);
     delayMicroseconds(5);
-    digitalWrite(PIN_I2C_SCL, HIGH);
+    lineRelease(PIN_I2C_SDA);  // SDA rises while SCL is high = STOP
     delayMicroseconds(5);
   }
-  // STOP: SDA low -> high while SCL high
-  pinMode(PIN_I2C_SDA, OUTPUT);
+  // REQUIRED: the core I2C driver pulls a line low by enabling its output (GPES) and assumes the
+  // output latch is already 0. If a latch is left HIGH, SCL/SDA can never go low, every address
+  // NACKs and all sensors look "missing" (this was the 0.3.0/0.4.0 fall-detection regression).
   digitalWrite(PIN_I2C_SDA, LOW);
-  delayMicroseconds(5);
-  digitalWrite(PIN_I2C_SCL, HIGH);
-  delayMicroseconds(5);
-  pinMode(PIN_I2C_SDA, INPUT_PULLUP);
+  digitalWrite(PIN_I2C_SCL, LOW);
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   Wire.setClock(100000);
+  delay(5);
 }
 
 void i2cScan() {
