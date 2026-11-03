@@ -79,6 +79,7 @@ uint32_t buzzerStartMs = 0;
 bool buttonStable = true;  // INPUT_PULLUP: HIGH = released
 bool buttonLastRead = true;
 uint32_t buttonChangedMs = 0;
+uint32_t buttonPressedAtMs = 0;
 
 uint32_t lastStatusMs = 0;
 
@@ -262,7 +263,7 @@ bool initImu() {
             && imuWrite(0x1A, IMU_DLPF_BITS);     // low-pass (MPU6050: accel + gyro; MPU6500: gyro)
   // The MPU6500 family has a separate accelerometer low-pass (ACCEL_CONFIG2). It smooths away sharp taps.
   if (ok && who != 0x68) ok = imuWrite(0x1D, IMU_DLPF_BITS);
-  Serial.printf("[imu] WHO_AM_I 0x%02X, init %s, range +-8g\n", who, ok ? "ok" : "FAILED");
+  Serial.printf("[imu] WHO_AM_I 0x%02X, init %s, range +-2g\n", who, ok ? "ok" : "FAILED");
   return ok;
 }
 
@@ -516,12 +517,12 @@ void serviceButton(uint32_t now) {
     buttonLastRead = reading;
     buttonChangedMs = now;
   }
-  // Long hold (buzzer silent) opens the Wi-Fi setup portal. Never a hold-at-boot: D3 is GPIO0.
-  if (buttonStable == LOW && !buzzerOn && !portalActive && now - buttonChangedMs >= PORTAL_HOLD_MS) {
-    buttonChangedMs = now;  // one trigger per hold
-    startPortal();
-  }
   if (now - buttonChangedMs >= BUTTON_DEBOUNCE_MS && reading != buttonStable) {
+    // Released after a 5-15 s hold with the buzzer silent: open the Wi-Fi setup portal.
+    // A latched/stuck button (held longer) never opens it. Never a hold-at-boot: D3 is GPIO0.
+    const uint32_t held = now - buttonPressedAtMs;
+    if (buttonStable == LOW && reading == HIGH && !buzzerOn && !portalActive && held >= PORTAL_HOLD_MS && held <= PORTAL_HOLD_MAX_MS) startPortal();
+    if (reading == LOW) buttonPressedAtMs = now;
     buttonStable = reading;
     if (buttonStable == LOW && buzzerOn) {
       // The button ONLY silences the local buzzer. It does not cancel the event,
@@ -600,6 +601,39 @@ void serviceSms(uint32_t now) {
   }
 }
 
+// One AT command, blocking (boot only): returns the modem reply with line breaks folded.
+String simQuery(const char* cmd, uint32_t waitMs) {
+  while (simSerial.available()) simSerial.read();
+  simSerial.print(cmd);
+  simSerial.print("\r");
+  String r;
+  const uint32_t start = millis();
+  while (millis() - start < waitMs) {
+    while (simSerial.available()) r += (char)simSerial.read();
+    if (r.indexOf("OK\r") >= 0 || r.indexOf("ERROR") >= 0) break;
+    yield();
+  }
+  r.replace("\r", " ");
+  r.replace("\n", " ");
+  r.trim();
+  return r;
+}
+
+// Logs whether the SIM900A can send an SMS at all: modem, SIM, network, signal, and the balance
+// reply from the operator (USSD *123#, Airtel/Jio/Vi). Runs once at boot, before monitoring starts.
+void simHealthCheck() {
+  const String at = simQuery("AT", 1500);
+  if (at.indexOf("OK") < 0) {
+    Serial.println(F("[sim] modem not answering (check SIM900A power: it needs its own 2 A supply, and TX/RX on D6/D7)"));
+    return;
+  }
+  Serial.printf("[sim] SIM: %s\n", simQuery("AT+CPIN?", 2000).c_str());
+  Serial.printf("[sim] network: %s (1 or 5 = registered)\n", simQuery("AT+CREG?", 2000).c_str());
+  Serial.printf("[sim] signal: %s (0-31, 99 = none; below 10 is weak)\n", simQuery("AT+CSQ", 2000).c_str());
+  Serial.printf("[sim] operator: %s\n", simQuery("AT+COPS?", 3000).c_str());
+  // Balance is not queried: an open USSD session keeps the modem sending unsolicited data.
+}
+
 // ── Arduino entry points ─────────────────────────────────────────────────
 void setup() {
   Serial.begin(115200);
@@ -616,6 +650,7 @@ void setup() {
 
   loadSeq();
   loadCfg();
+  simHealthCheck();
   applySmsPolicy();
   Serial.printf("[gca] last event seq %lu, caregiver SMS %s, trusted-contact SMS %s\n", (unsigned long)lastSeq,
                 smsPolicy.caregiverConfigured ? "on" : "OFF", smsPolicy.contactConfigured ? "on" : "OFF");

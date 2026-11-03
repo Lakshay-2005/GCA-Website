@@ -18,21 +18,21 @@
 
 // ── IMU (MPU6500; MPU6050 also accepted) ─────────────────────────────────
 #define IMU_I2C_ADDR 0x68
-// ±8 g full scale (4096 LSB/g). The original code ran at the ±2 g power-on default,
-// where each axis saturates at ~2 g and a 2.5 g resultant is barely reachable.
-#define IMU_ACCEL_FS_BITS 0x10  // ACCEL_CONFIG[4:3] = 2 -> ±8 g
-#define IMU_LSB_PER_G 4096.0f
-#define IMU_SAMPLE_INTERVAL_MS 10  // 100 Hz
-// Accelerometer low-pass ~20 Hz (DLPF_CFG / A_DLPF_CFG = 4): a light tap is a sharp spike and is
-// smoothed away; a shake or a fall lasts long enough to pass.
-#define IMU_DLPF_BITS 0x04
+// ±2 g full scale, exactly like the original prototype sketch (the behaviour in the demo video).
+// Each axis saturates at 2 g, so a sharp tap along one axis tops out near sqrt(2^2 + 1^2) = 2.24 g
+// and never reaches the 2.5 g threshold, while a real shake or fall moving several axes does.
+#define IMU_ACCEL_FS_BITS 0x00  // ACCEL_CONFIG[4:3] = 0 -> ±2 g
+#define IMU_LSB_PER_G 16384.0f
+#define IMU_SAMPLE_INTERVAL_MS 50  // the original loop sampled about every 50 ms
+// No extra low-pass (power-on default, as in the original sketch).
+#define IMU_DLPF_BITS 0x00
 
 // ── Fall detection (prototype threshold rule — tune on real hardware) ────
 #define FALL_THRESHOLD_G 2.5f     // resultant |a| above this starts an event
 #define FALL_MIN_REARM_MS 3000    // same impact for at least this long
 #define FALL_SETTLE_BAND_G 0.35f  // "at rest" = 1 g ± this
 #define FALL_SETTLE_MS 1500       // must be at rest this long before re-arming
-#define FALL_MIN_ABOVE_MS 30      // time above threshold needed (a single tap spike is ignored)
+#define FALL_MIN_ABOVE_MS 0       // one sample above the threshold is a fall (original behaviour)
 
 // ── Pulse oximeter ───────────────────────────────────────────────────────
 // MAX30100 is supported via oxullo/MAX30100lib. A MAX30102 needs a different
@@ -69,6 +69,9 @@
 // Hold the button for this long (while the buzzer is silent) to open the
 // "GCA-Setup" Wi-Fi portal. Fall detection keeps running while it is open.
 #define PORTAL_HOLD_MS 5000UL
+// The portal opens when a 5-15 s hold is RELEASED. A button that stays pressed (latched or stuck)
+// therefore never opens it, and a short press only mutes the buzzer.
+#define PORTAL_HOLD_MAX_MS 15000UL
 #define PORTAL_TIMEOUT_S 300
 #define PORTAL_AP_NAME "GCA-Setup"
 // Also open the portal automatically if Wi-Fi has never connected this long after boot.

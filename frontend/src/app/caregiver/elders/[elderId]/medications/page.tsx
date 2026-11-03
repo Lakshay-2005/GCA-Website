@@ -196,6 +196,29 @@ export default function CaregiverMedicationsPage({
   );
 }
 
+const TIME_PRESETS = [
+  { label: "Morning", time: "08:00" },
+  { label: "Afternoon", time: "14:00" },
+  { label: "Evening", time: "20:00" },
+  { label: "Bedtime", time: "22:00" },
+];
+const INSTRUCTION_PRESETS = ["After food", "Before food", "With water", "Do not crush"];
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-[14px] transition-colors ${
+        active ? "border-primary bg-primary-light font-medium text-primary" : "border-neutral-200 text-neutral-700 hover:bg-neutral-100"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function AddMedicationModal({
   elderId,
   isOpen,
@@ -213,6 +236,8 @@ function AddMedicationModal({
   const [scheduleTimes, setScheduleTimes] = useState<string[]>(["08:00"]);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const times = [...new Set(scheduleTimes)].sort();
+  const valid = name.trim().length > 0 && dosage.trim().length > 0 && times.length > 0;
 
   function reset() {
     setName("");
@@ -222,29 +247,24 @@ function AddMedicationModal({
     setError(null);
   }
 
+  function togglePreset(time: string) {
+    setScheduleTimes((prev) => (prev.includes(time) ? prev.filter((t) => t !== time) : [...prev, time]));
+  }
+
   async function handleSubmit() {
-    if (scheduleTimes.length === 0) {
-      setError("Add at least one time.");
+    if (!valid) {
+      setError("Add a name, a dosage and at least one time");
       return;
     }
     setError(null);
     setIsSubmitting(true);
     try {
-      await MedicationApi.create(elderId, {
-        name,
-        dosage,
-        instructions: instructions || undefined,
-        scheduleTimes,
-      });
+      await MedicationApi.create(elderId, { name: name.trim(), dosage: dosage.trim(), instructions: instructions.trim() || undefined, scheduleTimes: times });
       onCreated();
       onClose();
       reset();
     } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Could not add this medication.",
-      );
+      setError(err instanceof ApiClientError ? err.message : "Could not add this medication");
     } finally {
       setIsSubmitting(false);
     }
@@ -257,42 +277,58 @@ function AddMedicationModal({
         onClose();
         reset();
       }}
-      title="Add Medication"
+      title="Add medication"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            variant="primary"
-            onClick={handleSubmit}
-            isLoading={isSubmitting}
-          >
-            Add
+          <Button variant="primary" onClick={handleSubmit} isLoading={isSubmitting} disabled={!valid}>
+            Add medication
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <Input
-          label="Name"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Input
-          label="Dosage"
-          required
-          value={dosage}
-          onChange={(e) => setDosage(e.target.value)}
-        />
-        <Input
-          label="Instructions (optional)"
-          value={instructions}
-          onChange={(e) => setInstructions(e.target.value)}
-        />
-        <ScheduleTimesInput value={scheduleTimes} onChange={setScheduleTimes} />
-        {error && <p className="text-secondary text-emergency">{error}</p>}
+      <div className="flex flex-col gap-6">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_160px]">
+          <Input label="Medicine name" placeholder="e.g. Metformin" required value={name} onChange={(e) => setName(e.target.value)} />
+          <Input label="Dosage" placeholder="e.g. 500 mg" required value={dosage} onChange={(e) => setDosage(e.target.value)} />
+        </div>
+
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 text-[14px] font-medium text-neutral-900">When to take it, every day</legend>
+          <div className="flex flex-wrap gap-2">
+            {TIME_PRESETS.map((p) => (
+              <Chip key={p.time} active={scheduleTimes.includes(p.time)} onClick={() => togglePreset(p.time)}>
+                {p.label} <span className="tabular font-mono text-[12px] opacity-70">{p.time}</span>
+              </Chip>
+            ))}
+          </div>
+          <ScheduleTimesInput value={scheduleTimes} onChange={setScheduleTimes} />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1 text-[14px] font-medium text-neutral-900">Instructions</legend>
+          <div className="flex flex-wrap gap-2">
+            {INSTRUCTION_PRESETS.map((t) => (
+              <Chip key={t} active={instructions === t} onClick={() => setInstructions(instructions === t ? "" : t)}>
+                {t}
+              </Chip>
+            ))}
+          </div>
+          <Input label="Or write your own (optional)" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+        </fieldset>
+
+        <div className="rounded-xl bg-surface-2 p-4" aria-live="polite">
+          <p className="text-[13px] text-neutral-500">The elder will be reminded</p>
+          <p className="mt-1 text-[15px] font-medium text-neutral-900">
+            {name.trim() || "This medicine"}
+            {dosage.trim() && <span className="font-normal text-neutral-500"> · {dosage.trim()}</span>}
+          </p>
+          <p className="tabular mt-1 font-mono text-[13px] text-neutral-700">{times.length ? times.join("  ·  ") : "No time chosen"}</p>
+          {instructions.trim() && <p className="mt-1 text-[13px] text-neutral-500">{instructions.trim()}</p>}
+        </div>
+        {error && <p className="text-[14px] text-emergency">{error}</p>}
       </div>
     </Modal>
   );

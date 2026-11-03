@@ -23,8 +23,8 @@ export function ScheduleTimesInput({ value, onChange }: { value: string[]; onCha
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-secondary font-medium text-neutral-700">Daily Schedule</label>
-      <p className="text-caption text-neutral-500">Add each time this medication repeats, every day.</p>
+      <label className="text-secondary font-medium text-neutral-700">Other times</label>
+      <p className="text-caption text-neutral-500">Add any other time it repeats every day</p>
 
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2">
@@ -56,7 +56,7 @@ export function ScheduleTimesInput({ value, onChange }: { value: string[]; onCha
         />
         <Button type="button" variant="secondary" size="sm" onClick={addTime}>
           <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
-          Add Time
+          Add time
         </Button>
       </div>
     </div>

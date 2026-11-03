@@ -68,6 +68,7 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
           }) })).filter((g) => g.doses.length);
 
           return (
+            <div className="flex flex-col gap-6">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
               <section aria-labelledby="today-meds" className="flex flex-col gap-4">
                 <h2 id="today-meds" className="sr-only">
@@ -111,9 +112,8 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
                   </div>
                 ))}
               </aside>
-              <div className="lg:col-span-2">
-                <MedicationCalendar medications={medications} />
-              </div>
+            </div>
+            <MedicationCalendar medications={medications} />
             </div>
           );
         }}
