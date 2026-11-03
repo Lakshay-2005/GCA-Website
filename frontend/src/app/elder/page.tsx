@@ -21,11 +21,11 @@ import { dayTime, isToday } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { ElderDashboard, TrustedContactView } from "@/types/api";
 
-const STATUS_TONE: Record<ElderStatusTone, { card: string; chip: string; icon: LucideIcon }> = {
-  emergency: { card: "from-red-50 to-rose-50 dark:from-red-500/10 dark:to-rose-500/5 border-red-200/70 dark:border-red-400/20", chip: "bg-emergency text-white", icon: ShieldAlert },
-  attention: { card: "from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/5 border-amber-200/70 dark:border-amber-400/20", chip: "bg-warning text-white", icon: TriangleAlert },
-  unknown: { card: "from-neutral-100 to-neutral-50 border-neutral-200", chip: "bg-neutral-500 text-white", icon: HelpCircle },
-  ok: { card: "from-emerald-50 to-teal-50 dark:from-emerald-500/10 dark:to-teal-500/5 border-emerald-200/70 dark:border-emerald-400/20", chip: "bg-success text-white", icon: CheckCircle2 },
+const STATUS_TONE: Record<ElderStatusTone, { edge: string; chip: string; icon: LucideIcon }> = {
+  emergency: { edge: "border-l-emergency", chip: "bg-emergency-light text-emergency", icon: ShieldAlert },
+  attention: { edge: "border-l-warning", chip: "bg-warning-light text-warning", icon: TriangleAlert },
+  unknown: { edge: "border-l-neutral-400", chip: "bg-neutral-100 text-neutral-600", icon: HelpCircle },
+  ok: { edge: "border-l-success", chip: "bg-success-light text-success", icon: CheckCircle2 },
 };
 
 function greetingForNow(): string {
@@ -36,9 +36,9 @@ function greetingForNow(): string {
 }
 
 const rise = (i: number) => ({
-  initial: { opacity: 0, y: 14 },
+  initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.4, delay: 0.05 * i, ease: [0.22, 1, 0.36, 1] as const },
+  transition: { duration: 0.3, delay: 0.04 * i, ease: [0.22, 1, 0.36, 1] as const },
 });
 
 /**
@@ -73,17 +73,17 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
     <div className="flex flex-col gap-6">
       <motion.header {...rise(0)} className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-[17px] font-medium text-neutral-500">{today}</p>
-          <h1 className="text-elder-heading text-neutral-900 sm:text-elder-display">
+          <p className="text-[18px] text-neutral-500">
             {greetingForNow()}, {firstName}
-          </h1>
+          </p>
+          <h1 className="text-elder-heading text-neutral-900 sm:text-elder-display">{today}</h1>
         </div>
         <Link
           href="/elder/voice"
           aria-label="Talk to GCA"
-          className="pressable flex h-14 shrink-0 items-center gap-2 rounded-full border border-neutral-200 bg-surface px-4 text-[17px] font-bold text-neutral-800 shadow-xs hover:bg-neutral-100 sm:px-5"
+          className="pressable flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-neutral-200 bg-surface px-4 text-[17px] font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 sm:px-5"
         >
-          <Mic className="h-6 w-6 text-primary" strokeWidth={2.25} aria-hidden="true" />
+          <Mic className="h-6 w-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden sm:inline">Talk</span>
         </Link>
       </motion.header>
@@ -112,10 +112,10 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                     {...rise(1)}
                     role="status"
                     aria-live="polite"
-                    className={cn("flex items-center gap-5 rounded-[28px] border bg-gradient-to-br p-6 sm:p-7", tone.card)}
+                    className={cn("flex items-center gap-5 rounded-2xl border border-l-4 border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7", tone.edge)}
                   >
-                    <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full shadow-inset-hi sm:h-[72px] sm:w-[72px]", tone.chip)}>
-                      <tone.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={2.25} aria-hidden="true" />
+                    <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full", tone.chip)}>
+                      <tone.icon className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-elder-heading text-neutral-900">{status.title}</p>
@@ -124,12 +124,12 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                   </motion.section>
                 )}
 
-                <motion.section {...rise(2)} aria-labelledby="next-heading" className="rounded-[28px] border border-neutral-200/70 bg-surface p-6 shadow-card sm:p-7">
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <h2 id="next-heading" className="flex items-center gap-2.5 text-[15px] font-bold uppercase tracking-wider text-neutral-500">
-                      <Pill className="h-5 w-5 text-primary" strokeWidth={2.25} aria-hidden="true" /> {next ? "Now" : "Next up"}
+                <motion.section {...rise(2)} aria-labelledby="next-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
+                  <div className="mb-5 flex items-center justify-between gap-4">
+                    <h2 id="next-heading" className="flex items-center gap-2.5 text-[20px] font-semibold text-neutral-900">
+                      <Pill className="h-6 w-6 text-primary" strokeWidth={1.75} aria-hidden="true" /> {next ? "Medicine to take now" : "Your medicine"}
                     </h2>
-                    {todays.length > 0 && <ProgressDots total={todays.length} done={done} />}
+                    {todays.length > 0 && <DoseRing total={todays.length} done={done} />}
                   </div>
                   {next ? (
                     <div className="flex flex-col gap-5">
@@ -145,24 +145,24 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                     </div>
                   ) : later ? (
                     <p className="text-elder-body text-neutral-700">
-                      <span className="font-bold text-neutral-900">{later.medicationName}</span> at {dayTime(later.scheduledFor).replace(/^Today /, "")}. Nothing to take right now.
+                      <span className="font-semibold text-neutral-900">{later.medicationName}</span> at {dayTime(later.scheduledFor).replace(/^Today /, "")}. Nothing to take right now.
                     </p>
                   ) : todays.length ? (
                     <p className="flex items-center gap-2 text-elder-body font-semibold text-success">
-                      <CheckCircle2 className="h-6 w-6" aria-hidden="true" /> All of today&apos;s medicine is done.
+                      <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" /> All of today&apos;s medicine is done
                     </p>
                   ) : (
-                    <p className="text-elder-body text-neutral-600">No medicine is scheduled for today.</p>
+                    <p className="text-elder-body text-neutral-600">No medicine is scheduled for today</p>
                   )}
                 </motion.section>
 
                 {todays.length > 1 && (
-                  <motion.section {...rise(3)} aria-labelledby="today-heading" className="rounded-[28px] border border-neutral-200/70 bg-surface p-6 shadow-card sm:p-7">
+                  <motion.section {...rise(3)} aria-labelledby="today-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
                     <div className="mb-1 flex items-center justify-between">
-                      <h2 id="today-heading" className="text-[22px] font-bold text-neutral-900">
+                      <h2 id="today-heading" className="text-[20px] font-semibold text-neutral-900">
                         Today&apos;s medicine
                       </h2>
-                      <Link href="/elder/medications" className="pressable flex min-h-touch items-center gap-1 rounded-full px-3 text-[17px] font-bold text-primary hover:bg-primary-light">
+                      <Link href="/elder/medications" className="flex min-h-touch items-center gap-1 rounded-xl px-3 text-[17px] font-medium text-primary transition-colors hover:bg-primary-light">
                         All <ChevronRight className="h-5 w-5" aria-hidden="true" />
                       </Link>
                     </div>
@@ -172,48 +172,48 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
               </div>
 
               <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8 lg:self-start" aria-label="Help and readings">
-                <motion.section {...rise(2)} aria-labelledby="help-heading" className="rounded-[28px] border border-neutral-200/70 bg-surface p-6 shadow-card">
-                  <h2 id="help-heading" className="text-[22px] font-bold text-neutral-900">
+                <motion.section {...rise(2)} aria-labelledby="help-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card">
+                  <h2 id="help-heading" className="text-[20px] font-semibold text-neutral-900">
                     Need help?
                   </h2>
                   <Link
                     href="/elder/emergency"
-                    className="pressable mt-4 flex min-h-[76px] items-center justify-center gap-3 rounded-[22px] bg-gradient-to-b from-red-500 to-red-600 px-5 text-[24px] font-bold text-white shadow-raised shadow-inset-hi hover:from-red-600 hover:to-red-700 focus-visible:ring-emergency"
+                    className="pressable mt-4 flex min-h-[76px] items-center justify-center gap-3 rounded-2xl bg-emergency px-5 text-[24px] font-semibold text-white transition-colors hover:bg-emergency/90 focus-visible:ring-emergency"
                   >
-                    <ShieldAlert className="h-7 w-7" strokeWidth={2.25} aria-hidden="true" />
+                    <ShieldAlert className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
                     Get help now
                   </Link>
                   <div className="mt-5">
-                    <p className="flex items-center gap-2 text-[15px] font-bold uppercase tracking-wider text-neutral-500">
-                      <Users className="h-4 w-4" aria-hidden="true" /> Who gets told
+                    <p className="flex items-center gap-2 text-[17px] font-medium text-neutral-600">
+                      <Users className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" /> Who gets told
                     </p>
                     <ol className="mt-3 flex flex-col gap-3">
                       <li className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-[16px] font-bold text-primary">1</span>
+                        <span className="tabular flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-[16px] font-semibold text-primary">1</span>
                         <span className="text-[17px] leading-snug text-neutral-700">
-                          <span className="font-bold text-neutral-900">Your caregiver</span>, right away
+                          <span className="font-semibold text-neutral-900">Your caregiver</span>, right away, by app and SMS
                         </span>
                       </li>
                       {(contacts ?? []).slice(0, 3).map((c) => (
                         <li key={c.id} className="flex items-center gap-3">
                           <Avatar name={c.name} size="md" />
                           <span className="text-[17px] leading-snug text-neutral-700">
-                            <span className="font-bold text-neutral-900">{c.name}</span>
+                            <span className="font-semibold text-neutral-900">{c.name}</span>
                             {c.relationshipLabel && <span className="text-neutral-500"> ({c.relationshipLabel})</span>}, if there&apos;s no reply in 1 minute
                           </span>
                         </li>
                       ))}
                     </ol>
-                    <p className="mt-4 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance. For urgent medical help, call 112.</p>
+                    <p className="mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance. For urgent medical help, call 112.</p>
                   </div>
                 </motion.section>
 
-                <motion.section {...rise(3)} aria-labelledby="vitals-heading" className="rounded-[28px] border border-neutral-200/70 bg-surface p-6 shadow-card">
+                <motion.section {...rise(3)} aria-labelledby="vitals-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card">
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 id="vitals-heading" className="text-[22px] font-bold text-neutral-900">
+                    <h2 id="vitals-heading" className="text-[20px] font-semibold text-neutral-900">
                       Right now
                     </h2>
-                    <Link href="/elder/health" className="pressable flex min-h-touch items-center gap-1 rounded-full px-3 text-[17px] font-bold text-primary hover:bg-primary-light">
+                    <Link href="/elder/health" className="flex min-h-touch items-center gap-1 rounded-xl px-3 text-[17px] font-medium text-primary transition-colors hover:bg-primary-light">
                       More <ChevronRight className="h-5 w-5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -232,20 +232,32 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
   );
 }
 
-function ProgressDots({ total, done }: { total: number; done: number }) {
+/** Today's medicine as a ring: the share of doses taken, with the count in the middle. */
+function DoseRing({ total, done }: { total: number; done: number }) {
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  const share = total ? done / total : 0;
   return (
-    <span className="flex items-center gap-2 text-[16px] font-semibold text-neutral-500" aria-label={`${done} of ${total} doses done today`}>
-      <span className="flex gap-1" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <motion.span
-            key={i}
-            initial={false}
-            animate={{ scale: i < done ? 1 : 0.85 }}
-            className={cn("h-2.5 w-2.5 rounded-full", i < done ? "bg-success" : "bg-neutral-300")}
-          />
-        ))}
+    <span className="relative flex h-14 w-14 shrink-0 items-center justify-center" role="img" aria-label={`${done} of ${total} doses taken today`}>
+      <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx="28" cy="28" r={r} fill="none" strokeWidth="6" className="stroke-neutral-200" />
+        <motion.circle
+          cx="28"
+          cy="28"
+          r={r}
+          fill="none"
+          strokeWidth="6"
+          strokeLinecap="round"
+          className={done === total ? "stroke-success" : "stroke-primary"}
+          strokeDasharray={c}
+          initial={false}
+          animate={{ strokeDashoffset: c * (1 - share) }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </svg>
+      <span className="tabular relative text-[15px] font-semibold text-neutral-900">
+        {done}/{total}
       </span>
-      {done}/{total}
     </span>
   );
 }
@@ -256,12 +268,12 @@ function TodaySkeleton({ bare = false }: { bare?: boolean }) {
       {!bare && <Skeleton className="h-16 w-2/3 max-w-md" />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex flex-col gap-6">
-          <Skeleton className="h-32 rounded-[28px]" />
-          <Skeleton className="h-56 rounded-[28px]" />
+          <Skeleton className="h-32 rounded-2xl" />
+          <Skeleton className="h-56 rounded-2xl" />
         </div>
         <div className="flex flex-col gap-6">
-          <Skeleton className="h-72 rounded-[28px]" />
-          <Skeleton className="h-52 rounded-[28px]" />
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-52 rounded-2xl" />
         </div>
       </div>
     </div>

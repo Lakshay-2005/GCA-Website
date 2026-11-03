@@ -9,6 +9,7 @@ import { useRealtimeEvent } from "@/hooks/useRealtimeEvent";
 import { useDoseActions } from "@/hooks/useDoseActions";
 import { MedicationApi } from "@/lib/api/endpoints";
 import { AsyncView } from "@/components/ui/AsyncView";
+import { MedicationCalendar } from "@/components/domain/MedicationCalendar";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { DoseList, type DoseRow } from "@/components/domain/DoseList";
@@ -98,10 +99,10 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
                 {medications.map((m) => (
                   <div key={m.id} className="flex items-start gap-4 rounded-[22px] border border-neutral-200/70 bg-surface p-5 shadow-card">
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-light text-primary">
-                      <Pill className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
+                      <Pill className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-elder-body font-bold text-neutral-900">
+                      <p className="text-elder-body font-semibold text-neutral-900">
                         {m.name} <span className="font-normal text-neutral-500">· {m.dosage}</span>
                       </p>
                       <p className="text-[17px] text-neutral-600">{scheduleText(m.scheduleTimes)}</p>
@@ -110,6 +111,9 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
                   </div>
                 ))}
               </aside>
+              <div className="lg:col-span-2">
+                <MedicationCalendar medications={medications} />
+              </div>
             </div>
           );
         }}

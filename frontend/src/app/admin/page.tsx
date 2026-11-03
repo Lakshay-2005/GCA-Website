@@ -1,10 +1,11 @@
 "use client";
 
-import { Activity, Bell, Cpu, Database, MessageSquare, RefreshCw, Server, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bell, Cpu, Database, MessageSquare, RefreshCw, Server, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useFetch } from "@/hooks/useFetch";
 import { AdminApi } from "@/lib/api/endpoints";
 import { AsyncView } from "@/components/ui/AsyncView";
-import { Card, CardHeader, Stat } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { StatTile } from "@/components/ui/Panel";
 import { Button } from "@/components/ui/Button";
 import { Table } from "@/components/ui/Table";
 import { DELIVERY_STATUS_META } from "@/lib/severity";
@@ -39,9 +40,9 @@ export default function AdminDashboardPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[14px] font-medium text-neutral-500">Operations</p>
-          <h1 className="text-[30px] font-bold leading-tight tracking-tight text-neutral-900 sm:text-[36px]">{data ? overallHeadline(data) : "System health"}</h1>
-          {data && <p className="mt-1 text-[14px] text-neutral-500">Live checks · {formatDateTime(data.generatedAt)}</p>}
+          <p className="text-[14px] text-neutral-500">Operations</p>
+          <h1 className="text-[28px] font-semibold leading-9 text-neutral-900">{data ? overallHeadline(data) : "System health"}</h1>
+          {data && <p className="tabular mt-1 font-mono text-[13px] text-neutral-500">Checked {formatDateTime(data.generatedAt)}</p>}
         </div>
         <Button variant="secondary" size="sm" onClick={reload}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -52,7 +53,7 @@ export default function AdminDashboardPage() {
       <AsyncView data={data} isLoading={isLoading} error={error} onRetry={reload}>
         {(h) => (
           <>
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatusTile label="API" status={h.backend.status} icon={Server} detail={`Up ${Math.round(h.backend.uptimeSeconds / 60)} min · ${h.backend.nodeEnv}`} />
               <StatusTile
                 label="Database"
@@ -140,30 +141,21 @@ export default function AdminDashboardPage() {
               {h.jobs.length === 0 && <p className="px-5 pb-4 text-secondary text-neutral-500">Background jobs are disabled on this instance (RUN_BACKGROUND_JOBS=false).</p>}
             </Card>
 
-            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-              <Card>
-                <Users className="mb-2 h-4 w-4 text-neutral-400" strokeWidth={2} aria-hidden="true" />
-                <Stat value={h.totalUsers} label="Active accounts" size="sm" />
-              </Card>
-              <Card>
-                <Cpu className="mb-2 h-4 w-4 text-neutral-400" strokeWidth={2} aria-hidden="true" />
-                <Stat value={h.totalDevices} label="Devices" size="sm" />
-              </Card>
-              <Card>
-                <TriangleAlert className="mb-2 h-4 w-4 text-neutral-400" strokeWidth={2} aria-hidden="true" />
-                <Stat value={h.activeSystemAlertCount} label="Open system alerts" size="sm" />
-              </Card>
-              <Card>
-                <p className="mb-2 text-caption text-neutral-500">Devices by status</p>
-                <ul className="space-y-0.5 text-secondary text-neutral-700">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <StatTile label="Active accounts" value={h.totalUsers} note="All roles" />
+              <StatTile label="Devices" value={h.totalDevices} note="Registered" />
+              <StatTile label="Open system alerts" value={h.activeSystemAlertCount} tone={h.activeSystemAlertCount ? "warn" : "neutral"} note={h.activeSystemAlertCount ? "Needs review" : "None open"} />
+              <div className="rounded-2xl border border-neutral-200/80 bg-surface p-4 shadow-card sm:p-5">
+                <p className="text-[13px] text-neutral-500">Devices by status</p>
+                <ul className="mt-2 flex flex-col gap-1 text-[14px] text-neutral-700">
                   {h.devicesByStatus.map((row) => (
                     <li key={row.status} className="flex justify-between">
-                      <span>{row.status}</span>
-                      <span className="font-semibold text-neutral-900">{row._count}</span>
+                      <span className="capitalize">{row.status.toLowerCase()}</span>
+                      <span className="tabular font-mono text-neutral-900">{row._count}</span>
                     </li>
                   ))}
                 </ul>
-              </Card>
+              </div>
             </div>
           </>
         )}
@@ -177,30 +169,20 @@ function overallHeadline(h: SystemHealth): string {
   return bad === 0 ? "All core systems operational" : `${bad} system${bad === 1 ? " needs" : "s need"} attention`;
 }
 
-const TILE_CHIP: Record<Tone, string> = {
-  ok: "bg-success-light text-success",
-  warn: "bg-warning-light text-warning",
-  bad: "bg-emergency-light text-emergency",
-  neutral: "bg-neutral-100 text-neutral-500",
-};
-
 function StatusTile({ label, status, icon: Icon, detail }: { label: string; status: string; icon: LucideIcon; detail: string }) {
   const t = toneFor(status);
   const tone = TONE_CLASS[t];
   return (
-    <Card padding="compact" className="relative overflow-hidden">
-      <div className="mb-4 flex items-center justify-between">
-        <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", TILE_CHIP[t])}>
-          <Icon className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" />
-        </span>
-        <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-          {t === "ok" && <span className={cn("absolute inline-flex h-full w-full animate-ping rounded-full opacity-50", tone.dot)} />}
-          <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", tone.dot)} />
-        </span>
+    <Card padding="compact">
+      <div className="mb-3 flex items-center gap-2 text-[13px] text-neutral-500">
+        <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        {label}
       </div>
-      <p className="text-[13px] font-semibold text-neutral-500">{label}</p>
-      <p className={cn("text-[22px] font-bold capitalize tracking-tight", tone.text)}>{status.replace(/_/g, " ").toLowerCase()}</p>
-      <p className="mt-0.5 text-[13px] text-neutral-500">{detail}</p>
+      <p className={cn("flex items-center gap-2 text-[20px] font-semibold capitalize", tone.text)}>
+        <span className={cn("h-2 w-2 rounded-full", tone.dot)} aria-hidden="true" />
+        {status.replace(/_/g, " ").toLowerCase()}
+      </p>
+      <p className="mt-1 text-[13px] text-neutral-500">{detail}</p>
     </Card>
   );
 }
