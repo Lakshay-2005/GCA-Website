@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
+#include <WiFiClientSecureBearSSL.h>
 #include <EEPROM.h>
 #include <SoftwareSerial.h>
 #include <Wire.h>
@@ -114,6 +115,7 @@ RemoteCfg cfg;
 uint32_t lastConfigPullMs = 0;
 bool configPulledOnce = false;
 
+void saveCfg();
 void loadCfg() {
   EEPROM.get(CFG_ADDR, cfg);
   if (cfg.magic != CFG_MAGIC) {
@@ -124,6 +126,13 @@ void loadCfg() {
   cfg.message[sizeof(cfg.message) - 1] = 0;
   cfg.backendUrl[sizeof(cfg.backendUrl) - 1] = 0;
   cfg.deviceId[sizeof(cfg.deviceId) - 1] = 0;
+  // Firmware <= 0.3.0 stored a plain-http LAN URL from the portal. Once the build points at an
+  // https backend, drop that stale override so the device follows secrets.h.
+  if (strncmp(cfg.backendUrl, "http://", 7) == 0 && strncmp(BACKEND_URL, "https://", 8) == 0) {
+    Serial.printf("[cfg] dropping stored http backend %s\n", cfg.backendUrl);
+    cfg.backendUrl[0] = 0;
+    saveCfg();
+  }
 }
 
 void saveCfg() {  // only called when something actually changed (flash wear)
@@ -238,7 +247,7 @@ bool readAccel(int16_t& ax, int16_t& ay, int16_t& az) {
 
 // ── Wi-Fi (non-blocking) ─────────────────────────────────────────────────
 WiFiManager wm;
-WiFiManagerParameter pBackend("backend", "Backend URL (http://ip:4000)", "", 95);
+WiFiManagerParameter pBackend("backend", "Backend URL (https://...)", "", 95);
 WiFiManagerParameter pDevice("device", "Device ID", "", 31);
 bool portalActive = false;
 bool everConnected = false;
@@ -246,8 +255,9 @@ bool autoPortalTried = false;
 
 void onPortalSave() {
   bool changed = false;
-  if (strcmp(pBackend.getValue(), cfg.backendUrl) != 0) {
-    strncpy(cfg.backendUrl, pBackend.getValue(), sizeof(cfg.backendUrl) - 1);
+  const char* backend = strcmp(pBackend.getValue(), BACKEND_URL) == 0 ? "" : pBackend.getValue();
+  if (strcmp(backend, cfg.backendUrl) != 0) {
+    strncpy(cfg.backendUrl, backend, sizeof(cfg.backendUrl) - 1);
     changed = true;
   }
   if (strcmp(pDevice.getValue(), cfg.deviceId) != 0) {
@@ -378,13 +388,22 @@ void serviceConfigPull(uint32_t now) {
   configPulledOnce = true;
 
   const String url = String(activeBackend()) + "/api/v1/device-config/" + activeDeviceId();
-  if (!url.startsWith("http://")) {
-    Serial.println(F("[cfg] backend URL must start with http://"));
+  const bool tls = url.startsWith("https://");
+  if (!tls && !url.startsWith("http://")) {
+    Serial.println(F("[cfg] backend URL must start with https:// or http://"));
     return;
   }
-  WiFiClient client;
+  // TLS without certificate pinning: hosted certificates rotate, and the ESP8266 has no CA store.
+  // The link is encrypted; the device key is a low-privilege, read-only credential.
+  BearSSL::WiFiClientSecure secureClient;
+  WiFiClient plainClient;
+  if (tls) {
+    secureClient.setInsecure();
+    secureClient.setBufferSizes(4096, 512);  // response is tiny; keeps heap use low
+  }
+  WiFiClient& client = tls ? static_cast<WiFiClient&>(secureClient) : plainClient;
   HTTPClient http;
-  http.setTimeout(1500);
+  http.setTimeout(CONFIG_PULL_TIMEOUT_MS);
   if (!http.begin(client, url)) return;
   http.addHeader("X-Device-Key", DEVICE_CONFIG_KEY);
   const int code = http.GET();

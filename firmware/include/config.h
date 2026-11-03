@@ -68,6 +68,8 @@
 #define PORTAL_AUTO_AFTER_MS 120000UL
 // How often the wearable pulls its SMS number / message from the backend.
 #define CONFIG_PULL_INTERVAL_MS 300000UL
+// TLS handshake on the ESP8266 takes 1-3 s; a sleeping free-tier host can take longer.
+#define CONFIG_PULL_TIMEOUT_MS 6000
 
 // ── Diagnostics ──────────────────────────────────────────────────────────
 #define STATUS_PRINT_INTERVAL_MS 2000UL
