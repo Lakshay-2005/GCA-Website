@@ -567,8 +567,10 @@ void serviceSms(uint32_t now) {
     sms.reset();
   }
 
-  // 1) Caregiver: on every fall, right away.
-  if (shouldSendCaregiverSms(event, smsPolicy) && !sms.busy()) {
+  // 1) Caregiver: on every fall. The website upload goes first (it takes a few seconds), because
+  //    the SIM900A draws ~2 A while sending and a weak supply can reset the board mid-send.
+  const bool uploadFirstDone = event.uploadConfirmed || WiFi.status() != WL_CONNECTED || now - event.detectedAtMs >= SMS_AFTER_UPLOAD_MAX_WAIT_MS;
+  if (uploadFirstDone && shouldSendCaregiverSms(event, smsPolicy) && !sms.busy()) {
     char body[160];
     if (cfg.message[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.message, (unsigned long)event.seq);
     else snprintf(body, sizeof(body), "GCA ALERT: possible fall detected by the wearable (event %lu). Please check immediately and acknowledge in the GCA app.", (unsigned long)event.seq);
@@ -631,6 +633,7 @@ void simHealthCheck() {
   Serial.printf("[sim] network: %s (1 or 5 = registered)\n", simQuery("AT+CREG?", 2000).c_str());
   Serial.printf("[sim] signal: %s (0-31, 99 = none; below 10 is weak)\n", simQuery("AT+CSQ", 2000).c_str());
   Serial.printf("[sim] operator: %s\n", simQuery("AT+COPS?", 3000).c_str());
+  Serial.println(F("[sim] balance is not checked by the device; check it in the Airtel app or a phone"));
   // Balance is not queried: an open USSD session keeps the modem sending unsolicited data.
 }
 
@@ -638,7 +641,9 @@ void simHealthCheck() {
 void setup() {
   Serial.begin(115200);
   delay(50);
-  Serial.printf("\n[gca] firmware %s\n", GCA_FW_VERSION);
+  Serial.printf("\n[gca] firmware %s, reset reason: %s\n", GCA_FW_VERSION, ESP.getResetReason().c_str());
+  if (ESP.getResetInfoPtr()->reason == REASON_WDT_RST || ESP.getResetInfoPtr()->reason == REASON_EXT_SYS_RST)
+    Serial.println(F("[gca] last reset looks like a power dip: run on the battery pack, the SIM900A needs up to 2 A"));
 #ifdef GCA_USING_EXAMPLE_SECRETS
   Serial.println(F("[gca] WARNING: include/secrets.h missing - using placeholders, uploads will fail"));
 #endif
