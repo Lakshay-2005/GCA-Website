@@ -287,6 +287,10 @@ model Elder {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  sagePreference         SagePreference?
+  sageSessions           SageSession[]
+  sageRoutines           SageRoutine[]
+  sageUsage              SageUsage[]
   reminders              Reminder[]
   caregiverRelationships CaregiverRelationship[]
   trustedContacts        TrustedContactRelationship[]
@@ -714,4 +718,80 @@ model Reminder {
   @@index([status, dueAt])
   @@index([elderId, dueAt])
   @@map("reminders")
+}
+
+
+/// Elder-only voice settings. Companion memories are opt-in and separate from care dashboards.
+model SagePreference {
+  elderId       String @id
+  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  language      VoiceLanguage @default(EN)
+  mode          String @default("ON_DEMAND")
+  speechRate    Float @default(0.9)
+  checkInTimes  String[] @default([])
+  quietStart    String @default("22:00")
+  quietEnd      String @default("07:00")
+  memoryEnabled Boolean @default(false)
+  memories      String[] @default([])
+  updatedAt     DateTime @updatedAt
+  @@map("sage_preferences")
+}
+
+/// Short-lived conversation; deletion cascades its turns. Never stores audio.
+model SageSession {
+  id            String @id @default(uuid())
+  elderId       String
+  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  history       Json @default("[]")
+  pendingAction Json?
+  busyUntil     DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  turns         SageTurn[]
+  @@index([elderId, expiresAt])
+  @@index([expiresAt])
+  @@map("sage_sessions")
+}
+
+/// Request IDs prevent accidental resubmission. Minimal responses expire with the session.
+model SageTurn {
+  id            String @id @default(uuid())
+  sessionId     String
+  session       SageSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  requestId     String
+  status        String @default("PROCESSING")
+  result        Json?
+  audioRequests Int @default(0)
+  createdAt     DateTime @default(now())
+  @@unique([sessionId, requestId])
+  @@map("sage_turns")
+}
+
+/// Recurring personal reminders. Prescription schedules remain in Medication.
+model SageRoutine {
+  id          String @id @default(uuid())
+  elderId     String
+  elder       Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  text        String
+  time        String
+  daysOfWeek  Int[] @default([])
+  timezone    String
+  nextDueAt   DateTime
+  enabled     Boolean @default(true)
+  createdAt   DateTime @default(now())
+  @@index([enabled, nextDueAt])
+  @@index([elderId])
+  @@map("sage_routines")
+}
+
+/// Rolling daily provider budgets contain counters, never audio or conversation content.
+model SageUsage {
+  id            String @id
+  elderId       String
+  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  day           String
+  turnCount     Int @default(0)
+  sttSeconds    Int @default(0)
+  ttsCharacters Int @default(0)
+  @@map("sage_usage")
 }

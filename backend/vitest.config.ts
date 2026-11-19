@@ -14,6 +14,8 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "postgresql://postgres:
 export default defineConfig({
   test: {
     environment: "node",
+    // Integration suites invoke global workers against one shared database.
+    fileParallelism: false,
     include: ["tests/**/*.test.ts"],
     testTimeout: 20000,
     env: {
