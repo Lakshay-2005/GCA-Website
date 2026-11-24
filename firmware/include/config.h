@@ -66,6 +66,12 @@
 #define SIM_CMD_TIMEOUT_MS 5000
 #define SIM_PROMPT_TIMEOUT_MS 10000
 #define SIM_SEND_TIMEOUT_MS 60000
+// Background network check (registration + signal) while no SMS is being sent.
+#define SIM_PROBE_INTERVAL_MS 10000UL
+// Restart the modem if it has been off the network this long (and not more often than this).
+#define SIM_RESTART_AFTER_MS 180000UL
+// A fall SMS waits for the network to come back for at most this long, then is tried anyway.
+#define SMS_NETWORK_WAIT_MAX_MS 600000UL
 
 // ── Wi-Fi setup portal and remote config ─────────────────────────────────
 // Hold the button for this long (while the buzzer is silent) to open the
