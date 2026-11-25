@@ -12,3 +12,11 @@ describe("reply audio is split for fast first playback", () => {
     expect(splitSentences("ok")).toEqual(["ok"]);
   });
 });
+
+describe("fast first audio", () => {
+  it("cuts a long first sentence at a comma", () => {
+    const parts = splitSentences("देवेंद्र जी, आपकी आखिरी ऑक्सीजन रीडिंग 95 प्रतिशत थी, जो 24 नवंबर की रात को दर्ज की गई थी।");
+    expect(parts[0]).toBe("देवेंद्र जी, आपकी आखिरी ऑक्सीजन रीडिंग 95 प्रतिशत थी,");
+    expect(parts.join(" ")).toBe("देवेंद्र जी, आपकी आखिरी ऑक्सीजन रीडिंग 95 प्रतिशत थी, जो 24 नवंबर की रात को दर्ज की गई थी।");
+  });
+});

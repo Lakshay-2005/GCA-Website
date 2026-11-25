@@ -175,9 +175,11 @@ export const SageService = {
     return { transcript: text, reply, audio: await this.speechBase64(auth, sessionId, requestId) };
   },
 
-  async turn(auth: AuthContext, input: { sessionId: string; requestId: string; text: string; confirm?: { actionId: string; confirmed: boolean } }, prefetched?: Promise<Awaited<ReturnType<typeof careRecords>>>): Promise<SageResult> {
+  async turn(auth: AuthContext, input: { sessionId: string; requestId: string; text: string; confirm?: { actionId: string; confirmed: boolean } }, prefetched?: Promise<Awaited<ReturnType<typeof careRecords>>>, marks?: Record<string, number>): Promise<SageResult> {
     enabled();
+    const t0 = Date.now(); const mark = (k: string) => { if (marks) marks[k] = Date.now() - t0; };
     const { elder, session: initialSession } = await sessionFor(auth, input.sessionId);
+    mark("session");
     const records = prefetched ?? careRecords(auth, elder); records.catch(() => {});
     let session = initialSession;
     const previous = await prisma.sageTurn.findUnique({ where: { sessionId_requestId: { sessionId: session.id, requestId: input.requestId } } });
@@ -192,6 +194,7 @@ export const SageService = {
       await chargeSpeech(elder.id, "turnCount", 1);
       turnId = (await prisma.sageTurn.create({ data: { sessionId: session.id, requestId: input.requestId } })).id;
       const pref = await this.preferences(auth);
+      mark("prepared");
       const history = historySchema.catch([]).parse(session.history) as ChatEntry[];
       const pending = pendingSchema.safeParse(session.pendingAction);
       let nextPending: unknown = null;
@@ -201,14 +204,17 @@ export const SageService = {
         const accepted = input.confirm?.confirmed ?? YES.test(input.text.trim());
         result = accepted ? await executeWrite(auth, elder, pending.data.plan, pending.data.id, pref.language) : { text: pref.language === "HI" ? "ठीक है, मैंने वह अनुरोध रद्द कर दिया।" : "Okay, I cancelled that request.", language: pref.language, changed: false };
       } else {
+        const recordsReady = await records; mark("records");
         const plan = await planTurn([...history.slice(-12), { role: "user", parts: [{ text: input.text }] }], {
-          records: await records,
+          records: recordsReady,
           language: pref.language, mode: pref.mode, memoryEnabled: pref.memoryEnabled,
           approvedMemories: pref.memoryEnabled ? pref.memories : [], timezone: elder.timezone,
           localDate: localDateKey(new Date(), elder.timezone), localTime: formatTimeInZone(new Date(), elder.timezone),
           pendingAction: pending.success ? pending.data.label : null,
         });
+        mark("model");
         const outcome = await dispatch(auth, elder, plan, pref);
+        mark("action");
         result = outcome.result;
         nextPending = outcome.pending ?? null;
       }
@@ -242,6 +248,12 @@ export function splitSentences(text: string): string[] {
     const last = parts.at(-1);
     if (last !== undefined && (last.length < 30 || parts.length >= 4)) parts[parts.length - 1] = `${last} ${sentence}`;
     else parts.push(sentence);
+  }
+  // A long first sentence is cut at a comma so its audio comes back sooner.
+  const first = parts[0];
+  if (first && first.length > 70) {
+    const comma = first.indexOf(", ", 20);
+    if (comma > 0 && comma < first.length - 20) parts.splice(0, 1, first.slice(0, comma + 1), first.slice(comma + 2));
   }
   return parts.length ? parts : [text];
 }
