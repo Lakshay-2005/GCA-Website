@@ -24,7 +24,7 @@ const YES = /^(yes|yes please|confirm|okay|ok|हाँ|हां|जी हा�
 const NO = /^(no|cancel|no thanks|नहीं|नही|रद्द|नहीं धन्यवाद|nahi|nahin)[.!।\s]*$/i;
 
 function enabled() {
-  try { requireSageConfig(); } catch { throw AppError.serviceUnavailable("Sage voice is not configured yet. Please use the existing controls."); }
+  try { requireSageConfig(); } catch { throw AppError.serviceUnavailable("The voice assistant is not configured yet. Please use the existing controls."); }
 }
 export async function ownElder(auth: AuthContext) {
   if (auth.role !== "ELDER") throw AppError.forbidden("This voice session is for the elder's own account.");
@@ -145,7 +145,7 @@ export const SageService = {
     if (previous?.status === "DONE") return previous.result as unknown as SageResult;
     if (previous) throw AppError.conflict("This request is already being handled or failed. Check the screen before trying a new request.");
     const lock = await prisma.sageSession.updateMany({ where: { id: session.id, OR: [{ busyUntil: null }, { busyUntil: { lt: new Date() } }] }, data: { busyUntil: new Date(Date.now() + 90000) } });
-    if (!lock.count) throw AppError.conflict("Sage is finishing your previous request. Please wait.");
+    if (!lock.count) throw AppError.conflict("The voice assistant is finishing your previous request. Please wait.");
     let turnId: string | undefined;
     try {
       // Re-read under the lock; another turn may have completed while we acquired it.
@@ -185,7 +185,7 @@ export const SageService = {
       if (error instanceof AppError) throw error;
       // Network timeouts and malformed provider payloads should produce a useful,
       // non-success response without exposing SDK errors or conversation content.
-      throw AppError.serviceUnavailable("Sage could not complete that request. Check reminders or alerts before repeating an action.");
+      throw AppError.serviceUnavailable("The voice assistant could not complete that request. Check reminders or alerts before repeating an action.");
     } finally {
       await prisma.sageSession.updateMany({ where: { id: session.id }, data: { busyUntil: null } });
     }
@@ -222,7 +222,7 @@ async function dispatch(auth: AuthContext, elder: Elder, plan: SagePlan, pref: P
   }
   if (plan.action === "SOS" || plan.action === "REPORT_FALL") {
     if (plan.action === "SOS") await AlertService.triggerSOS(auth, elder.id, "VOICE_SOS");
-    else await AlertService.createAlert({ elderId: elder.id, type: "FALL", severity: "EMERGENCY", triggerSource: "VOICE_SOS", dedupeKey: `VOICE_FALL:${elder.id}`, timelineNote: "Fall reported by the elder through Sage." });
+    else await AlertService.createAlert({ elderId: elder.id, type: "FALL", severity: "EMERGENCY", triggerSource: "VOICE_SOS", dedupeKey: `VOICE_FALL:${elder.id}`, timelineNote: "Fall reported by the elder through the voice assistant." });
     return response(hi ? "आपका मदद का अनुरोध सिस्टम में दर्ज हो गया है। स्क्रीन पर अलर्ट की स्थिति देखें। मैं यह पुष्टि नहीं कर सकती कि किसी ने जवाब दिया है।" : "Your help request has been recorded in the alert system. Check the alert status on screen. I cannot confirm that anyone has responded.", true);
   }
   if (plan.action === "OPEN_COMMUNITY") return response(hi ? "मोहल्ले में सत्यापित छोटी मुलाकातों की सुविधा अभी बननी बाकी है। चाहें तो मैं आपके देखभालकर्ता से संपर्क करने का अनुरोध भेज सकती हूँ।" : "Verified local meetups are still planned. I can help you request contact from your caregiver if you would like.");
@@ -273,7 +273,7 @@ async function executeWrite(auth: AuthContext, elder: Elder, plan: SagePlan, act
     case "CONTACT_CAREGIVER": {
       const links = await prisma.caregiverRelationship.findMany({ where: { elderId: elder.id, status: "ACTIVE", caregiver: { status: "ACTIVE", deletedAt: null } } });
       if (!links.length) throw AppError.conflict("No active caregiver is linked. Please use your usual contact method.");
-      for (const link of links) await NotificationService.create({ id: stableId(`${actionId}:${link.caregiverId}`), recipientUserId: link.caregiverId, type: "CAREGIVER_MESSAGE", title: "Your elder would like to speak with you", body: "Requested contact through Sage. This is an in-app request, not a completed phone call." });
+      for (const link of links) await NotificationService.create({ id: stableId(`${actionId}:${link.caregiverId}`), recipientUserId: link.caregiverId, type: "CAREGIVER_MESSAGE", title: "Your elder would like to speak with you", body: "Requested contact through the voice assistant. This is an in-app request, not a completed phone call." });
       text = hi ? "संपर्क का अनुरोध आपके देखभालकर्ताओं के इनबॉक्स में भेज दिया है। फोन कॉल नहीं की गई है।" : "I sent a contact request to your caregivers' inboxes. This has not placed a phone call.";
       break;
     }

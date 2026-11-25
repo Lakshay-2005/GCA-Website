@@ -47,7 +47,33 @@ export async function planTurn(history: ChatEntry[], context: Record<string, unk
   const body = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = body.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text ?? "").join("") ?? "";
   try { return planSchema.parse(JSON.parse(text)); }
-  catch { throw AppError.serviceUnavailable("Sage could not form a reliable response. Please try again."); }
+  catch { throw AppError.serviceUnavailable("The voice assistant could not form a reliable response. Please try again."); }
+}
+
+/**
+ * Plain conversational reply for the keyword voice endpoint (/voice/process) when
+ * no keyword matched, instead of answering "I didn't understand". Text only:
+ * it never performs actions; those stay on the keyword path or the confirmed flow.
+ */
+export async function chatReply(text: string, language: "EN" | "HI"): Promise<string | null> {
+  if (sageConfig.SAGE_ENABLED !== "true" || !sageConfig.GEMINI_API_KEY) return null;
+  const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": sageConfig.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text:
+        `You are a warm, patient voice assistant for an older adult in India. Reply ${language === "HI" ? "in natural conversational Hindi (Devanagari script)" : "in simple English"}, ` +
+        "in 1-3 short sentences, as if speaking aloud. No markdown, lists or emojis. You are an AI, not a doctor: never diagnose or give doses. Never offer to phone, message or do anything yourself; you can only talk. " +
+        "If they mention an emergency, pain, a fall or feeling very unwell, tell them to press the Help button or call 112 now. " +
+        "You can also tell them they can ask for their heart rate, oxygen level, next medicine, a reminder, or to contact their caregiver." }] },
+      contents: [{ role: "user", parts: [{ text: text.slice(0, 1500) }] }],
+      generationConfig: { temperature: 0.5, maxOutputTokens: 400 },
+    }),
+  });
+  if (!res.ok) return null;
+  const body = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+  const reply = body.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text ?? "").join("").trim();
+  return reply ? reply.slice(0, 900) : null;
 }
 
 export async function transcribeWav(audio: Buffer, language: "EN" | "HI"): Promise<string> {

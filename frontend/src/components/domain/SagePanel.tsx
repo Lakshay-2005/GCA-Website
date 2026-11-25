@@ -73,7 +73,7 @@ export function SagePanel({ onChanged }: { onChanged: () => void }) {
     try {
       const blob = await SageApi.speech(id, requestId, playbackAbort.current.signal);
       if (!mounted.current || operation.current !== epoch) return;
-      lastAudio.current = blob; setStatus(hi ? "Sage बोल रही है…" : "Sage is speaking…");
+      lastAudio.current = blob; setStatus(hi ? "सहायक बोल रहा है…" : "The assistant is speaking…");
       await audio.play(blob, () => {
         setStatus(hi ? "जब चाहें बोलें।" : "Speak whenever you are ready.");
         if (handsFreeRef.current && document.visibilityState === "visible") beginMicRef.current();
@@ -156,9 +156,9 @@ export function SagePanel({ onChanged }: { onChanged: () => void }) {
   }
 
   return <div className="flex flex-col gap-5">
-    <header><h1 className="text-elder-heading text-neutral-900">{hi ? "Sage से बात करें" : "Talk to Sage"}</h1><p className="mt-2 text-body text-neutral-600">{hi ? "आपकी भाषा में बातचीत और रोज़मर्रा की मदद।" : "Conversation and everyday help, in your language."}</p></header>
+    <header><h1 className="text-elder-heading text-neutral-900">{hi ? "वॉइस असिस्टेंट" : "Voice Assistant"}</h1><p className="mt-2 text-body text-neutral-600">{hi ? "आपकी भाषा में बातचीत और रोज़मर्रा की मदद।" : "Conversation and everyday help, in your language."}</p></header>
     <Card>
-      <p className="text-body text-neutral-600">{hi ? "Sage एक AI सहायक है। आवाज़ केवल माइक चालू करने पर भेजी जाती है।" : "Sage is an AI assistant. Audio is sent only while you choose to use the microphone."}</p>
+      <p className="text-body text-neutral-600">{hi ? "यह एक AI सहायक है। आवाज़ केवल माइक चालू करने पर भेजी जाती है।" : "This is an AI assistant. Audio is sent only while you choose to use the microphone."}</p>
       {preferences?.configured === false && <p className="mt-3 text-body text-warning">Voice is not configured on this server yet. Your existing website controls remain available.</p>}
       <div className="mt-5 flex flex-wrap gap-3">
         <Button size="elder" disabled={busy || startingMic || !preferences?.configured} onClick={() => audio.listening ? audio.stop(true) : void beginMic()}>
@@ -182,7 +182,7 @@ export function SagePanel({ onChanged }: { onChanged: () => void }) {
       <Button className="mt-3" type="submit" disabled={busy || !typed.trim() || !preferences?.configured}>{hi ? "भेजें" : "Send"}</Button>
     </form></Card>
     <div className="space-y-3" aria-label="Conversation">
-      {messages.map((line, index) => <Card key={index} className={line.role === "sage" ? "border-primary/20" : ""}><p className="text-caption font-bold text-primary">{line.role === "sage" ? "Sage" : hi ? "आप" : "You"}</p><p className="mt-1 whitespace-pre-wrap text-elder-body text-neutral-900">{line.text}</p></Card>)}
+      {messages.map((line, index) => <Card key={index} className={line.role === "sage" ? "border-primary/20" : ""}><p className="text-caption font-bold text-primary">{line.role === "sage" ? (hi ? "सहायक" : "Assistant") : hi ? "आप" : "You"}</p><p className="mt-1 whitespace-pre-wrap text-elder-body text-neutral-900">{line.text}</p></Card>)}
     </div>
     {pending && <Card><p className="text-body font-semibold">{pending.label}</p><div className="mt-3 flex gap-3"><Button disabled={busy} onClick={() => void confirm(true)}>{hi ? "हाँ, करें" : "Yes, confirm"}</Button><Button variant="secondary" disabled={busy} onClick={() => void confirm(false)}>{hi ? "रद्द करें" : "Cancel"}</Button></div></Card>}
     {lastAudio.current && <Button variant="ghost" disabled={busy || audio.listening} onClick={() => { void audio.unlockPlayback(); if (lastAudio.current) void audio.play(lastAudio.current).catch(e => setError(errorText(e))); }}>{hi ? "आखिरी जवाब फिर सुनें" : "Replay last response"}</Button>}
@@ -200,13 +200,13 @@ function PreferencesForm({ initial, onSave, onForget }: { initial: SagePreferenc
   const field = "rounded-xl border border-neutral-300 bg-surface p-3 text-body";
   return <form className="mt-4 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); setSaving(true); setError(""); void onSave(p).catch(e => setError(errorText(e))).finally(() => setSaving(false)); }}>
     <label className="flex flex-col gap-2 text-body">Language<select className={field} value={p.language} onChange={e => setP({ ...p, language: e.target.value as SagePreferences["language"] })}><option value="EN">English</option><option value="HI">हिन्दी</option></select></label>
-    <label className="flex flex-col gap-2 text-body">When should Sage speak?<select className={field} value={p.mode} onChange={e => setP({ ...p, mode: e.target.value as SagePreferences["mode"] })}><option value="ON_DEMAND">Only when I ask</option><option value="SCHEDULED">Invite me for scheduled check-ins</option><option value="REMINDERS_ONLY">Reminders and practical assistance only</option></select></label>
+    <label className="flex flex-col gap-2 text-body">When should the assistant speak?<select className={field} value={p.mode} onChange={e => setP({ ...p, mode: e.target.value as SagePreferences["mode"] })}><option value="ON_DEMAND">Only when I ask</option><option value="SCHEDULED">Invite me for scheduled check-ins</option><option value="REMINDERS_ONLY">Reminders and practical assistance only</option></select></label>
     {p.mode === "SCHEDULED" && <label className="flex flex-col gap-2 text-body">Daily check-in time ({p.timezone})<input required type="time" className={field} value={p.checkInTimes[0] ?? ""} onChange={e => setP({ ...p, checkInTimes: [e.target.value] })} /></label>}
     <label className="flex flex-col gap-2 text-body">Speaking speed<input type="range" min="0.7" max="1.2" step="0.05" value={p.speechRate} onChange={e => setP({ ...p, speechRate: Number(e.target.value) })} /><span>{p.speechRate.toFixed(2)}×</span></label>
     <div className="grid grid-cols-2 gap-3"><label className="flex flex-col gap-2 text-body">Quiet from<input className={field} type="time" value={p.quietStart} onChange={e => setP({ ...p, quietStart: e.target.value })} /></label><label className="flex flex-col gap-2 text-body">Quiet until<input className={field} type="time" value={p.quietEnd} onChange={e => setP({ ...p, quietEnd: e.target.value })} /></label></div>
     <label className="flex items-center gap-3 text-body"><input className="h-5 w-5" type="checkbox" checked={p.memoryEnabled} onChange={e => setP({ ...p, memoryEnabled: e.target.checked })} />Remember interests only when I ask and confirm. Turning this off deletes saved companion memories.</label>
     <p className="text-caption text-neutral-500">Short conversation context is kept for up to 30 minutes and cleared when you end the conversation. Speech providers process what you say; their retention policies also apply.</p>
-    {p.memories.length > 0 && <div className="text-body"><p className="font-semibold">What Sage remembers</p><ul className="list-disc pl-5">{p.memories.map((m, i) => <li key={i}>{m}</li>)}</ul></div>}
+    {p.memories.length > 0 && <div className="text-body"><p className="font-semibold">What the assistant remembers</p><ul className="list-disc pl-5">{p.memories.map((m, i) => <li key={i}>{m}</li>)}</ul></div>}
     {error && <p role="alert" className="text-body text-emergency">{error}</p>}
     <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={saving}>Save preferences</Button><Button type="button" variant="destructive" disabled={saving} onClick={() => { setSaving(true); void onForget().catch(e => setError(errorText(e))).finally(() => setSaving(false)); }}>Forget companion memories</Button></div>
   </form>;

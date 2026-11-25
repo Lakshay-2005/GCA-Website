@@ -8,6 +8,7 @@ import { NotificationService } from "./notification.service";
 import { assertElderAccess } from "./access.service";
 import { ReminderService, parseReminderTime, reminderSubject } from "./reminder.service";
 import { formatTimeInZone } from "../utils/timezone";
+import { chatReply } from "../integrations/sage/sage.providers";
 import type { AuthContext } from "../types/domain";
 
 const RESPONSES = {
@@ -150,8 +151,10 @@ export const VoiceService = {
           break;
         }
         default: {
-          response = R.unknown;
-          success = false;
+          // No keyword matched: give a real conversational answer when the AI is configured.
+          const reply = await chatReply(input.text, input.language).catch(() => null);
+          response = reply ?? R.unknown;
+          success = reply !== null;
         }
       }
     } catch (err) {

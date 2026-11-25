@@ -37,7 +37,7 @@ export async function sendSageScheduled(now = new Date()) {
       const id = stableId(`checkin:${p.elderId}:${localDateKey(now, p.elder.timezone)}:${time}`);
       // createMany(skipDuplicates) is an atomic insert; only its winner emits.
       const hi = p.language === "HI";
-      const note = { id, recipientUserId: p.elder.userId, type: "VOICE_REMINDER" as const, title: hi ? "Sage से बात करें" : "A check-in with Sage", body: hi ? "नमस्ते। क्या अभी थोड़ी बात करना चाहेंगे? जब चाहें Talk खोलें।" : "Hello. Would you like a little conversation? Open Talk whenever you feel like it.", status: "CREATED" as const };
+      const note = { id, recipientUserId: p.elder.userId, type: "VOICE_REMINDER" as const, title: hi ? "वॉइस असिस्टेंट से बात करें" : "A check-in from your voice assistant", body: hi ? "नमस्ते। क्या अभी थोड़ी बात करना चाहेंगे? जब चाहें Talk खोलें।" : "Hello. Would you like a little conversation? Open Talk whenever you feel like it.", status: "CREATED" as const };
       const claim = await prisma.notification.createMany({ data: [note], skipDuplicates: true });
       if (claim.count) emitToUser(p.elder.userId, "notification.created", { ...note, createdAt: now.toISOString() });
     }
