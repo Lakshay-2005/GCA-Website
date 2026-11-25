@@ -548,6 +548,67 @@ ContactDecision checkAcknowledged() {
   return acked ? CONTACT_SKIP : CONTACT_SEND;
 }
 
+// ── GSM network watch (non-blocking) ─────────────────────────────────────
+// Every SIM_PROBE_INTERVAL_MS, while no SMS is in flight, asks the modem for registration and
+// signal ("AT+CREG?;+CSQ") and reads the reply over later loop() passes, so fall sampling never
+// stalls. If the modem stays unregistered it is restarted (AT+CFUN=1,1), which clears a stuck
+// network search.
+enum SimNet : uint8_t { SIMNET_UNKNOWN, SIMNET_REGISTERED, SIMNET_SEARCHING };
+SimNet simNet = SIMNET_UNKNOWN;
+int simCsq = -1;
+uint32_t simProbeAtMs = 0;
+uint32_t simUnregisteredSinceMs = 0;
+uint32_t simLastRestartMs = 0;
+bool simProbing = false;
+String simProbeReply;
+
+bool simProbeBusy() { return simProbing; }
+
+void finishSimProbe(uint32_t now) {
+  simProbing = false;
+  const int reg = simProbeReply.indexOf("+CREG:");
+  const int sq = simProbeReply.indexOf("+CSQ:");
+  if (reg < 0) return;  // no usable reply: keep the last known state
+  const int comma = simProbeReply.indexOf(',', reg);
+  const int stat = comma > 0 ? simProbeReply.substring(comma + 1).toInt() : -1;
+  simCsq = sq >= 0 ? simProbeReply.substring(sq + 5).toInt() : -1;
+  const SimNet prev = simNet;
+  simNet = (stat == 1 || stat == 5) ? SIMNET_REGISTERED : SIMNET_SEARCHING;
+  if (simNet == SIMNET_REGISTERED) simUnregisteredSinceMs = 0;
+  else if (!simUnregisteredSinceMs) simUnregisteredSinceMs = now;
+  if (simNet != prev)
+    Serial.printf("[sim] %s, signal %d/31\n", simNet == SIMNET_REGISTERED ? "REGISTERED on network - SMS can be sent" : "NOT registered on network - SMS cannot be sent", simCsq);
+  if (simNet == SIMNET_SEARCHING && now - simUnregisteredSinceMs >= SIM_RESTART_AFTER_MS && now - simLastRestartMs >= SIM_RESTART_AFTER_MS) {
+    simLastRestartMs = now;
+    simUnregisteredSinceMs = now;
+    Serial.println(F("[sim] no network for a while - restarting the modem (check antenna and the SIM900A 2 A supply)"));
+    simSerial.print("AT+CFUN=1,1\r");
+    simProbeAtMs = now + 15000UL;  // give the modem time to reboot before the next probe
+  }
+}
+
+void serviceSimProbe(uint32_t now) {
+  if (simProbing) {
+    while (simSerial.available() && simProbeReply.length() < 120) simProbeReply += (char)simSerial.read();
+    if (simProbeReply.indexOf("OK\r") >= 0 || simProbeReply.indexOf("ERROR") >= 0 || now - simProbeAtMs >= 1500UL) finishSimProbe(now);
+    return;
+  }
+  if (sms.busy() || (int32_t)(now - simProbeAtMs) < (int32_t)SIM_PROBE_INTERVAL_MS) return;
+  while (simSerial.available()) simSerial.read();
+  simProbeReply = "";
+  simProbing = true;
+  simProbeAtMs = now;
+  simSerial.print("AT+CREG?;+CSQ\r");
+}
+
+// While the modem is known to be off the network, hold the SMS (sending would just fail and use
+// up the attempts) until it registers, or until SMS_NETWORK_WAIT_MAX_MS after the fall.
+bool smsNetworkReady(uint32_t now) {
+  if (simProbeBusy()) return false;
+  if (simNet != SIMNET_SEARCHING) return true;
+  return now - event.detectedAtMs >= SMS_NETWORK_WAIT_MAX_MS;
+}
+
 void finishSms(FallbackStatus& status, uint8_t attempts, const char* who) {
   if (sms.state() == Sim900Sms::SUCCEEDED) {
     status = FALLBACK_ACCEPTED;
@@ -570,7 +631,7 @@ void serviceSms(uint32_t now) {
   // 1) Caregiver: on every fall. The website upload goes first (it takes a few seconds), because
   //    the SIM900A draws ~2 A while sending and a weak supply can reset the board mid-send.
   const bool uploadFirstDone = event.uploadConfirmed || WiFi.status() != WL_CONNECTED || now - event.detectedAtMs >= SMS_AFTER_UPLOAD_MAX_WAIT_MS;
-  if (uploadFirstDone && shouldSendCaregiverSms(event, smsPolicy) && !sms.busy()) {
+  if (uploadFirstDone && shouldSendCaregiverSms(event, smsPolicy) && !sms.busy() && smsNetworkReady(now)) {
     char body[160];
     if (cfg.message[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.message, (unsigned long)event.seq);
     else snprintf(body, sizeof(body), "GCA ALERT: possible fall detected by the wearable (event %lu). Please check immediately and acknowledge in the GCA app.", (unsigned long)event.seq);
@@ -585,7 +646,7 @@ void serviceSms(uint32_t now) {
   if (contactCheckDue(event, smsPolicy, now)) {
     event.contact = smsPolicy.contactConfigured ? checkAcknowledged() : CONTACT_SKIP;
   }
-  if (shouldSendContactSms(event, smsPolicy) && !sms.busy() && event.fallback != FALLBACK_SENDING) {
+  if (shouldSendContactSms(event, smsPolicy) && !sms.busy() && event.fallback != FALLBACK_SENDING && smsNetworkReady(now)) {
     char body[160];
     if (cfg.contactMessage[0]) snprintf(body, sizeof(body), "%s (event %lu)", cfg.contactMessage, (unsigned long)event.seq);
     else snprintf(body, sizeof(body), "GCA ESCALATION: possible fall (event %lu). The caregiver has not responded. Please check immediately.", (unsigned long)event.seq);
@@ -732,12 +793,14 @@ void loop() {
   serviceUpload(now);
   serviceConfigPull(now);
   serviceSms(now);
+  serviceSimProbe(now);
 
   if (now - lastStatusMs >= STATUS_PRINT_INTERVAL_MS) {
     lastStatusMs = now;
-    Serial.printf("[status] wifi %s rssi %d | hr %.0f spo2 %.0f | |a| %.2fg | event %s\n", WiFi.status() == WL_CONNECTED ? "up" : "down",
-                  WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0, currentHeartRate(), currentSpo2(), lastMagnitudeG,
-                  event.active ? "pending" : "none");
+    Serial.printf("[status] wifi %s rssi %d | gsm %s sig %d | hr %.0f spo2 %.0f | |a| %.2fg | event %s\n", WiFi.status() == WL_CONNECTED ? "up" : "down",
+                  WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0,
+                  simNet == SIMNET_REGISTERED ? "ok" : simNet == SIMNET_SEARCHING ? "NO-NETWORK" : "?", simCsq, currentHeartRate(), currentSpo2(),
+                  lastMagnitudeG, event.active ? "pending" : "none");
   }
   yield();
 }
