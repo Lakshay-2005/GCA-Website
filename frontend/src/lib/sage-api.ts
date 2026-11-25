@@ -7,6 +7,8 @@ export type SagePreferences = {
   memoryEnabled: boolean; memories: string[]; configured?: boolean; timezone: string;
 };
 export type SageReply = { text: string; language: "EN" | "HI"; pending?: { id: string; label: string }; changed: boolean; resetContext?: boolean };
+export type SageSpokenReply = SageReply & { audio?: string | null };
+export type SageVoiceTurn = { transcript: string; reply: SageReply; audio: string | null };
 export type SageRoutine = { id: string; text: string; time: string; daysOfWeek: number[]; timezone: string; nextDueAt: string };
 const base = "/voice/sage";
 
@@ -32,8 +34,12 @@ export const SageApi = {
   clearMemory: () => apiClient.delete(`${base}/memory`),
   start: () => apiClient.post<{ id: string; expiresAt: string }>(`${base}/sessions`),
   end: (id: string) => apiClient.delete(`${base}/sessions/${id}`),
-  turn: (sessionId: string, requestId: string, text: string) => apiClient.post<SageReply>(`${base}/turn`, { sessionId, requestId, text }),
-  confirm: (sessionId: string, requestId: string, actionId: string, confirmed: boolean) => apiClient.post<SageReply>(`${base}/confirm`, { sessionId, requestId, actionId, confirmed }),
+  turn: (sessionId: string, requestId: string, text: string, speak = false) => apiClient.post<SageSpokenReply>(`${base}/turn`, { sessionId, requestId, text, ...(speak ? { speak } : {}) }),
+  voiceTurn: async (sessionId: string, requestId: string, audio: Blob, signal?: AbortSignal): Promise<SageVoiceTurn> => {
+    const res = await binary(`/voice-turn?${new URLSearchParams({ sessionId, requestId })}`, audio, "audio/wav", false, signal);
+    return ((await res.json()) as { data: SageVoiceTurn }).data;
+  },
+  confirm: (sessionId: string, requestId: string, actionId: string, confirmed: boolean) => apiClient.post<SageSpokenReply>(`${base}/confirm`, { sessionId, requestId, actionId, confirmed }),
   transcribe: async (audio: Blob, signal?: AbortSignal): Promise<string> => {
     const res = await binary("/transcribe", audio, "audio/wav", false, signal);
     return ((await res.json()) as { data: { text: string } }).data.text;

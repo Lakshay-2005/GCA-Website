@@ -25,10 +25,19 @@ router.put("/preferences", asyncHandler(async (req, res) => sendSuccess(res, awa
 router.delete("/memory", asyncHandler(async (req, res) => sendSuccess(res, await SageService.clearMemory(req.auth!))));
 router.post("/sessions", asyncHandler(async (req, res) => sendSuccess(res, await SageService.start(req.auth!))));
 router.delete("/sessions/:id", asyncHandler(async (req, res) => sendSuccess(res, await SageService.end(req.auth!, z.string().uuid().parse(req.params.id)))));
-router.post("/turn", asyncHandler(async (req, res) => sendSuccess(res, await SageService.turn(req.auth!, sageTurnSchema.parse(req.body)))));
+router.post("/turn", asyncHandler(async (req, res) => {
+  const { speak, ...input } = sageTurnSchema.extend({ speak: z.boolean().optional() }).parse(req.body);
+  const reply = await SageService.turn(req.auth!, input);
+  sendSuccess(res, speak ? { ...reply, audio: await SageService.speechBase64(req.auth!, input.sessionId, input.requestId) } : reply);
+}));
+router.post("/voice-turn", express.raw({ type: "audio/wav", limit: "1500kb" }), asyncHandler(async (req, res) => {
+  const q = sageAudioSchema.parse(req.query);
+  sendSuccess(res, await SageService.voiceTurn(req.auth!, q.sessionId, q.requestId, req.body));
+}));
 router.post("/confirm", asyncHandler(async (req, res) => {
   const p = sageConfirmSchema.parse(req.body);
-  sendSuccess(res, await SageService.turn(req.auth!, { sessionId: p.sessionId, requestId: p.requestId, text: p.confirmed ? "yes" : "cancel", confirm: { actionId: p.actionId, confirmed: p.confirmed } }));
+  const reply = await SageService.turn(req.auth!, { sessionId: p.sessionId, requestId: p.requestId, text: p.confirmed ? "yes" : "cancel", confirm: { actionId: p.actionId, confirmed: p.confirmed } });
+  sendSuccess(res, { ...reply, audio: await SageService.speechBase64(req.auth!, p.sessionId, p.requestId) });
 }));
 router.post("/transcribe", express.raw({ type: "audio/wav", limit: "1500kb" }), asyncHandler(async (req, res) => sendSuccess(res, await SageService.transcribe(req.auth!, req.body))));
 router.post("/speech", asyncHandler(async (req, res) => {

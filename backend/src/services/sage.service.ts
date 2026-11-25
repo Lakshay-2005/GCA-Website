@@ -137,6 +137,18 @@ export const SageService = {
     return { cancelled: true };
   },
 
+  /** Spoken reply audio for a finished turn, or null if speech fails (the text is still shown). */
+  async speechBase64(auth: AuthContext, sessionId: string, requestId: string): Promise<string | null> {
+    try { return (await this.speech(auth, sessionId, requestId)).toString("base64"); } catch { return null; }
+  },
+
+  /** One round trip for talk mode: recording in, transcript + reply + reply audio out. */
+  async voiceTurn(auth: AuthContext, sessionId: string, requestId: string, audio: unknown) {
+    const { text } = await this.transcribe(auth, audio);
+    const reply = await this.turn(auth, { sessionId, requestId, text });
+    return { transcript: text, reply, audio: await this.speechBase64(auth, sessionId, requestId) };
+  },
+
   async turn(auth: AuthContext, input: { sessionId: string; requestId: string; text: string; confirm?: { actionId: string; confirmed: boolean } }): Promise<SageResult> {
     enabled();
     const { elder, session: initialSession } = await sessionFor(auth, input.sessionId);
@@ -163,6 +175,7 @@ export const SageService = {
         result = accepted ? await executeWrite(auth, elder, pending.data.plan, pending.data.id, pref.language) : { text: pref.language === "HI" ? "ठीक है, मैंने वह अनुरोध रद्द कर दिया।" : "Okay, I cancelled that request.", language: pref.language, changed: false };
       } else {
         const plan = await planTurn([...history.slice(-12), { role: "user", parts: [{ text: input.text }] }], {
+          records: await careRecords(auth, elder),
           language: pref.language, mode: pref.mode, memoryEnabled: pref.memoryEnabled,
           approvedMemories: pref.memoryEnabled ? pref.memories : [], timezone: elder.timezone,
           localDate: localDateKey(new Date(), elder.timezone), localTime: formatTimeInZone(new Date(), elder.timezone),
@@ -193,6 +206,37 @@ export const SageService = {
 };
 
 type Elder = Awaited<ReturnType<typeof ownElder>>;
+
+/**
+ * The elder's own records, read through the same permission-checked services the
+ * website uses, so answers are grounded in real data. Each part fails soft.
+ */
+async function careRecords(auth: AuthContext, elder: Elder) {
+  const tz = elder.timezone;
+  const when = (d: Date | string | null | undefined) => d ? new Date(d).toLocaleString("en-IN", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }) : null;
+  const soft = <T>(p: Promise<T>) => p.catch(() => null);
+  const [user, vitals, alerts, meds, reminders] = await Promise.all([
+    soft(prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true } })),
+    soft(TelemetryService.getLatestVitals(auth, elder.id)),
+    soft(prisma.alert.findMany({ where: { elderId: elder.id, detectedAt: { gte: new Date(Date.now() - 7 * 86400000) } }, orderBy: { detectedAt: "desc" }, take: 10,
+      select: { type: true, severity: true, status: true, detectedAt: true, acknowledgedAt: true, resolvedAt: true, falsePositiveReason: true } })),
+    soft(MedicationService.list(auth, elder.id)),
+    soft(ReminderService.list(auth, elder.id)),
+  ]);
+  const now = Date.now();
+  return {
+    name: user?.name ?? null,
+    age: elder.dateOfBirth ? Math.floor((now - elder.dateOfBirth.getTime()) / (365.25 * 86400000)) : null,
+    latestVitals: vitals ? { heartRate: vitals.heartRate, spo2: vitals.spo2, recordedAt: when(vitals.timestamp), freshness: vitals.freshness, simulated: vitals.simulated } : null,
+    alertsLast7Days: alerts?.map(a => ({ type: a.type, severity: a.severity, status: a.status, at: when(a.detectedAt), acknowledged: Boolean(a.acknowledgedAt), resolved: Boolean(a.resolvedAt), falseAlarm: Boolean(a.falsePositiveReason) })) ?? null,
+    medicines: meds?.slice(0, 10).map(m => {
+      const next = m.doses.filter(d => ["DUE", "UPCOMING"].includes(d.status)).sort((a, b) => +new Date(a.scheduledFor) - +new Date(b.scheduledFor))[0];
+      const missed = m.doses.filter(d => d.status === "MISSED").length;
+      return { name: m.name, nextDose: when(next?.scheduledFor), missedRecently: missed };
+    }) ?? null,
+    upcomingReminders: reminders?.filter(r => r.status === "PENDING").slice(0, 5).map(r => ({ text: r.text, at: when(r.dueAt) })) ?? null,
+  };
+}
 type Preferences = Awaited<ReturnType<typeof SageService.preferences>>;
 
 async function dispatch(auth: AuthContext, elder: Elder, plan: SagePlan, pref: Preferences): Promise<{ result: SageResult; pending?: z.infer<typeof pendingSchema> }> {
