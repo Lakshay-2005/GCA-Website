@@ -25,19 +25,41 @@ const responseSchema = {
   required: ["action", "reply", "text", "date", "time", "repeat", "daysOfWeek", "language", "mode"],
 };
 
-/** Backup used only when the configured model is overloaded (429/500/503). */
-const FALLBACK_MODEL = "gemini-3.1-flash-lite";
+/** Second model raced against the configured one when it is slow or busy. */
+const BACKUP_MODEL = "gemini-3.6-flash";
+const HEDGE_AFTER_MS = 2000;
 const BUSY = [429, 500, 503];
 
-/** Configured model, one quick retry, then the backup model, so a busy Gemini rarely reaches the elder. */
+/**
+ * Hedged request: start the configured model; if it has not answered within
+ * 2 s, or reports busy, also start the backup, and use whichever succeeds
+ * first (the other is cancelled). Gemini latency varies a lot by the second.
+ */
 async function gemini(init: RequestInit): Promise<Response> {
-  const call = (model: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { ...init, signal: AbortSignal.timeout(15000) });
-  let res = await call(sageConfig.GEMINI_MODEL);
-  if (!BUSY.includes(res.status)) return res;
-  await new Promise(resolve => setTimeout(resolve, 600));
-  res = await call(sageConfig.GEMINI_MODEL);
-  if (!BUSY.includes(res.status) || sageConfig.GEMINI_MODEL === FALLBACK_MODEL) return res;
-  return call(FALLBACK_MODEL);
+  const models = [sageConfig.GEMINI_MODEL, ...(sageConfig.GEMINI_MODEL === BACKUP_MODEL ? [] : [BACKUP_MODEL])];
+  const controllers: AbortController[] = [];
+  return new Promise<Response>((resolve, reject) => {
+    let settled = false, running = 0, started = 0, lastBad: Response | null = null;
+    const finish = (res: Response, winner: AbortController) => { if (settled) return; settled = true; clearTimeout(hedge); controllers.forEach(c => c !== winner && c.abort()); resolve(res); };
+    const launch = () => {
+      if (settled || started >= models.length) return;
+      const model = models[started++]!; const controller = new AbortController(); controllers.push(controller); running++;
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { ...init, signal: controller.signal })
+        .then(res => {
+          if (res.ok) return finish(res, controller);
+          lastBad = res;
+          if (BUSY.includes(res.status)) launch();
+        })
+        .catch(() => launch())
+        .finally(() => {
+          clearTimeout(timeout);
+          if (--running === 0 && !settled && started >= models.length) { settled = true; clearTimeout(hedge); if (lastBad) resolve(lastBad); else reject(new Error("Conversation provider unreachable")); }
+        });
+    };
+    const hedge = setTimeout(launch, HEDGE_AFTER_MS);
+    launch();
+  });
 }
 
 export async function planTurn(history: ChatEntry[], context: Record<string, unknown>): Promise<SagePlan> {
