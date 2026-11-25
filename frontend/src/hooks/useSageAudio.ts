@@ -24,6 +24,32 @@ export function encodeWav(chunks: Float32Array[], inputRate: number): Blob {
   return new Blob([buffer], { type: "audio/wav" });
 }
 
+export type VadDecision = "continue" | "end" | "nospeech";
+
+/**
+ * End-of-turn detector. The first moments after the mic opens (tap sound, the
+ * browser's auto-gain settling) are used to learn the room's noise floor, not
+ * counted as speech; otherwise a click plus 1.6 s of quiet ended the turn
+ * before the elder had started talking.
+ */
+export function createVad(opts: { warmupMs?: number; minSpeechMs?: number; silenceMs?: number; noSpeechMs?: number } = {}) {
+  const { warmupMs = 500, minSpeechMs = 500, silenceMs = 2000, noSpeechMs = 12000 } = opts;
+  let elapsed = 0, floor = 0, floorSamples = 0, speechMs = 0, silentFor = 0;
+  return {
+    get speechMs() { return speechMs; },
+    push(rms: number, chunkMs: number): VadDecision {
+      elapsed += chunkMs;
+      if (elapsed <= warmupMs) { floor = (floor * floorSamples + rms) / ++floorSamples; return "continue"; }
+      // Speech must be clearly above the room; slowly track a changing room when quiet.
+      const threshold = Math.max(0.02, floor * 3);
+      if (rms > threshold) { speechMs += chunkMs; silentFor = 0; }
+      else { silentFor += chunkMs; floor = floor * 0.98 + Math.min(rms, threshold) * 0.02; }
+      if (speechMs >= minSpeechMs && silentFor >= silenceMs) return "end";
+      if (speechMs < minSpeechMs && elapsed >= noSpeechMs) return "nospeech";
+      return "continue";
+    },
+  };
+}
 
 export function useSageAudio() {
   const [listening, setListening] = useState(false);
@@ -71,7 +97,7 @@ export function useSageAudio() {
       const node = new AudioWorkletNode(context, "sage-capture");
       const source = context.createMediaStreamSource(stream); const gain = context.createGain(); gain.gain.value = 0;
       source.connect(node); node.connect(gain); gain.connect(context.destination);
-      const startedAt = performance.now(); let lastSpeechAt = startedAt; let speechMs = 0;
+      const vad = createVad();
       const timer = setTimeout(() => stop(true), 44000);
       current.current = { context, stream, node, gain, chunks: [], timer, onClip };
       node.port.onmessage = (event: MessageEvent<Float32Array>) => {
@@ -79,10 +105,10 @@ export function useSageAudio() {
         const samples = event.data; c.chunks.push(samples);
         let sum = 0; for (const s of samples) sum += s * s;
         const rms = Math.sqrt(sum / samples.length); setLevel(Math.min(1, rms * 8));
-        const now = performance.now();
-        if (rms > 0.009) { speechMs += samples.length / c.context.sampleRate * 1000; lastSpeechAt = now; }
-        if (autoStop && speechMs > 180 && now - lastSpeechAt > 1600) stop(true);
-        else if (autoStop && speechMs < 180 && now - startedAt > 12000) { stop(false); onNoSpeech(); }
+        if (!autoStop) return;
+        const decision = vad.push(rms, samples.length / c.context.sampleRate * 1000);
+        if (decision === "end") stop(true);
+        else if (decision === "nospeech") { stop(false); onNoSpeech(); }
       };
       setListening(true);
     } catch (error) {
