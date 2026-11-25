@@ -98,9 +98,9 @@ export const SageService = {
   async transcribe(auth: AuthContext, audio: unknown) {
     enabled(); validateWav(audio);
     const elder = await ownElder(auth);
-    const pref = await this.preferences(auth);
     await chargeSpeech(elder.id, "sttSeconds", Math.ceil((audio.length - 44) / 32000));
-    return { text: await transcribeWav(audio, pref.language) };
+    // "hi" (Pulse) transcribes Hindi, English and mixed speech; "en" garbles Hindi.
+    return { text: await transcribeWav(audio, "HI") };
   },
 
   async speech(auth: AuthContext, sessionId: string, requestId: string) {
@@ -113,7 +113,7 @@ export const SageService = {
     if (!claimed.count) throw AppError.rateLimited("Please replay the downloaded response, or start another turn.");
     await chargeSpeech(elder.id, "ttsCharacters", result.text.length);
     const pref = await this.preferences(auth);
-    return synthesise(result.text, result.language, pref.speechRate);
+    return synthesise(result.text, "HI", pref.speechRate); // "hi" voice speaks Indian English and Hindi
   },
 
   async notificationSpeech(auth: AuthContext, id: string) {
@@ -123,7 +123,7 @@ export const SageService = {
     const pref = await this.preferences(auth);
     const text = note.body.slice(0, 900);
     await chargeSpeech(elder.id, "ttsCharacters", text.length);
-    return synthesise(text, pref.language, pref.speechRate);
+    return synthesise(text, "HI", pref.speechRate);
   },
 
   async routines(auth: AuthContext) {
@@ -144,14 +144,17 @@ export const SageService = {
 
   /** One round trip for talk mode: recording in, transcript + reply + reply audio out. */
   async voiceTurn(auth: AuthContext, sessionId: string, requestId: string, audio: unknown) {
+    // Read the elder's records while speech is being transcribed.
+    const records = careRecords(auth, await ownElder(auth)); records.catch(() => {});
     const { text } = await this.transcribe(auth, audio);
-    const reply = await this.turn(auth, { sessionId, requestId, text });
+    const reply = await this.turn(auth, { sessionId, requestId, text }, records);
     return { transcript: text, reply, audio: await this.speechBase64(auth, sessionId, requestId) };
   },
 
-  async turn(auth: AuthContext, input: { sessionId: string; requestId: string; text: string; confirm?: { actionId: string; confirmed: boolean } }): Promise<SageResult> {
+  async turn(auth: AuthContext, input: { sessionId: string; requestId: string; text: string; confirm?: { actionId: string; confirmed: boolean } }, prefetched?: Promise<Awaited<ReturnType<typeof careRecords>>>): Promise<SageResult> {
     enabled();
     const { elder, session: initialSession } = await sessionFor(auth, input.sessionId);
+    const records = prefetched ?? careRecords(auth, elder); records.catch(() => {});
     let session = initialSession;
     const previous = await prisma.sageTurn.findUnique({ where: { sessionId_requestId: { sessionId: session.id, requestId: input.requestId } } });
     if (previous?.status === "DONE") return previous.result as unknown as SageResult;
@@ -175,7 +178,7 @@ export const SageService = {
         result = accepted ? await executeWrite(auth, elder, pending.data.plan, pending.data.id, pref.language) : { text: pref.language === "HI" ? "ठीक है, मैंने वह अनुरोध रद्द कर दिया।" : "Okay, I cancelled that request.", language: pref.language, changed: false };
       } else {
         const plan = await planTurn([...history.slice(-12), { role: "user", parts: [{ text: input.text }] }], {
-          records: await careRecords(auth, elder),
+          records: await records,
           language: pref.language, mode: pref.mode, memoryEnabled: pref.memoryEnabled,
           approvedMemories: pref.memoryEnabled ? pref.memories : [], timezone: elder.timezone,
           localDate: localDateKey(new Date(), elder.timezone), localTime: formatTimeInZone(new Date(), elder.timezone),
