@@ -60,24 +60,30 @@ router.post("/stream", express.raw({ type: "audio/wav", limit: "1500kb" }), asyn
   res.status(200).set({ "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" });
   res.flushHeaders();
   const send = (event: Record<string, unknown>) => res.write(JSON.stringify(event) + "\n");
+  const started = Date.now(); const timings: Record<string, number> = {};
   try {
     let text: string;
     let records: ReturnType<typeof SageService.prefetchRecords> | undefined;
     if (Buffer.isBuffer(req.body)) {
       records = SageService.prefetchRecords(req.auth!);
       text = (await SageService.transcribe(req.auth!, req.body)).text;
+      timings.stt = Date.now() - started;
       send({ type: "transcript", text });
     } else {
       text = z.object({ text: z.string().trim().min(1).max(1500) }).parse(req.body).text;
     }
-    const reply = await SageService.turn(req.auth!, { ...q, text }, records);
+    const turnMarks: Record<string, number> = {};
+    const reply = await SageService.turn(req.auth!, { ...q, text }, records, turnMarks);
+    timings.reply = Date.now() - started; Object.assign(timings, Object.fromEntries(Object.entries(turnMarks).map(([k, v]) => [`turn.${k}`, v])));
     send({ type: "reply", reply });
     const chunks = await SageService.speechChunks(req.auth!, q.sessionId, q.requestId);
     for (const chunk of chunks) {
       const audio = await chunk;
       if (audio) send({ type: "audio", audio: audio.toString("base64") });
+      timings.firstAudio ??= Date.now() - started;
     }
-    send({ type: "done" });
+    timings.total = Date.now() - started;
+    send({ type: "done", timings });
   } catch (error) {
     send({ type: "error", message: error instanceof AppError ? error.message : "Something went wrong. Please try again." });
   }
