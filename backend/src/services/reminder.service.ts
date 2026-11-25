@@ -59,13 +59,20 @@ export const ReminderService = {
     });
   },
 
-  async create(auth: AuthContext, elderId: string, input: { text: string; dueAt: Date; source?: "MANUAL" | "VOICE" }) {
+  async create(auth: AuthContext, elderId: string, input: { text: string; dueAt: Date; source?: "MANUAL" | "VOICE"; id?: string }) {
     await assertElderAccess(auth, elderId, ["SELF", "CAREGIVER"]);
+    if (input.id) {
+      const existing = await prisma.reminder.findUnique({ where: { id: input.id } });
+      if (existing) {
+        if (existing.elderId !== elderId || existing.createdByUserId !== auth.userId) throw AppError.forbidden();
+        return existing;
+      }
+    }
     const now = Date.now();
     if (input.dueAt.getTime() <= now) throw AppError.validation("The reminder time must be in the future.");
     if (input.dueAt.getTime() > now + MAX_AHEAD_MS) throw AppError.validation("Reminders can be set up to one year ahead.");
     const reminder = await prisma.reminder.create({
-      data: { elderId, createdByUserId: auth.userId, text: input.text.trim().slice(0, 200), dueAt: input.dueAt, source: input.source ?? "MANUAL" },
+      data: { id: input.id, elderId, createdByUserId: auth.userId, text: input.text.trim().slice(0, 200), dueAt: input.dueAt, source: input.source ?? "MANUAL" },
     });
     await AuditService.record({ actorUserId: auth.userId, action: "reminder.create", resourceType: "Reminder", resourceId: reminder.id });
     return reminder;

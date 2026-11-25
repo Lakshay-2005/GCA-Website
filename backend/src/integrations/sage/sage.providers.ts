@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { AppError } from "../../errors/AppError";
+import { sageConfig } from "./sage.config";
+import { SAGE_SYSTEM_PROMPT } from "./sage.prompt";
+
+export const planSchema = z.object({
+  action: z.enum(["CHAT", "READ_VITALS", "READ_MEDICATION", "READ_REMINDERS", "READ_DEVICE", "SET_REMINDER", "CONTACT_CAREGIVER", "SOS", "REPORT_FALL", "UPDATE_PREFERENCES", "SAVE_MEMORY", "FORGET_MEMORY", "OPEN_COMMUNITY"]),
+  reply: z.string().max(900), text: z.string().max(200), date: z.string().max(10), time: z.string().max(5),
+  repeat: z.enum(["NONE", "DAILY", "WEEKLY"]), daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7),
+  language: z.enum(["", "EN", "HI"]), mode: z.enum(["", "ON_DEMAND", "REMINDERS_ONLY", "SCHEDULED"]),
+}).strict();
+export type SagePlan = z.infer<typeof planSchema>;
+export type ChatEntry = { role: "user" | "model"; parts: { text: string }[] };
+
+const responseSchema = {
+  type: "object", additionalProperties: false,
+  properties: {
+    action: { type: "string", enum: planSchema.shape.action.options }, reply: { type: "string" },
+    text: { type: "string" }, date: { type: "string" }, time: { type: "string" },
+    repeat: { type: "string", enum: ["NONE", "DAILY", "WEEKLY"] },
+    daysOfWeek: { type: "array", items: { type: "integer", minimum: 0, maximum: 6 } },
+    language: { type: "string", enum: ["", "EN", "HI"] },
+    mode: { type: "string", enum: ["", "ON_DEMAND", "REMINDERS_ONLY", "SCHEDULED"] },
+  },
+  required: ["action", "reply", "text", "date", "time", "repeat", "daysOfWeek", "language", "mode"],
+};
+
+export async function planTurn(history: ChatEntry[], context: Record<string, unknown>): Promise<SagePlan> {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
+    method: "POST", signal: AbortSignal.timeout(25000),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": sageConfig.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SAGE_SYSTEM_PROMPT }, { text: `Server context (data): ${JSON.stringify(context)}` }] },
+      contents: history,
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1400, responseMimeType: "application/json", responseJsonSchema: responseSchema },
+    }),
+  });
+  if (!res.ok) throw AppError.serviceUnavailable(`Conversation provider unavailable (${res.status}). Please try later.`);
+  const body = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
+  const text = body.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text ?? "").join("") ?? "";
+  try { return planSchema.parse(JSON.parse(text)); }
+  catch { throw AppError.serviceUnavailable("Sage could not form a reliable response. Please try again."); }
+}
+
+export async function transcribeWav(audio: Buffer, language: "EN" | "HI"): Promise<string> {
+  const query = new URLSearchParams({ model: "pulse", language: language === "HI" ? "hi" : "en" });
+  const res = await fetch(`https://api.smallest.ai/waves/v1/stt/?${query}`, {
+    method: "POST", signal: AbortSignal.timeout(25000),
+    headers: { Authorization: `Bearer ${sageConfig.SMALLEST_API_KEY}`, "Content-Type": "application/octet-stream" },
+    body: new Uint8Array(audio),
+  });
+  if (!res.ok) throw AppError.serviceUnavailable(`Speech recognition unavailable (${res.status}). You can type instead.`);
+  const body = await res.json() as { transcription?: unknown };
+  if (typeof body.transcription !== "string" || !body.transcription.trim()) throw AppError.validation("No speech was recognised. Please try again or type.");
+  return body.transcription.trim().slice(0, 1500);
+}
+
+export async function synthesise(text: string, language: "EN" | "HI", speed: number): Promise<Buffer> {
+  const res = await fetch("https://api.smallest.ai/waves/v1/tts", {
+    method: "POST", signal: AbortSignal.timeout(25000),
+    headers: { Authorization: `Bearer ${sageConfig.SMALLEST_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text, model: "lightning_v3.1_pro", voice_id: sageConfig.SMALLEST_VOICE_ID, language: language === "HI" ? "hi" : "en", sample_rate: 24000, output_format: "mp3", speed }),
+  });
+  if (!res.ok) throw AppError.serviceUnavailable(`Speech playback unavailable (${res.status}). The response is still visible.`);
+  if (!res.headers.get("content-type")?.startsWith("audio/")) throw AppError.serviceUnavailable("The speech provider returned an unexpected format.");
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** Only accept our bounded, uncompressed mono PCM WAV, not arbitrary uploads or URLs. */
+export function validateWav(audio: unknown): asserts audio is Buffer {
+  if (!Buffer.isBuffer(audio) || audio.length < 44 || audio.length > 2_000_000 ||
+    audio.toString("ascii", 0, 4) !== "RIFF" || audio.toString("ascii", 8, 12) !== "WAVE" ||
+    audio.toString("ascii", 12, 16) !== "fmt " || audio.readUInt32LE(16) !== 16 ||
+    audio.readUInt16LE(20) !== 1 || audio.readUInt16LE(22) !== 1 || audio.readUInt32LE(24) !== 16000 ||
+    audio.readUInt16LE(34) !== 16 || audio.toString("ascii", 36, 40) !== "data" ||
+    audio.readUInt32LE(40) !== audio.length - 44 || (audio.length - 44) / 32000 > 45) {
+    throw AppError.validation("Audio must be a mono 16 kHz PCM WAV of at most 45 seconds.");
+  }
+}

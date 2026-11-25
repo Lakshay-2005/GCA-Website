@@ -8,6 +8,8 @@ import type { AuthContext } from "../types/domain";
 import type { AlertSeverity, NotificationChannel, NotificationType } from "@prisma/client";
 
 interface CreateNotificationInput {
+  /** Internal deterministic ID for replay-safe voice requests; never accepted from public input. */
+  id?: string;
   recipientUserId: string;
   alertId?: string;
   type: NotificationType;
@@ -30,8 +32,13 @@ interface CreateNotificationInput {
  */
 export const NotificationService = {
   async create(input: CreateNotificationInput) {
+    if (input.id) {
+      const existing = await prisma.notification.findUnique({ where: { id: input.id } });
+      if (existing) return existing;
+    }
     const notification = await prisma.notification.create({
       data: {
+        id: input.id,
         recipientUserId: input.recipientUserId,
         alertId: input.alertId,
         type: input.type,
