@@ -25,9 +25,17 @@ const responseSchema = {
   required: ["action", "reply", "text", "date", "time", "repeat", "daysOfWeek", "language", "mode"],
 };
 
+/** Gemini returns transient 429/500/503 ("model overloaded"); one short retry hides most of them. */
+async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
+  if (![429, 500, 503].includes(res.status)) return res;
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  return fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
+}
+
 export async function planTurn(history: ChatEntry[], context: Record<string, unknown>): Promise<SagePlan> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
-    method: "POST", signal: AbortSignal.timeout(25000),
+  const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
+    method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": sageConfig.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SAGE_SYSTEM_PROMPT }, { text: `Server context (data): ${JSON.stringify(context)}` }] },
