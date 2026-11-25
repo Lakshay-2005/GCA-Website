@@ -25,7 +25,34 @@ async function binary(path: string, body: BodyInit, contentType: string, retried
   }
   return response;
 }
+export type SageStreamEvent =
+  | { type: "transcript"; text: string }
+  | { type: "reply"; reply: SageReply }
+  | { type: "audio"; audio: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+/** Streamed turn: events arrive as soon as the server has them (NDJSON). */
+async function stream(sessionId: string, requestId: string, input: Blob | string, onEvent: (e: SageStreamEvent) => void, signal?: AbortSignal) {
+  const query = new URLSearchParams({ sessionId, requestId });
+  const res = typeof input === "string"
+    ? await binary(`/stream?${query}`, JSON.stringify({ text: input }), "application/json", false, signal)
+    : await binary(`/stream?${query}`, input, "audio/wav", false, signal);
+  const reader = res.body!.getReader(); const decoder = new TextDecoder(); let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    let newline: number;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim(); buffer = buffer.slice(newline + 1);
+      if (line) onEvent(JSON.parse(line) as SageStreamEvent);
+    }
+    if (done) break;
+  }
+}
+
 export const SageApi = {
+  stream,
   preferences: () => apiClient.get<SagePreferences>(`${base}/preferences`),
   savePreferences: (p: SagePreferences) => {
     const { language, mode, speechRate, checkInTimes, quietStart, quietEnd, memoryEnabled } = p;

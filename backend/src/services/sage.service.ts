@@ -142,6 +142,30 @@ export const SageService = {
     try { return (await this.speech(auth, sessionId, requestId)).toString("base64"); } catch { return null; }
   },
 
+  /**
+   * Reply audio split by sentence and synthesised in parallel, so the first
+   * sentence can start playing while the rest is still being generated.
+   */
+  async speechChunks(auth: AuthContext, sessionId: string, requestId: string): Promise<Promise<Buffer | null>[]> {
+    try {
+      const { elder } = await sessionFor(auth, sessionId);
+      const turn = await prisma.sageTurn.findUnique({ where: { sessionId_requestId: { sessionId, requestId } } });
+      if (!turn || turn.status !== "DONE" || !turn.result) return [];
+      const result = turn.result as unknown as SageResult;
+      const claimed = await prisma.sageTurn.updateMany({ where: { id: turn.id, audioRequests: { lt: 2 } }, data: { audioRequests: { increment: 1 } } });
+      if (!claimed.count) return [];
+      await chargeSpeech(elder.id, "ttsCharacters", result.text.length);
+      const pref = await this.preferences(auth);
+      return splitSentences(result.text).map(part => synthesise(part, "HI", pref.speechRate).catch(() => null));
+    } catch { return []; }
+  },
+
+  /** Start reading the elder's records early (e.g. while speech is transcribed). */
+  prefetchRecords(auth: AuthContext) {
+    const records = ownElder(auth).then(elder => careRecords(auth, elder)); records.catch(() => {});
+    return records;
+  },
+
   /** One round trip for talk mode: recording in, transcript + reply + reply audio out. */
   async voiceTurn(auth: AuthContext, sessionId: string, requestId: string, audio: unknown) {
     // Read the elder's records while speech is being transcribed.
@@ -209,6 +233,18 @@ export const SageService = {
 };
 
 type Elder = Awaited<ReturnType<typeof ownElder>>;
+
+/** Sentences of at least ~30 characters (short ones merge forward), at most 4 parts. */
+export function splitSentences(text: string): string[] {
+  const raw = text.split(/(?<=[.!?।])\s+/).map(x => x.trim()).filter(Boolean);
+  const parts: string[] = [];
+  for (const sentence of raw) {
+    const last = parts.at(-1);
+    if (last !== undefined && (last.length < 30 || parts.length >= 4)) parts[parts.length - 1] = `${last} ${sentence}`;
+    else parts.push(sentence);
+  }
+  return parts.length ? parts : [text];
+}
 
 /**
  * The elder's own records, read through the same permission-checked services the

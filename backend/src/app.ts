@@ -20,7 +20,8 @@ export function createApp() {
   // to cross-origin — otherwise the browser blocks the response even when CORS allows it.
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
   app.use(cors({ origin: corsOrigins, credentials: true }));
-  app.use(compression());
+  // Streamed voice replies (NDJSON) must reach the browser as they are written.
+  app.use(compression({ filter: (req, res) => !String(res.getHeader("Content-Type") ?? "").includes("ndjson") && compression.filter(req, res) }));
   app.use(express.json({ limit: "100kb" }));
   app.use(
     pinoHttp({
