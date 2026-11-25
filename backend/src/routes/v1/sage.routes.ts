@@ -50,6 +50,40 @@ router.post("/notification-speech", asyncHandler(async (req, res) => {
   const audio = await SageService.notificationSpeech(req.auth!, notificationId);
   res.type("audio/mpeg").send(audio);
 }));
+/**
+ * Streamed talk turn (NDJSON, one JSON object per line): transcript as soon as it
+ * is recognised, then the reply text, then reply audio sentence by sentence.
+ * POST /stream?sessionId=&requestId= with either audio/wav (spoken) or JSON {text} (typed).
+ */
+router.post("/stream", express.raw({ type: "audio/wav", limit: "1500kb" }), asyncHandler(async (req, res) => {
+  const q = sageAudioSchema.parse(req.query);
+  res.status(200).set({ "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  const send = (event: Record<string, unknown>) => res.write(JSON.stringify(event) + "\n");
+  try {
+    let text: string;
+    let records: ReturnType<typeof SageService.prefetchRecords> | undefined;
+    if (Buffer.isBuffer(req.body)) {
+      records = SageService.prefetchRecords(req.auth!);
+      text = (await SageService.transcribe(req.auth!, req.body)).text;
+      send({ type: "transcript", text });
+    } else {
+      text = z.object({ text: z.string().trim().min(1).max(1500) }).parse(req.body).text;
+    }
+    const reply = await SageService.turn(req.auth!, { ...q, text }, records);
+    send({ type: "reply", reply });
+    const chunks = await SageService.speechChunks(req.auth!, q.sessionId, q.requestId);
+    for (const chunk of chunks) {
+      const audio = await chunk;
+      if (audio) send({ type: "audio", audio: audio.toString("base64") });
+    }
+    send({ type: "done" });
+  } catch (error) {
+    send({ type: "error", message: error instanceof AppError ? error.message : "Something went wrong. Please try again." });
+  }
+  res.end();
+}));
+
 router.get("/routines", asyncHandler(async (req, res) => sendSuccess(res, await SageService.routines(req.auth!))));
 router.delete("/routines/:id", asyncHandler(async (req, res) => sendSuccess(res, await SageService.cancelRoutine(req.auth!, z.string().uuid().parse(req.params.id)))));
 export default router;

@@ -111,3 +111,28 @@ describe("Sage integration with real authorization and PostgreSQL", () => {
     expect(await prisma.notification.count({ where: { recipientUserId: h.elderAcc.user.id, type: "VOICE_REMINDER" } })).toBe(1);
   });
 });
+
+describe("streamed talk turns", () => {
+  it("streams the reply text, then sentence audio, then done, grounded in the elder's records", async () => {
+    const h = await conversation();
+    vi.mocked(planTurn).mockResolvedValue(mockPlan("CHAT", { reply: "Hello Devendra, I hope your day is going well. What would you like to talk about?" }) as never);
+    const res = await request(app).post(`${path}/stream?sessionId=${h.sessionId}&requestId=${randomUUID()}`)
+      .auth(h.elderAcc.token, { type: "bearer" }).send({ text: "hello" });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("ndjson");
+    const events = res.text.trim().split("\n").map(l => JSON.parse(l) as { type: string; reply?: { text: string } });
+    expect(events[0]?.type).toBe("reply");
+    expect(events.filter(e => e.type === "audio")).toHaveLength(2);
+    expect(events.at(-1)?.type).toBe("done");
+    const context = vi.mocked(planTurn).mock.calls[0]?.[1] as { records?: { alertsLast7Days: unknown } };
+    expect(context.records).toBeDefined();
+  });
+
+  it("reports an error event instead of a fake reply for another elder's session", async () => {
+    const a = await conversation(); const b = await conversation();
+    const res = await request(app).post(`${path}/stream?sessionId=${a.sessionId}&requestId=${randomUUID()}`)
+      .auth(b.elderAcc.token, { type: "bearer" }).send({ text: "my vitals" });
+    expect(res.text).toContain('"type":"error"');
+    expect(res.text).not.toContain('"type":"reply"');
+  });
+});

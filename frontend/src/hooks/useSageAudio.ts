@@ -33,7 +33,7 @@ export type VadDecision = "continue" | "end" | "nospeech";
  * before the elder had started talking.
  */
 export function createVad(opts: { warmupMs?: number; minSpeechMs?: number; silenceMs?: number; noSpeechMs?: number } = {}) {
-  const { warmupMs = 500, minSpeechMs = 400, silenceMs = 1400, noSpeechMs = 12000 } = opts;
+  const { warmupMs = 500, minSpeechMs = 400, silenceMs = 1200, noSpeechMs = 12000 } = opts;
   let elapsed = 0, floor = 0, floorSamples = 0, speechMs = 0, silentFor = 0;
   return {
     get speechMs() { return speechMs; },
@@ -41,7 +41,7 @@ export function createVad(opts: { warmupMs?: number; minSpeechMs?: number; silen
       elapsed += chunkMs;
       if (elapsed <= warmupMs) { floor = (floor * floorSamples + rms) / ++floorSamples; return "continue"; }
       // Speech must be clearly above the room; slowly track a changing room when quiet.
-      const threshold = Math.max(0.02, floor * 3);
+      const threshold = Math.max(0.02, Math.min(0.06, floor * 3));
       if (rms > threshold) { speechMs += chunkMs; silentFor = 0; }
       else { silentFor += chunkMs; floor = floor * 0.98 + Math.min(rms, threshold) * 0.02; }
       if (speechMs >= minSpeechMs && silentFor >= silenceMs) return "end";
@@ -51,84 +51,143 @@ export function createVad(opts: { warmupMs?: number; minSpeechMs?: number; silen
   };
 }
 
+type Mic = { context: AudioContext; stream: MediaStream; node: AudioWorkletNode; gain: GainNode };
+type Capture = { chunks: Float32Array[]; timer: ReturnType<typeof setTimeout>; onClip: (clip: Blob) => void; onNoSpeech: () => void; vad: ReturnType<typeof createVad> | null };
+
+/**
+ * Microphone + playback engine for talk mode.
+ * - The mic stream stays open for the whole conversation (no re-opening delay
+ *   between turns); `release()` closes it.
+ * - Levels live in refs (0..1), read by the orb's animation loop, so audio
+ *   frames never re-render React.
+ * - Reply audio is queued sentence by sentence and scheduled gaplessly.
+ */
 export function useSageAudio() {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [level, setLevel] = useState(0);
-  const sequence = useRef(0);
-  const current = useRef<{ context: AudioContext; stream: MediaStream; node: AudioWorkletNode; gain: GainNode; chunks: Float32Array[]; timer: ReturnType<typeof setTimeout>; onClip: (clip: Blob) => void } | null>(null);
+  const micLevel = useRef(0);
+  const mic = useRef<Mic | null>(null);
+  const capture = useRef<Capture | null>(null);
+  const opening = useRef<Promise<Mic> | null>(null);
   const playbackContext = useRef<AudioContext | null>(null);
-  const source = useRef<AudioBufferSourceNode | null>(null);
+  const analyser = useRef<AnalyserNode | null>(null);
+  const sources = useRef<AudioBufferSourceNode[]>([]);
+  const nextAt = useRef(0);
+  const chain = useRef<Promise<void>>(Promise.resolve());
   const playbackEpoch = useRef(0);
+  const analyserData = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
-  const unlockPlayback = useCallback(async () => {
-    playbackContext.current ??= new AudioContext();
-    await playbackContext.current.resume();
+  const ensurePlayback = useCallback(() => {
+    if (!playbackContext.current) {
+      const ctx = new AudioContext();
+      const a = ctx.createAnalyser(); a.fftSize = 512; a.smoothingTimeConstant = 0.6; a.connect(ctx.destination);
+      playbackContext.current = ctx; analyser.current = a; analyserData.current = new Uint8Array(new ArrayBuffer(a.fftSize));
+    }
+    return playbackContext.current;
+  }, []);
+  const unlockPlayback = useCallback(async () => { await ensurePlayback().resume(); }, [ensurePlayback]);
+
+  /** Current output loudness 0..1 (for the orb while speaking). */
+  const outputLevel = useCallback(() => {
+    const a = analyser.current, d = analyserData.current; if (!a || !d || !sources.current.length) return 0;
+    a.getByteTimeDomainData(d); let sum = 0; for (const v of d) { const x = (v - 128) / 128; sum += x * x; }
+    return Math.min(1, Math.sqrt(sum / d.length) * 4);
   }, []);
 
   const stopPlayback = useCallback(() => {
-    playbackEpoch.current++;
-    if (source.current) { source.current.onended = null; try { source.current.stop(); } catch { /* Already stopped. */ } source.current.disconnect(); source.current = null; }
-    setSpeaking(false);
+    playbackEpoch.current++; chain.current = Promise.resolve();
+    for (const s of sources.current) { s.onended = null; try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
+    sources.current = []; nextAt.current = 0; setSpeaking(false);
   }, []);
 
-  const stop = useCallback((send = true) => {
-    sequence.current++;
-    const c = current.current; current.current = null;
-    setListening(false); setLevel(0);
-    if (!c) return;
-    clearTimeout(c.timer); c.node.port.onmessage = null; c.node.disconnect(); c.gain.disconnect();
-    c.stream.getTracks().forEach(t => t.stop()); void c.context.close();
-    if (send && c.chunks.length) c.onClip(encodeWav(c.chunks, c.context.sampleRate));
+  /** Queue one audio clip; clips play back to back in the order queued. */
+  const enqueue = useCallback((blob: Blob) => {
+    const epoch = playbackEpoch.current;
+    const ctx = ensurePlayback();
+    const decoded = blob.arrayBuffer().then(b => ctx.decodeAudioData(b)).catch(() => null);
+    chain.current = chain.current.then(async () => {
+      const buffer = await decoded;
+      if (!buffer || epoch !== playbackEpoch.current) return;
+      await ctx.resume().catch(() => {});
+      const node = ctx.createBufferSource(); node.buffer = buffer; node.connect(analyser.current!);
+      const at = Math.max(ctx.currentTime + 0.02, nextAt.current);
+      node.start(at); nextAt.current = at + buffer.duration;
+      sources.current.push(node); setSpeaking(true);
+      node.onended = () => { sources.current = sources.current.filter(s => s !== node); if (!sources.current.length) setSpeaking(false); };
+    });
+  }, [ensurePlayback]);
+
+  /** Resolve when everything queued so far has finished playing (or playback was stopped). */
+  const whenDone = useCallback(() => {
+    const epoch = playbackEpoch.current;
+    return chain.current.then(() => new Promise<void>(resolve => {
+      const check = () => { if (epoch !== playbackEpoch.current || !sources.current.length) resolve(); else setTimeout(check, 80); };
+      check();
+    }));
   }, []);
+
+  /** Play one clip now (replacing anything playing) and call onEnded after it. */
+  const play = useCallback(async (blob: Blob, onEnded?: () => void) => {
+    stopPlayback(); enqueue(blob); await chain.current;
+    void whenDone().then(() => onEnded?.());
+  }, [enqueue, stopPlayback, whenDone]);
+
+  const openMic = useCallback(async (): Promise<Mic> => {
+    if (mic.current) return mic.current;
+    opening.current ??= (async () => {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot use the microphone. Please type instead.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const context = new AudioContext(); await context.resume();
+      await context.audioWorklet.addModule("/sage-capture.js");
+      const node = new AudioWorkletNode(context, "sage-capture");
+      const gain = context.createGain(); gain.gain.value = 0;
+      context.createMediaStreamSource(stream).connect(node); node.connect(gain); gain.connect(context.destination);
+      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        const samples = event.data; let sum = 0; for (const s of samples) sum += s * s;
+        const rms = Math.sqrt(sum / samples.length);
+        const c = capture.current;
+        micLevel.current = c ? Math.min(1, rms * 8) : 0;
+        if (!c) return;
+        c.chunks.push(samples);
+        const decision = c.vad?.push(rms, samples.length / context.sampleRate * 1000);
+        if (decision === "end") stopRef.current(true);
+        else if (decision === "nospeech") { stopRef.current(false); c.onNoSpeech(); }
+      };
+      mic.current = { context, stream, node, gain };
+      return mic.current;
+    })().finally(() => { opening.current = null; });
+    return opening.current;
+  }, []);
+
+  /** Finish the current utterance; the mic stays open for the next turn. */
+  const stop = useCallback((send = true) => {
+    const c = capture.current; capture.current = null; micLevel.current = 0; setListening(false);
+    if (!c) return;
+    clearTimeout(c.timer);
+    if (send && c.chunks.length && mic.current) c.onClip(encodeWav(c.chunks, mic.current.context.sampleRate));
+  }, []);
+  const stopRef = useRef(stop); stopRef.current = stop;
 
   const start = useCallback(async (onClip: (clip: Blob) => void, onNoSpeech: () => void, autoStop = true) => {
     stop(false); stopPlayback();
-    const epoch = sequence.current;
-    let stream: MediaStream | null = null;
-    let context: AudioContext | null = null;
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access needs HTTPS and a supported browser.");
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (sequence.current !== epoch) { stream.getTracks().forEach(t => t.stop()); return; }
-      context = new AudioContext(); await context.resume();
-      await context.audioWorklet.addModule("/sage-capture.js");
-      if (sequence.current !== epoch) { stream.getTracks().forEach(t => t.stop()); await context.close(); return; }
-      const node = new AudioWorkletNode(context, "sage-capture");
-      const source = context.createMediaStreamSource(stream); const gain = context.createGain(); gain.gain.value = 0;
-      source.connect(node); node.connect(gain); gain.connect(context.destination);
-      const vad = createVad();
-      const timer = setTimeout(() => stop(true), 44000);
-      current.current = { context, stream, node, gain, chunks: [], timer, onClip };
-      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        const c = current.current; if (!c || sequence.current !== epoch) return;
-        const samples = event.data; c.chunks.push(samples);
-        let sum = 0; for (const s of samples) sum += s * s;
-        const rms = Math.sqrt(sum / samples.length); setLevel(Math.min(1, rms * 8));
-        if (!autoStop) return;
-        const decision = vad.push(rms, samples.length / c.context.sampleRate * 1000);
-        if (decision === "end") stop(true);
-        else if (decision === "nospeech") { stop(false); onNoSpeech(); }
-      };
-      setListening(true);
-    } catch (error) {
-      stream?.getTracks().forEach(t => t.stop()); if (context && context.state !== "closed") await context.close();
-      if (sequence.current === epoch) throw error;
-    }
-  }, [stop, stopPlayback]);
+    await openMic();
+    capture.current = { chunks: [], onClip, onNoSpeech, vad: autoStop ? createVad() : null, timer: setTimeout(() => stopRef.current(true), 44000) };
+    setListening(true);
+  }, [openMic, stop, stopPlayback]);
 
-  const play = useCallback(async (blob: Blob, onEnded?: () => void) => {
-    stop(false); stopPlayback();
-    const epoch = playbackEpoch.current;
-    await unlockPlayback();
-    const context = playbackContext.current!;
-    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
-    if (epoch !== playbackEpoch.current) return;
-    const node = context.createBufferSource(); node.buffer = decoded; node.connect(context.destination); source.current = node;
-    node.onended = () => { stopPlayback(); onEnded?.(); };
-    node.start(); setSpeaking(true);
-  }, [stop, stopPlayback, unlockPlayback]);
+  /** Close the microphone completely (end of conversation / leaving the page). */
+  const release = useCallback(() => {
+    stop(false);
+    const m = mic.current; mic.current = null; if (!m) return;
+    m.node.port.onmessage = null; m.node.disconnect(); m.gain.disconnect();
+    m.stream.getTracks().forEach(t => t.stop()); void m.context.close();
+  }, [stop]);
 
-  useEffect(() => () => { stop(false); stopPlayback(); if (playbackContext.current) void playbackContext.current.close(); playbackContext.current = null; }, [stop, stopPlayback]);
-  return { listening, speaking, level, start, stop, play, stopPlayback, unlockPlayback };
+  useEffect(() => () => {
+    release(); stopPlayback();
+    if (playbackContext.current) void playbackContext.current.close();
+    playbackContext.current = null;
+  }, [release, stopPlayback]);
+
+  return { listening, speaking, micLevel, outputLevel, start, stop, release, play, enqueue, whenDone, stopPlayback, unlockPlayback };
 }
