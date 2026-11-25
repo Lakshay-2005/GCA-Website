@@ -1,4 +1,6 @@
-const CACHE_NAME = "gca-shell-v1";
+// Bump CACHE_NAME whenever this file's caching rules change: activation deletes
+// every other cache, so visitors stop being served pages from an old deploy.
+const CACHE_NAME = "gca-shell-v2";
 const APP_SHELL = ["/", "/login", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -13,27 +15,32 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first for API calls (never serve stale application/telemetry data),
-// cache-first for the static app shell so the PWA can install and open offline.
+function saveCopy(request, response) {
+  if (response.ok) {
+    const clone = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/api")) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api")) return;
 
+  // Build-hashed files never change under the same URL, so cache-first is safe.
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((r) => saveCopy(request, r))));
+    return;
+  }
+
+  // Pages, RSC payloads and unhashed public files (e.g. the audio worklet):
+  // always the latest deploy; the cached copy is only an offline fallback.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    fetch(request)
+      .then((response) => saveCopy(request, response))
+      .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
   );
 });
