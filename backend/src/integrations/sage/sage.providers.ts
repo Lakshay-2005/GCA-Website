@@ -25,22 +25,29 @@ const responseSchema = {
   required: ["action", "reply", "text", "date", "time", "repeat", "daysOfWeek", "language", "mode"],
 };
 
-/** Gemini returns transient 429/500/503 ("model overloaded"); one short retry hides most of them. */
-async function fetchWithRetry(url: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
-  if (![429, 500, 503].includes(res.status)) return res;
-  await new Promise(resolve => setTimeout(resolve, 1500));
-  return fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
+/** Backup used only when the configured model is overloaded (429/500/503). */
+const FALLBACK_MODEL = "gemini-3.1-flash-lite";
+const BUSY = [429, 500, 503];
+
+/** Configured model, one quick retry, then the backup model, so a busy Gemini rarely reaches the elder. */
+async function gemini(init: RequestInit): Promise<Response> {
+  const call = (model: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { ...init, signal: AbortSignal.timeout(15000) });
+  let res = await call(sageConfig.GEMINI_MODEL);
+  if (!BUSY.includes(res.status)) return res;
+  await new Promise(resolve => setTimeout(resolve, 600));
+  res = await call(sageConfig.GEMINI_MODEL);
+  if (!BUSY.includes(res.status) || sageConfig.GEMINI_MODEL === FALLBACK_MODEL) return res;
+  return call(FALLBACK_MODEL);
 }
 
 export async function planTurn(history: ChatEntry[], context: Record<string, unknown>): Promise<SagePlan> {
-  const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
+  const res = await gemini({
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": sageConfig.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SAGE_SYSTEM_PROMPT }, { text: `Server context (data): ${JSON.stringify(context)}` }] },
       contents: history,
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1400, responseMimeType: "application/json", responseJsonSchema: responseSchema },
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1400, thinkingConfig: { thinkingLevel: "minimal" }, responseMimeType: "application/json", responseJsonSchema: responseSchema },
     }),
   });
   if (!res.ok) throw AppError.serviceUnavailable(`Conversation provider unavailable (${res.status}). Please try later.`);
@@ -57,7 +64,7 @@ export async function planTurn(history: ChatEntry[], context: Record<string, unk
  */
 export async function chatReply(text: string, language: "EN" | "HI"): Promise<string | null> {
   if (sageConfig.SAGE_ENABLED !== "true" || !sageConfig.GEMINI_API_KEY) return null;
-  const res = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/${sageConfig.GEMINI_MODEL}:generateContent`, {
+  const res = await gemini({
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": sageConfig.GEMINI_API_KEY },
     body: JSON.stringify({
@@ -67,7 +74,7 @@ export async function chatReply(text: string, language: "EN" | "HI"): Promise<st
         "If they mention an emergency, pain, a fall or feeling very unwell, tell them to press the Help button or call 112 now. " +
         "You can also tell them they can ask for their heart rate, oxygen level, next medicine, a reminder, or to contact their caregiver." }] },
       contents: [{ role: "user", parts: [{ text: text.slice(0, 1500) }] }],
-      generationConfig: { temperature: 0.5, maxOutputTokens: 400 },
+      generationConfig: { temperature: 0.5, maxOutputTokens: 400, thinkingConfig: { thinkingLevel: "minimal" } },
     }),
   });
   if (!res.ok) return null;
