@@ -29,7 +29,7 @@ describe("end-of-turn detection", () => {
   it("keeps listening while the elder pauses briefly mid-sentence", () => {
     const vad = createVad();
     run(vad, 0.005, 600); run(vad, 0.08, 1000);
-    expect(run(vad, 0.005, 1500)).toBe("continue");
+    expect(run(vad, 0.005, 1000)).toBe("continue");
     expect(run(vad, 0.08, 800)).toBe("continue");
   });
 

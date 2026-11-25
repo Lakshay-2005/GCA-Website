@@ -33,7 +33,7 @@ export type VadDecision = "continue" | "end" | "nospeech";
  * before the elder had started talking.
  */
 export function createVad(opts: { warmupMs?: number; minSpeechMs?: number; silenceMs?: number; noSpeechMs?: number } = {}) {
-  const { warmupMs = 500, minSpeechMs = 500, silenceMs = 2000, noSpeechMs = 12000 } = opts;
+  const { warmupMs = 500, minSpeechMs = 400, silenceMs = 1400, noSpeechMs = 12000 } = opts;
   let elapsed = 0, floor = 0, floorSamples = 0, speechMs = 0, silentFor = 0;
   return {
     get speechMs() { return speechMs; },

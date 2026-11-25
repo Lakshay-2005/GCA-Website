@@ -1,40 +1,62 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Check, Mic, Settings, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/utils";
 import { useSageAudio } from "@/hooks/useSageAudio";
 import { SageApi, type SagePreferences, type SageReply, type SageRoutine } from "@/lib/sage-api";
 
-type Line = { role: "you" | "sage"; text: string };
-const errorText = (e: unknown) => e instanceof Error ? e.message : "Please try again. You can also type.";
+type Line = { role: "you" | "assistant"; text: string };
+type Phase = "idle" | "opening" | "listening" | "thinking" | "speaking";
+const errorText = (e: unknown) => e instanceof Error ? e.message : "Please try again.";
 const conversationEvent = (active: boolean) => window.dispatchEvent(new CustomEvent("sage:conversation-active", { detail: active }));
+const audioBlob = (b64: string) => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "audio/mpeg" });
 
+const T = {
+  EN: {
+    title: "Voice Assistant", tap: "Tap to talk", listening: "I'm listening…", thinking: "Thinking…", speaking: "Speaking…", opening: "Starting…",
+    hintIdle: "Tap the button and speak. I'll answer out loud.", hintListening: "Speak now. I'll reply when you pause.",
+    done: "Done", stop: "Stop", end: "End conversation", you: "You", assistant: "Assistant", typeInstead: "Type instead", send: "Send",
+    placeholder: "Type your message", yes: "Yes", no: "No", settings: "Settings", close: "Close", again: "Tap to talk again.",
+    notReady: "The voice assistant is not switched on yet.", help: "Need help fast?", openHelp: "Open Help",
+  },
+  HI: {
+    title: "वॉइस असिस्टेंट", tap: "बात करने के लिए दबाएँ", listening: "मैं सुन रही हूँ…", thinking: "सोच रही हूँ…", speaking: "बोल रही हूँ…", opening: "शुरू हो रहा है…",
+    hintIdle: "बटन दबाएँ और बोलें। मैं बोलकर जवाब दूँगी।", hintListening: "अब बोलिए। आप रुकेंगे तो मैं जवाब दूँगी।",
+    done: "हो गया", stop: "रोकें", end: "बातचीत बंद करें", you: "आप", assistant: "असिस्टेंट", typeInstead: "लिखकर पूछें", send: "भेजें",
+    placeholder: "अपना संदेश लिखें", yes: "हाँ", no: "नहीं", settings: "सेटिंग", close: "बंद करें", again: "फिर से बात करने के लिए दबाएँ।",
+    notReady: "वॉइस असिस्टेंट अभी चालू नहीं है।", help: "तुरंत मदद चाहिए?", openHelp: "मदद खोलें",
+  },
+} as const;
+
+/**
+ * Talk mode: one tap starts a conversation. Each turn is sent when the elder
+ * pauses (or taps Done), answered aloud, and the mic reopens by itself until
+ * they tap End. One request per spoken turn keeps the reply quick.
+ */
 export function SagePanel({ onChanged }: { onChanged: () => void }) {
   const [preferences, setPreferences] = useState<SagePreferences | null>(null);
   const [routines, setRoutines] = useState<SageRoutine[]>([]);
   const [messages, setMessages] = useState<Line[]>([]);
   const [typed, setTyped] = useState("");
+  const [showTyping, setShowTyping] = useState(false);
   const [pending, setPending] = useState<SageReply["pending"]>();
-  const [busy, setBusy] = useState(false);
-  const [startingMic, setStartingMic] = useState(false);
-  const [status, setStatus] = useState("Start whenever you would like to talk.");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [talking, setTalking] = useState(false);
   const [error, setError] = useState("");
-  const [autoStop, setAutoStop] = useState(true);
-  const [handsFree, setHandsFree] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const session = useRef<string | null>(null);
-  const sessionStart = useRef<Promise<string> | null>(null);
-  const sessionGeneration = useRef(0);
   const operation = useRef(0);
-  const inFlight = useRef(false);
+  const talkingRef = useRef(false);
+  const misses = useRef(0);
   const mounted = useRef(true);
-  const playbackAbort = useRef<AbortController | null>(null);
-  const lastAudio = useRef<Blob | null>(null);
-  const handsFreeRef = useRef(false);
-  const beginMicRef = useRef<() => void>(() => {});
+  const abort = useRef<AbortController | null>(null);
+  const listenRef = useRef<() => void>(() => {});
   const audio = useSageAudio();
-  const hi = preferences?.language === "HI";
+  const lang = preferences?.language ?? "EN";
+  const t = T[lang];
 
   const load = useCallback(async () => {
     const [p, r] = await Promise.all([SageApi.preferences(), SageApi.routines()]);
@@ -44,170 +66,190 @@ export function SagePanel({ onChanged }: { onChanged: () => void }) {
     mounted.current = true;
     void load().catch(e => setError(errorText(e)));
     return () => {
-      // This counter intentionally invalidates any pending asynchronous UI work.
+      // These refs deliberately invalidate any work still in flight on unmount.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-      mounted.current = false; operation.current++; playbackAbort.current?.abort(); conversationEvent(false);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      sessionGeneration.current++;
+      mounted.current = false; operation.current++; talkingRef.current = false; abort.current?.abort(); conversationEvent(false);
       if (session.current) void SageApi.end(session.current).catch(() => {});
     };
   }, [load]);
 
-  const getSession = useCallback(async () => {
+  async function getSession() {
     if (session.current) return session.current;
-    if (!sessionStart.current) {
-      const generation = sessionGeneration.current;
-      sessionStart.current = SageApi.start().then(async ({ data }) => {
-        if (!mounted.current || sessionGeneration.current !== generation) { await SageApi.end(data.id); throw new Error("Conversation ended. Start again when ready."); }
-        session.current = data.id; return data.id;
-      }).finally(() => { sessionStart.current = null; });
-    }
-    return sessionStart.current;
-  }, []);
+    session.current = (await SageApi.start()).data.id;
+    return session.current;
+  }
 
-  async function finishReply(id: string, requestId: string, reply: SageReply, epoch: number) {
+  function setTalk(on: boolean) { talkingRef.current = on; setTalking(on); conversationEvent(on); }
+
+  /** Show and speak a reply, then listen again while talk mode is on. */
+  async function present(reply: SageReply, audioB64: string | null | undefined, epoch: number) {
     if (!mounted.current || operation.current !== epoch) return;
-    setPending(reply.pending); setMessages(m => [...(reply.resetContext ? [] : m.slice(-19)), { role: "sage", text: reply.text }]);
-    if (reply.changed) { onChanged(); await load(); }
-    playbackAbort.current = new AbortController();
-    try {
-      const blob = await SageApi.speech(id, requestId, playbackAbort.current.signal);
-      if (!mounted.current || operation.current !== epoch) return;
-      lastAudio.current = blob; setStatus(hi ? "सहायक बोल रहा है…" : "The assistant is speaking…");
-      await audio.play(blob, () => {
-        setStatus(hi ? "जब चाहें बोलें।" : "Speak whenever you are ready.");
-        if (handsFreeRef.current && document.visibilityState === "visible") beginMicRef.current();
-        else conversationEvent(false);
-      });
-    } catch (e) {
-      if (!mounted.current || operation.current !== epoch) return;
-      setError(`The response is saved above. ${errorText(e)}`); conversationEvent(false);
-    }
+    setPending(reply.pending);
+    setMessages(m => [...(reply.resetContext ? [] : m.slice(-11)), { role: "assistant", text: reply.text }]);
+    if (reply.changed) { onChanged(); void load(); }
+    const next = () => { if (!mounted.current || operation.current !== epoch) return; setPhase("idle"); if (talkingRef.current && document.visibilityState === "visible") listenRef.current(); };
+    if (!audioB64) { next(); return; }
+    setPhase("speaking");
+    try { await audio.play(audioBlob(audioB64), next); } catch { next(); }
   }
 
-  async function sendText(text: string, epoch = ++operation.current) {
-    if (inFlight.current) return;
-    void audio.unlockPlayback().catch(() => {});
-    inFlight.current = true; setBusy(true); setError(""); setPending(undefined); conversationEvent(true);
-    setMessages(m => [...m.slice(-19), { role: "you", text }]);
-    try {
-      const id = await getSession(); const requestId = crypto.randomUUID();
-      setStatus(hi ? "एक पल…" : "One moment…");
-      const reply = (await SageApi.turn(id, requestId, text)).data;
-      await finishReply(id, requestId, reply, epoch);
-    } catch (e) {
-      if (mounted.current && epoch === operation.current) { setError(errorText(e)); setStatus("Please check the screen before repeating an action."); conversationEvent(false); }
-    } finally { inFlight.current = false; if (mounted.current) setBusy(false); }
-  }
-
-  async function beginMic() {
-    if (inFlight.current || startingMic) return;
-    void audio.unlockPlayback().catch(() => {});
+  async function listen() {
+    if (!preferences?.configured) return;
     const epoch = ++operation.current;
-    setStartingMic(true); setError(""); audio.stopPlayback(); conversationEvent(true);
+    setError(""); setPhase("opening");
     try {
-      await getSession();
+      const id = await getSession();
       if (!mounted.current || epoch !== operation.current) return;
       await audio.start(clip => {
-        if (!mounted.current || epoch !== operation.current || inFlight.current) return;
-        inFlight.current = true; setBusy(true); setStatus(hi ? "आपकी बात समझ रही हूँ…" : "Recognising your words…");
-        playbackAbort.current = new AbortController();
-        void SageApi.transcribe(clip, playbackAbort.current.signal).then(text => {
-          inFlight.current = false; setBusy(false);
-          if (mounted.current && epoch === operation.current) return sendText(text, epoch);
+        if (!mounted.current || epoch !== operation.current) return;
+        setPhase("thinking");
+        abort.current = new AbortController();
+        void SageApi.voiceTurn(id, crypto.randomUUID(), clip, abort.current.signal).then(r => {
+          if (!mounted.current || epoch !== operation.current) return;
+          misses.current = 0;
+          setMessages(m => [...m.slice(-11), { role: "you", text: r.transcript }]);
+          return present(r.reply, r.audio, epoch);
         }).catch(e => {
-          inFlight.current = false;
-          if (mounted.current && epoch === operation.current) { setBusy(false); setError(errorText(e)); conversationEvent(false); }
+          if (!mounted.current || epoch !== operation.current) return;
+          // Didn't catch it: quietly listen once more, then stop so the mic is never stuck on.
+          if (talkingRef.current && ++misses.current < 2) { listenRef.current(); return; }
+          misses.current = 0; setTalk(false); setPhase("idle"); setError(errorText(e));
         });
-      }, () => { setStatus(hi ? "कोई बात नहीं। जब चाहें फिर शुरू करें।" : "No rush. Tap again whenever you are ready."); conversationEvent(false); }, autoStop);
-      setStatus(hi ? "मैं सुन रही हूँ…" : "I'm listening…");
-    } catch (e) { setError(errorText(e)); conversationEvent(false); }
-    finally { if (mounted.current) setStartingMic(false); }
+      }, () => { if (epoch === operation.current) { setTalk(false); setPhase("idle"); } });
+      if (mounted.current && epoch === operation.current) setPhase("listening");
+    } catch (e) {
+      if (!mounted.current || epoch !== operation.current) return;
+      setTalk(false); setPhase("idle"); setError(errorText(e));
+    }
   }
-  beginMicRef.current = () => { void beginMic(); };
+  listenRef.current = () => { void listen(); };
+
+  function startTalking() {
+    void audio.unlockPlayback().catch(() => {});
+    misses.current = 0; setTalk(true); void listen();
+  }
+
+  function stopAll() {
+    operation.current++; setTalk(false); abort.current?.abort();
+    audio.stop(false); audio.stopPlayback(); setPhase("idle");
+  }
+
+  async function sendTyped(text: string) {
+    stopAll();
+    const epoch = ++operation.current;
+    void audio.unlockPlayback().catch(() => {});
+    setError(""); setPending(undefined); setPhase("thinking");
+    setMessages(m => [...m.slice(-11), { role: "you", text }]);
+    try {
+      const id = await getSession(); const requestId = crypto.randomUUID();
+      const { data } = await SageApi.turn(id, requestId, text, true);
+      await present(data, data.audio, epoch);
+    } catch (e) { if (mounted.current && epoch === operation.current) { setPhase("idle"); setError(errorText(e)); } }
+  }
 
   async function confirm(confirmed: boolean) {
-    if (!pending || !session.current || inFlight.current) return;
-    inFlight.current = true; setBusy(true); setError(""); conversationEvent(true);
-    const epoch = ++operation.current; const requestId = crypto.randomUUID(); const id = session.current;
+    if (!pending || !session.current) return;
+    const keepTalking = talkingRef.current;
+    operation.current++; audio.stop(false); audio.stopPlayback(); abort.current?.abort();
+    talkingRef.current = keepTalking;
+    const epoch = ++operation.current; const id = session.current; const actionId = pending.id;
+    setPending(undefined); setPhase("thinking"); setError("");
     try {
-      audio.stop(false); audio.stopPlayback();
-      const reply = (await SageApi.confirm(id, requestId, pending.id, confirmed)).data;
-      await finishReply(id, requestId, reply, epoch);
-    } catch (e) { setError(errorText(e)); conversationEvent(false); }
-    finally { inFlight.current = false; if (mounted.current) setBusy(false); }
+      const { data } = await SageApi.confirm(id, crypto.randomUUID(), actionId, confirmed);
+      await present(data, data.audio, epoch);
+    } catch (e) { if (mounted.current && epoch === operation.current) { setPhase("idle"); setError(errorText(e)); } }
   }
 
-  function stopAudio() {
-    operation.current++; handsFreeRef.current = false; setHandsFree(false);
-    audio.stop(false); audio.stopPlayback(); playbackAbort.current?.abort();
-    setStartingMic(false); setStatus(hi ? "आवाज़ बंद है।" : "Audio stopped."); conversationEvent(false);
-  }
-  async function end() {
-    stopAudio();
-    sessionGeneration.current++;
-    const id = session.current; session.current = null;
-    if (id) await SageApi.end(id);
-    setPending(undefined); setMessages([]); lastAudio.current = null;
-  }
   async function savePreferences(next: SagePreferences) {
-    await end();
-    await SageApi.savePreferences(next); window.dispatchEvent(new Event("sage:preferences-updated")); await load(); setShowSettings(false);
+    stopAll();
+    if (session.current) { const id = session.current; session.current = null; await SageApi.end(id).catch(() => {}); }
+    setMessages([]); setPending(undefined);
+    await SageApi.savePreferences(next); window.dispatchEvent(new Event("sage:preferences-updated")); await load();
   }
+
+  const orbPress = () => {
+    if (phase === "listening") audio.stop(true);
+    else if (phase === "speaking") { audio.stopPlayback(); setPhase("idle"); if (talkingRef.current) listenRef.current(); }
+    else if (phase === "idle") startTalking();
+  };
+  const label = phase === "listening" ? t.listening : phase === "thinking" ? t.thinking : phase === "speaking" ? t.speaking : phase === "opening" ? t.opening : t.tap;
+  const ring = phase === "listening" ? 1 + Math.min(0.35, audio.level * 0.6) : 1;
 
   return <div className="flex flex-col gap-5">
-    <header><h1 className="text-elder-heading text-neutral-900">{hi ? "वॉइस असिस्टेंट" : "Voice Assistant"}</h1><p className="mt-2 text-body text-neutral-600">{hi ? "आपकी भाषा में बातचीत और रोज़मर्रा की मदद।" : "Conversation and everyday help, in your language."}</p></header>
-    <Card>
-      <p className="text-body text-neutral-600">{hi ? "यह एक AI सहायक है। आवाज़ केवल माइक चालू करने पर भेजी जाती है।" : "This is an AI assistant. Audio is sent only while you choose to use the microphone."}</p>
-      {preferences?.configured === false && <p className="mt-3 text-body text-warning">Voice is not configured on this server yet. Your existing website controls remain available.</p>}
-      <div className="mt-5 flex flex-wrap gap-3">
-        <Button size="elder" disabled={busy || startingMic || !preferences?.configured} onClick={() => audio.listening ? audio.stop(true) : void beginMic()}>
-          {startingMic ? "Opening microphone…" : audio.listening ? (hi ? "बात पूरी — भेजें" : "Finished — send") : audio.speaking ? (hi ? "रोकें और बोलें" : "Interrupt and speak") : (hi ? "बोलने के लिए दबाएँ" : "Tap to speak")}
-        </Button>
-        <Button variant="secondary" size="elder" onClick={stopAudio}>{hi ? "आवाज़ रोकें" : "Stop audio"}</Button>
-        <Button variant="ghost" disabled={busy} onClick={() => void end().catch(e => setError(errorText(e)))}>{hi ? "बातचीत समाप्त करें" : "End & clear conversation"}</Button>
+    <div className="flex items-center justify-between gap-3">
+      <h1 className="text-elder-heading text-neutral-900">{t.title}</h1>
+      <div className="flex items-center gap-2">
+        {preferences && <div className="flex overflow-hidden rounded-pill border border-neutral-300" role="group" aria-label="Language">
+          {(["EN", "HI"] as const).map(l => <button key={l} type="button" disabled={phase !== "idle"} onClick={() => l !== lang && void savePreferences({ ...preferences, language: l }).catch(e => setError(errorText(e)))}
+            className={cn("min-h-11 px-4 text-body font-semibold", l === lang ? "bg-primary text-white" : "bg-surface text-neutral-700")}>{l === "EN" ? "English" : "हिन्दी"}</button>)}
+        </div>}
+        <button type="button" aria-label={t.settings} onClick={() => setShowSettings(v => !v)} className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-100"><Settings className="h-6 w-6" /></button>
       </div>
-      <p className="mt-4 text-elder-body" role="status" aria-live="polite">{status}</p>
-      {audio.listening && <div className="mt-2 h-3 overflow-hidden rounded-pill bg-neutral-100" aria-label="Microphone level"><div className="h-full bg-primary transition-all" style={{ width: `${Math.max(4, audio.level * 100)}%` }} /></div>}
-      <div className="mt-4 flex flex-col gap-3 text-body">
-        <label className="flex items-center gap-3"><input type="checkbox" className="h-5 w-5" checked={autoStop} onChange={e => setAutoStop(e.target.checked)} />{hi ? "बोलना खत्म होने पर अपने आप भेजें" : "Send after I finish speaking"}</label>
-        <label className="flex items-center gap-3"><input type="checkbox" className="h-5 w-5" checked={handsFree} onChange={e => { setHandsFree(e.target.checked); handsFreeRef.current = e.target.checked; }} />{hi ? "जवाब के बाद माइक दोबारा चालू करें, इसी बातचीत में" : "Keep the conversation going: listen again after each reply"}</label>
-      </div>
-      <p className="mt-3 text-caption text-neutral-500">Turn automatic sending off if you prefer longer pauses. Stop audio also turns continuous conversation off.</p>
-    </Card>
-    {error && <p role="alert" className="rounded-xl border border-emergency/30 p-4 text-body text-emergency">{error}</p>}
-    <Card><form onSubmit={e => { e.preventDefault(); const text = typed.trim(); if (text && !busy) { setTyped(""); audio.stop(false); audio.stopPlayback(); void sendText(text); } }}>
-      <label htmlFor="sage-text" className="text-body font-semibold">{hi ? "या लिखें" : "Or type"}</label>
-      <textarea id="sage-text" rows={2} maxLength={1500} className="mt-2 w-full rounded-xl border border-neutral-300 bg-surface p-3 text-elder-body" value={typed} onChange={e => setTyped(e.target.value)} placeholder={hi ? "जैसे: कल शाम आठ बजे Anika को फोन करना याद दिलाना" : "e.g. Remind me tomorrow at 8 pm to call Anika"} />
-      <Button className="mt-3" type="submit" disabled={busy || !typed.trim() || !preferences?.configured}>{hi ? "भेजें" : "Send"}</Button>
-    </form></Card>
-    <div className="space-y-3" aria-label="Conversation">
-      {messages.map((line, index) => <Card key={index} className={line.role === "sage" ? "border-primary/20" : ""}><p className="text-caption font-bold text-primary">{line.role === "sage" ? (hi ? "सहायक" : "Assistant") : hi ? "आप" : "You"}</p><p className="mt-1 whitespace-pre-wrap text-elder-body text-neutral-900">{line.text}</p></Card>)}
     </div>
-    {pending && <Card><p className="text-body font-semibold">{pending.label}</p><div className="mt-3 flex gap-3"><Button disabled={busy} onClick={() => void confirm(true)}>{hi ? "हाँ, करें" : "Yes, confirm"}</Button><Button variant="secondary" disabled={busy} onClick={() => void confirm(false)}>{hi ? "रद्द करें" : "Cancel"}</Button></div></Card>}
-    {lastAudio.current && <Button variant="ghost" disabled={busy || audio.listening} onClick={() => { void audio.unlockPlayback(); if (lastAudio.current) void audio.play(lastAudio.current).catch(e => setError(errorText(e))); }}>{hi ? "आखिरी जवाब फिर सुनें" : "Replay last response"}</Button>}
-    <Card><div className="flex items-center justify-between gap-3"><h2 className="text-card-heading">{hi ? "मेरी आवाज़ की सेटिंग" : "My voice preferences"}</h2><Button variant="secondary" disabled={busy} onClick={() => setShowSettings(v => !v)}>{showSettings ? "Close" : "Change"}</Button></div>
-      {preferences && <p className="mt-2 text-body text-neutral-600">{preferences.language === "HI" ? "हिन्दी" : "English"} · {preferences.mode.replaceAll("_", " ").toLowerCase()} · {preferences.timezone}</p>}
-      {showSettings && preferences && <PreferencesForm initial={preferences} onSave={savePreferences} onForget={async () => { await end(); await SageApi.clearMemory(); await load(); setShowSettings(false); }} />}
+
+    <Card className="flex flex-col items-center gap-5 py-8 text-center">
+      {preferences?.configured === false ? <p className="text-elder-body text-warning">{t.notReady}</p> : <>
+        <button type="button" onClick={orbPress} disabled={!preferences || phase === "thinking" || phase === "opening"} aria-label={label}
+          style={{ transform: `scale(${ring})` }}
+          className={cn("flex h-40 w-40 items-center justify-center rounded-full text-white shadow-lg transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 sm:h-52 sm:w-52",
+            phase === "listening" ? "bg-emergency" : phase === "speaking" ? "bg-success" : "bg-primary",
+            (phase === "thinking" || phase === "opening") && "animate-pulse opacity-80")}>
+          {phase === "speaking" ? <Square className="h-16 w-16" /> : <Mic className="h-20 w-20 sm:h-24 sm:w-24" />}
+        </button>
+        <p className="text-elder-heading text-neutral-900" role="status" aria-live="polite">{label}</p>
+        <p className="text-elder-body text-neutral-600">{phase === "listening" ? t.hintListening : phase === "idle" && !talking && messages.length ? t.again : phase === "idle" ? t.hintIdle : " "}</p>
+        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          {phase === "listening" && <Button size="elder" fullWidth onClick={() => audio.stop(true)}><Check className="mr-2 h-6 w-6" />{t.done}</Button>}
+          {phase === "speaking" && <Button size="elder" variant="secondary" fullWidth onClick={() => { audio.stopPlayback(); setPhase("idle"); if (talkingRef.current) listenRef.current(); }}><Square className="mr-2 h-5 w-5" />{t.stop}</Button>}
+          {(talking || phase !== "idle") && <Button size="elder" variant="secondary" fullWidth onClick={stopAll}><X className="mr-2 h-6 w-6" />{t.end}</Button>}
+        </div>
+      </>}
     </Card>
-    {routines.length > 0 && <Card><h2 className="text-card-heading">{hi ? "दोहराए जाने वाले रिमाइंडर" : "Recurring reminders"}</h2><ul className="mt-3 space-y-3">{routines.map(r => <li className="flex items-center justify-between gap-3" key={r.id}><span className="text-body">{r.text} · {r.time} · {r.daysOfWeek.length ? r.daysOfWeek.map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ") : "Daily"}</span><Button variant="ghost" onClick={() => void SageApi.cancelRoutine(r.id).then(load).catch(e => setError(errorText(e)))}>Cancel</Button></li>)}</ul></Card>}
-    <p className="text-body text-neutral-600">{hi ? "तुरंत मदद के लिए Help पेज पर जाएँ।" : "For urgent help, use your Help page."} <Link href="/elder/emergency" className="font-bold underline">{hi ? "Help खोलें" : "Open Help"}</Link></p>
+
+    {pending && <Card className="border-2 border-primary">
+      <p className="text-elder-body font-semibold text-neutral-900">{pending.label}</p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <Button size="elder" onClick={() => void confirm(true)}>{t.yes}</Button>
+        <Button size="elder" variant="secondary" onClick={() => void confirm(false)}>{t.no}</Button>
+      </div>
+    </Card>}
+
+    {error && <p role="alert" className="rounded-xl border border-emergency/30 bg-surface p-4 text-elder-body text-emergency">{error}</p>}
+
+    {messages.length > 0 && <div className="flex flex-col gap-3" aria-label="Conversation">
+      {messages.map((line, i) => <div key={i} className={cn("max-w-[85%] rounded-2xl px-4 py-3", line.role === "you" ? "self-end bg-primary text-white" : "self-start bg-neutral-100 text-neutral-900")}>
+        <p className={cn("text-caption font-bold", line.role === "you" ? "text-white/80" : "text-primary")}>{line.role === "you" ? t.you : t.assistant}</p>
+        <p className="whitespace-pre-wrap text-elder-body">{line.text}</p>
+      </div>)}
+    </div>}
+
+    {showTyping ? <form className="flex flex-col gap-3 sm:flex-row" onSubmit={e => { e.preventDefault(); const text = typed.trim(); if (text && phase !== "thinking") { setTyped(""); void sendTyped(text); } }}>
+      <label htmlFor="assistant-text" className="sr-only">{t.typeInstead}</label>
+      <input id="assistant-text" maxLength={1500} autoFocus className="min-h-14 flex-1 rounded-xl border border-neutral-300 bg-surface px-4 text-elder-body" value={typed} onChange={e => setTyped(e.target.value)} placeholder={t.placeholder} />
+      <Button size="elder" type="submit" disabled={!typed.trim() || phase === "thinking" || !preferences?.configured}>{t.send}</Button>
+    </form> : <button type="button" className="self-center text-elder-body font-semibold text-primary underline" onClick={() => setShowTyping(true)}>{t.typeInstead}</button>}
+
+    {showSettings && preferences && <Card>
+      <div className="flex items-center justify-between"><h2 className="text-card-heading">{t.settings}</h2><Button variant="ghost" onClick={() => setShowSettings(false)}>{t.close}</Button></div>
+      <PreferencesForm initial={preferences} onSave={async p => { await savePreferences(p); setShowSettings(false); }} onForget={async () => { await SageApi.clearMemory(); await load(); }} />
+      {routines.length > 0 && <div className="mt-6"><h3 className="text-body font-semibold">Repeating reminders</h3><ul className="mt-2 space-y-2">{routines.map(r => <li className="flex items-center justify-between gap-3" key={r.id}><span className="text-body">{r.text} · {r.time} · {r.daysOfWeek.length ? r.daysOfWeek.map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ") : "Every day"}</span><Button variant="ghost" onClick={() => void SageApi.cancelRoutine(r.id).then(load).catch(e => setError(errorText(e)))}>Cancel</Button></li>)}</ul></div>}
+    </Card>}
+
+    <p className="text-center text-body text-neutral-600">{t.help} <Link href="/elder/emergency" className="font-bold text-emergency underline">{t.openHelp}</Link></p>
   </div>;
 }
 
 function PreferencesForm({ initial, onSave, onForget }: { initial: SagePreferences; onSave: (p: SagePreferences) => Promise<void>; onForget: () => Promise<void> }) {
   const [p, setP] = useState(initial); const [saving, setSaving] = useState(false); const [error, setError] = useState("");
-  const field = "rounded-xl border border-neutral-300 bg-surface p-3 text-body";
+  const field = "min-h-12 rounded-xl border border-neutral-300 bg-surface p-3 text-body";
   return <form className="mt-4 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); setSaving(true); setError(""); void onSave(p).catch(e => setError(errorText(e))).finally(() => setSaving(false)); }}>
-    <label className="flex flex-col gap-2 text-body">Language<select className={field} value={p.language} onChange={e => setP({ ...p, language: e.target.value as SagePreferences["language"] })}><option value="EN">English</option><option value="HI">हिन्दी</option></select></label>
-    <label className="flex flex-col gap-2 text-body">When should the assistant speak?<select className={field} value={p.mode} onChange={e => setP({ ...p, mode: e.target.value as SagePreferences["mode"] })}><option value="ON_DEMAND">Only when I ask</option><option value="SCHEDULED">Invite me for scheduled check-ins</option><option value="REMINDERS_ONLY">Reminders and practical assistance only</option></select></label>
-    {p.mode === "SCHEDULED" && <label className="flex flex-col gap-2 text-body">Daily check-in time ({p.timezone})<input required type="time" className={field} value={p.checkInTimes[0] ?? ""} onChange={e => setP({ ...p, checkInTimes: [e.target.value] })} /></label>}
-    <label className="flex flex-col gap-2 text-body">Speaking speed<input type="range" min="0.7" max="1.2" step="0.05" value={p.speechRate} onChange={e => setP({ ...p, speechRate: Number(e.target.value) })} /><span>{p.speechRate.toFixed(2)}×</span></label>
+    <label className="flex flex-col gap-2 text-body">Speaking speed<input type="range" min="0.7" max="1.2" step="0.05" value={p.speechRate} onChange={e => setP({ ...p, speechRate: Number(e.target.value) })} /><span>{p.speechRate < 0.85 ? "Slow" : p.speechRate > 1.05 ? "Fast" : "Normal"}</span></label>
+    <label className="flex flex-col gap-2 text-body">Daily check-in<select className={field} value={p.mode} onChange={e => setP({ ...p, mode: e.target.value as SagePreferences["mode"] })}><option value="ON_DEMAND">Only when I ask</option><option value="SCHEDULED">Invite me to talk every day</option><option value="REMINDERS_ONLY">Reminders only</option></select></label>
+    {p.mode === "SCHEDULED" && <label className="flex flex-col gap-2 text-body">Time<input required type="time" className={field} value={p.checkInTimes[0] ?? ""} onChange={e => setP({ ...p, checkInTimes: [e.target.value] })} /></label>}
     <div className="grid grid-cols-2 gap-3"><label className="flex flex-col gap-2 text-body">Quiet from<input className={field} type="time" value={p.quietStart} onChange={e => setP({ ...p, quietStart: e.target.value })} /></label><label className="flex flex-col gap-2 text-body">Quiet until<input className={field} type="time" value={p.quietEnd} onChange={e => setP({ ...p, quietEnd: e.target.value })} /></label></div>
-    <label className="flex items-center gap-3 text-body"><input className="h-5 w-5" type="checkbox" checked={p.memoryEnabled} onChange={e => setP({ ...p, memoryEnabled: e.target.checked })} />Remember interests only when I ask and confirm. Turning this off deletes saved companion memories.</label>
-    <p className="text-caption text-neutral-500">Short conversation context is kept for up to 30 minutes and cleared when you end the conversation. Speech providers process what you say; their retention policies also apply.</p>
-    {p.memories.length > 0 && <div className="text-body"><p className="font-semibold">What the assistant remembers</p><ul className="list-disc pl-5">{p.memories.map((m, i) => <li key={i}>{m}</li>)}</ul></div>}
+    <label className="flex items-center gap-3 text-body"><input className="h-6 w-6" type="checkbox" checked={p.memoryEnabled} onChange={e => setP({ ...p, memoryEnabled: e.target.checked })} />Remember things I ask it to remember</label>
+    {p.memories.length > 0 && <div className="text-body"><p className="font-semibold">Remembered</p><ul className="list-disc pl-5">{p.memories.map((m, i) => <li key={i}>{m}</li>)}</ul><Button className="mt-2" type="button" variant="ghost" disabled={saving} onClick={() => { setSaving(true); void onForget().catch(e => setError(errorText(e))).finally(() => setSaving(false)); }}>Forget all</Button></div>}
     {error && <p role="alert" className="text-body text-emergency">{error}</p>}
-    <div className="flex flex-wrap gap-3"><Button type="submit" isLoading={saving}>Save preferences</Button><Button type="button" variant="destructive" disabled={saving} onClick={() => { setSaving(true); void onForget().catch(e => setError(errorText(e))).finally(() => setSaving(false)); }}>Forget companion memories</Button></div>
+    <Button size="elder" type="submit" isLoading={saving}>Save</Button>
   </form>;
 }
