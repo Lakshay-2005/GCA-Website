@@ -229,10 +229,6 @@
  ],
  "figures": [
   {
-   "src": "/ml/15_shadow_replay.png",
-   "title": "Production replay on the fresh cohort (shadow log vs truth)"
-  },
-  {
    "src": "/ml/14_final_test.png",
    "title": "Final test vs. shifted population"
   },
@@ -258,11 +254,15 @@
   },
   {
    "src": "/ml/15_fresh_cohort.png",
-   "title": "Fresh cohort"
+   "title": "Fresh cohort (seed 3141): before vs after, frozen thresholds"
   },
   {
    "src": "/ml/15_gru_recalibration.png",
-   "title": "Gru recalibration"
+   "title": "GRU recalibration: predicted vs observed (validation, 5-fold CV)"
+  },
+  {
+   "src": "/ml/15_shadow_replay.png",
+   "title": "Production replay on the fresh cohort (shadow log vs truth)"
   }
  ],
  "fresh": {

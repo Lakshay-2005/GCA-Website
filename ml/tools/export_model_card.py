@@ -85,13 +85,17 @@ def main():
                           "safetyUrgent": unc((fnd.kind == "safety") & (fnd.tier == "urgent")),
                           "bandNotices": r(sm["sensorNoticesPerPersonDay"])}
         shutil.copy(rep / "shadow_report.png", FE / "public" / "ml" / "15_shadow_replay.png")
-        card["figures"].append({"src": "/ml/15_shadow_replay.png", "title": "Production replay on the fresh cohort (shadow log vs truth)"})
     for f, title in FIGS.items():
         shutil.copy(P / "figures" / f, FE / "public" / "ml" / f)
         card["figures"].append({"src": f"/ml/{f}", "title": title})
-    for f in sorted((P / "figures").glob("15_*.png")):
+    for f in sorted((P / "figures").glob("15_*.png")) + ([FE / "public" / "ml" / "15_shadow_replay.png"] if "replay" in card else []):
+        if f.name == "15_shadow_replay.png":
+            card["figures"].append({"src": "/ml/15_shadow_replay.png", "title": "Production replay on the fresh cohort (shadow log vs truth)"})
+            continue
         shutil.copy(f, FE / "public" / "ml" / f.name)
-        card["figures"].append({"src": f"/ml/{f.name}", "title": f.stem[3:].replace("_", " ").capitalize()})
+        names = {"15_fresh_cohort": "Fresh cohort (seed 3141): before vs after, frozen thresholds",
+                 "15_gru_recalibration": "GRU recalibration: predicted vs observed (validation, 5-fold CV)"}
+        card["figures"].append({"src": f"/ml/{f.name}", "title": names.get(f.stem, f.stem[3:].replace("_", " "))})
     (FE / "src" / "data" / "model-card.json").write_text(json.dumps(card, indent=1, ensure_ascii=False, allow_nan=False), encoding="utf8")
     print("model card:", len(board), "detectors,", len(card["figures"]), "figures, fresh:", fresh.exists())
 
