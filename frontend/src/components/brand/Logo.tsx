@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Sahaay mark (Brand Kit assets/Brand/sahaay-mark.svg): a rose circle holding a
+ * GCA mark (Brand Kit assets/Brand mark): a rose circle holding a
  * hand-drawn heart, with a blush stroke cradling it like a hand. `inverse` is the
  * white mark for use on a rose fill.
  */
@@ -31,14 +31,14 @@ interface LogoProps {
   size?: "md" | "lg";
 }
 
-/** Full lockup: mark + "Sahaay" in Fraunces + the descriptor eyebrow. */
+/** Full lockup: mark + "GCA" in Fraunces + the descriptor eyebrow. */
 export function Logo({ className, markClassName, showWordmark = true, size = "md" }: LogoProps) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <LogoMark className={cn(size === "lg" ? "h-11 w-11" : "h-9 w-9", markClassName)} />
       {showWordmark && (
         <div className="leading-none">
-          <p className={cn("font-display font-semibold text-neutral-900", size === "lg" ? "text-[26px]" : "text-[22px]")}>Sahaay</p>
+          <p className={cn("font-display font-semibold text-neutral-900", size === "lg" ? "text-[26px]" : "text-[22px]")}>GCA</p>
           <p className="mt-1 whitespace-nowrap text-[9px] font-extrabold uppercase tracking-[0.1em] text-neutral-500">Geriatric Care Assistant</p>
         </div>
       )}

@@ -34,7 +34,7 @@ export function alertStage(a: Alert): string {
   if (a.status === "CANCELLED") return "Cancelled — they said they are OK.";
   const responders = [a.acknowledgedAt && "the caregiver", a.trustedContactAcknowledgedAt && "a trusted contact"].filter(Boolean);
   if (responders.length) return `Acknowledged by ${responders.join(" and ")} — still open until resolved.`;
-  if (a.currentEscalationTier === "TIER_4_EMERGENCY_SERVICES") return "Nobody has acknowledged yet. Sahaay has not contacted emergency services.";
+  if (a.currentEscalationTier === "TIER_4_EMERGENCY_SERVICES") return "Nobody has acknowledged yet. GCA has not contacted emergency services.";
   if (a.trustedContactNotifiedAt) return "Caregiver did not respond in time — trusted contacts have been alerted.";
   if (a.caregiverNotifiedAt) return "Caregiver has been alerted and has not acknowledged yet.";
   return "Detected.";

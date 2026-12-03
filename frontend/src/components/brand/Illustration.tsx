@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-/** Hand-drawn gouache objects from the Sahaay illustration set (public/illustrations). */
+/** Hand-drawn gouache objects from the brand illustration set (public/illustrations). */
 export type IllustrationName =
   | "armchair" | "caring-hands" | "chai" | "clock" | "diya" | "glasses" | "home" | "lamp"
   | "marigolds" | "person-caregiver" | "person-nana" | "person-nani" | "phone" | "photo-album"

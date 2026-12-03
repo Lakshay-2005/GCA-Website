@@ -55,7 +55,7 @@ export default function RegisterPage() {
         <div className="mb-6 flex flex-col items-center text-center">
           <LogoMark className="mb-3 h-11 w-11" />
           <p className="text-page-heading text-neutral-900">Create your account</p>
-          <p className="text-secondary text-neutral-500">Join Sahaay</p>
+          <p className="text-secondary text-neutral-500">Join Geriatric Care Assistant</p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">

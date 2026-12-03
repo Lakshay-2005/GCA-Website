@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /*
- * Sahaay design tokens (Brand Kit/tokens.css), stored as RGB channels so
+ * GCA design tokens (Brand Kit/tokens.css), stored as RGB channels so
  * Tailwind opacity modifiers work. Role names stay semantic: primary = rose,
  * success = sage, info = teal (care), warning = peach, emergency = alert red.
  * The neutral ramp runs from cream paper (50) to warm ink (900).

@@ -90,11 +90,11 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
         </div>
         <Link
           href="/elder/voice"
-          aria-label="Talk to Sage"
+          aria-label="Talk to the voice assistant"
           className="pressable flex h-14 shrink-0 items-center gap-2 rounded-pill bg-primary px-5 text-[18px] font-extrabold text-white shadow-raised transition-colors hover:bg-primary-hover sm:px-6"
         >
           <Mic className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-          <span className="hidden sm:inline">Talk to Sage</span>
+          <span className="hidden sm:inline">Talk</span>
         </Link>
       </motion.header>
 
@@ -216,7 +216,7 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                         </li>
                       ))}
                     </ol>
-                    <p className="mt-4 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">Sahaay does not call an ambulance. For urgent medical help, call 112.</p>
+                    <p className="mt-4 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance. For urgent medical help, call 112.</p>
                   </div>
                 </motion.section>
 
