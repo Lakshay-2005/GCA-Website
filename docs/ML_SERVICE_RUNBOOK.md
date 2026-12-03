@@ -46,9 +46,10 @@ Logs are one JSON object per line: `startup`, `request` (path, status, ms, reque
 | Where | Load | Peak memory | Time |
 |---|---|---|---|
 | Laptop (Windows, Python 3.13, torch 2.15 CPU), 2026-12-04 | model load + 42-day backfill + 15-min job; then 56 days | **359 MB** (260 MB after the model loads) | 0.5–0.6 s per assessment |
-| CI (Linux), every push | same probe (`ml/tools/memprobe.py`), and a 56-day smoke request to the Docker image limited to **512 MB** | printed in the CI log | the job fails if the container is OOM-killed |
+| CI host (Linux runner, Python 3.13), 2026-12-03 | `memprobe.py` in the runner's own Python (pytest, psutil and the simulator loaded too) | 429 MB after model load, 560 MB peak (`ru_maxrss`) | 0.5 s per assessment |
+| **CI Docker image, capped at 512 MB**, 2026-12-03 | the image Render runs; smoke test with a 57-day person (80,640 rows) | **286 MB** (`memory.peak`), not OOM-killed | 508 ms in the service, 684 ms per request |
 
-A 512 MB instance fits one assessment at a time (the service serialises them). If memory ever approaches the limit: keep `OMP_NUM_THREADS=1`, lower the backend's history (`HISTORY_DAYS` in `detector.service.ts`, 56 → 42), or use a 1 GB instance. A free instance sleeps after 15 idle minutes; the 15-minute job usually keeps it awake, and the backend waits up to 60 s for `/health` before marking the round "unavailable".
+The container figure is the one that matters for Render: a 512 MB instance fits one assessment at a time with ~225 MB to spare (the service serialises them). The host figure is higher because the runner's process also holds the test tooling and the simulator. CI re-measures both on every push. If memory ever approaches the limit: keep `OMP_NUM_THREADS=1`, lower the backend's history (`HISTORY_DAYS` in `detector.service.ts`, 56 → 42), or use a 1 GB instance. A free instance sleeps after 15 idle minutes; the 15-minute job usually keeps it awake, and the backend waits up to 60 s for `/health` before marking the round "unavailable".
 
 ## 5. Failure modes
 | Symptom | Cause | What happens / what to do |
