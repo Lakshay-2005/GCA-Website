@@ -28,6 +28,8 @@ export default defineConfig({
       TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS: "300000",
       NOTIFICATION_SMS_PROVIDER: "mock",
       NOTIFICATION_MAX_ATTEMPTS: "3",
+      ML_SERVICE_URL: "http://ml.test",
+      ML_SERVICE_TOKEN: "test-ml-token-0123456789",
       LOG_LEVEL: "silent",
     },
   },

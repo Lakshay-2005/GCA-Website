@@ -50,7 +50,7 @@ Bounces from the same impact don't create more events. The detector re-arms once
 | field4 | Wi-Fi RSSI (dBm). |
 | field5 | **new**: sequence number of the pending fall event. |
 | field6 | **new**: local SMS fallback status (0 none, 1 modem accepted, 2 failed, 3 sending). |
-| field7 | **new**: sensor health bitmask (bit0 IMU, bit1 pulse oximeter). Diagnostic only. |
+| field7 | **new**: sensor health bits (bit0 IMU, bit1 pulse oximeter) plus, from 0.6.0, off-wrist (bit2), movement and a signal-quality proxy, packed as one number (`lib/gca_core/BandSignals.h`). Feeds the personal-baseline model. |
 
 When a fall is pending, the next upload goes out as soon as ThingSpeak's 15-second minimum spacing allows. ThingSpeak answers with the new entry id, or `0` if it rejected the update. A positive id for an upload that carried the event counts as **normal path confirmed**.
 

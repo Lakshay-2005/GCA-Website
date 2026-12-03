@@ -9,6 +9,7 @@ export interface ThingSpeakFeedEntry {
   field4?: string | null;
   field5?: string | null;
   field6?: string | null;
+  field7?: string | null;
 }
 
 export interface ThingSpeakChannelResponse {

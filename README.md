@@ -345,7 +345,8 @@ Details are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Protot
 | SMS | 🟡 Simulated by default; Exotel adapter built but not live-tested (provider and India DLT approval pending) |
 | Firmware | 🟡 Flashed to the prototype; Wi-Fi, ThingSpeak and remote config verified. **Sensor wiring currently not detected**, and the fall and SIM900A tests are pending |
 | Voice assistant | 🟡 Keyword-based (EN / partial HI) with typed fallback; no ML speech model |
-| Personal usual range (HR/SpO₂, 14 days) | ✅ Informational; no alerts raised. Deep-learning detector is research-only in `ml/` ([docs/ML_BASELINE.md](docs/ML_BASELINE.md)) |
+| Personal usual range (HR/SpO₂, 14 days) | ✅ Informational; no alerts raised |
+| Deep-learning detector (`ml/`) | 🧪 Shadow mode: findings are logged and shown to caregivers, never sent as alerts; synthetic-data only ([docs/ML_BASELINE.md](docs/ML_BASELINE.md)) |
 | Deployment / hosting | ❌ Not configured yet; see [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Scale | ❌ One local load measurement only; no capacity guarantee |
 | Assistive-technology testing (screen readers, real phones, Safari/Firefox) | ❌ Not done yet |

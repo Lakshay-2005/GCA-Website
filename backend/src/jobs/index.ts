@@ -4,6 +4,7 @@ import { startMedicationReminderJob } from "./medicationReminder.job";
 import { startDeviceStalenessJob } from "./deviceStaleness.job";
 import { startDeliveryJob } from "./delivery.job";
 import { startSageJob } from "./sage.job";
+import { startDetectorJob } from "./detector.job";
 
 /**
  * Background jobs. Every state change they make is a conditional database
@@ -19,4 +20,5 @@ export function startBackgroundJobs() {
   startMedicationReminderJob();
   startDeviceStalenessJob();
   startSageJob();
+  startDetectorJob();
 }

@@ -16,6 +16,7 @@ const feedEntrySchema = z.object({
   field4: fieldValue,
   field5: fieldValue,
   field6: fieldValue,
+  field7: fieldValue,
 });
 
 const channelResponseSchema = z.object({

@@ -1,5 +1,8 @@
 # Geriatric wristband: personalised 14-day baseline pipeline
 
+## Deployed service
+`service/` wraps the frozen system (GRU + safety layer, without feedback learning) as a private FastAPI app for the GCA backend; see `docs/ML_BASELINE.md` at the repository root. Run its tests with `pip install -r service/requirements-dev.txt && python -m pytest service/tests`.
+
 ## Layout
 - `generator/wristsim.py`: versioned synthetic data generator (v0.2.0, calibrated against published studies). Its assumptions are listed in `generator/ASSUMPTIONS.md`.
 - `data/main/`: 100 people × 42 days (generate it with the command below)

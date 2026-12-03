@@ -1,0 +1,42 @@
+import { env } from "../../config/env";
+
+/** What the Python service (ml/service) returns. Timestamps are UTC ISO strings. */
+export interface MlAssessResponse {
+  model: string;
+  state: "collecting" | "ready";
+  message: string;
+  daysOfData: number;
+  calibrationDays: number;
+  lastWindowEnd?: string;
+  personal?: { flags: { channel: "hr" | "spo2"; windowEnd: string; issuedAt: string; historical: boolean }[]; latestAboveThreshold: Record<string, boolean> };
+  safety: { rule: string; tier: "urgent" | "caution"; channel: string; firedAt: string; value: number }[];
+  sensor: { latestStatus: string; notifications: { kind: string; notifiedAt: string }[] };
+}
+
+export interface MlAssessRequest {
+  spo2Scale: 1 | 2;
+  utcOffsetMinutes: number;
+  ts: number[];
+  receivedAt: number[];
+  hr: (number | null)[];
+  spo2: (number | null)[];
+  accel: (number | null)[];
+  quality: (number | null)[];
+  offWrist: boolean[];
+}
+
+export function mlConfigured(): boolean {
+  return Boolean(env.ML_SERVICE_URL && env.ML_SERVICE_TOKEN);
+}
+
+export async function assessRemote(body: MlAssessRequest): Promise<MlAssessResponse> {
+  if (!mlConfigured()) throw new Error("ML service is not configured");
+  const res = await fetch(`${env.ML_SERVICE_URL!.replace(/\/$/, "")}/v1/assess`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.ML_SERVICE_TOKEN}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(env.ML_REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`ML service responded ${res.status}`);
+  return (await res.json()) as MlAssessResponse;
+}

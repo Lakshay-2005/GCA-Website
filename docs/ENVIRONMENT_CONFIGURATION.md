@@ -27,6 +27,9 @@ Configuration is validated at startup in `backend/src/config/env.ts`. In `NODE_E
 | `THINGSPEAK_FETCH_RESULTS` | 100 | | entries per poll (1–8000) |
 | `THINGSPEAK_TIMEOUT_MS` | 10000 | | |
 | `BASELINE_REQUIRED_DAYS` | 14 | | complete days of real (non-simulated) readings before the personal usual range is shown; 1–60 |
+| `ML_SERVICE_URL` | — | | Base URL of the private detector service ([ML_BASELINE.md](ML_BASELINE.md)). Unset = detector off |
+| `ML_SERVICE_TOKEN` | — | with `ML_SERVICE_URL` | Shared secret, 16+ characters (`openssl rand -hex 24`). Set the same value on the detector service |
+| `ML_JOB_INTERVAL_MS` / `ML_REQUEST_TIMEOUT_MS` | 900000 / 90000 | | How often elders are assessed; per-request timeout (allow for a cold start) |
 | `DEVICE_STALE_THRESHOLD_MS` / `DEVICE_OFFLINE_THRESHOLD_MS` | 60000 / 180000 | | |
 | `CAREGIVER_ACK_TIMEOUT_MS` | **60000** | | Caregiver acknowledgement window |
 | `TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS` | 300000 | | Window before the "emergency services due" marker |

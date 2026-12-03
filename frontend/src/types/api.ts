@@ -61,6 +61,30 @@ export interface PersonalBaseline {
   message: string;
 }
 
+export interface DetectorResult {
+  model: string;
+  state: "collecting" | "ready";
+  message: string;
+  daysOfData: number;
+  calibrationDays: number;
+  sensor?: { latestStatus: string; notifications: { kind: string; notifiedAt: string }[] };
+}
+export interface DetectorDetection {
+  id: string;
+  kind: "personal" | "safety" | "sensor";
+  channel: string;
+  tier: "flag" | "urgent" | "caution" | "notice";
+  rule: string;
+  firedAt: string;
+}
+export interface DetectorStatus {
+  configured: boolean;
+  shadowMode: true;
+  band: { extendedReadings7d: number; lastExtendedAt: string | null };
+  assessment: { state: "collecting" | "ready" | "error"; computedAt: string; daysOfData: number | null; error: string | null; result: DetectorResult | null } | null;
+  detections: DetectorDetection[];
+}
+
 export interface ElderSummary {
   id: string;
   name: string;
