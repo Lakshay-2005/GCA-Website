@@ -298,6 +298,8 @@ model Elder {
   telemetryReadings      TelemetryReading[]
   mlAssessment           MlAssessment?
   mlDetections           MlDetection[]
+  deviceDailySummaries   DeviceDailySummary[]
+  mlEventLabels          MlEventLabel[]
   alerts                 Alert[]
   medications            Medication[]
   consents               Consent[]
@@ -820,9 +822,11 @@ model MlAssessment {
   state      String
   computedAt DateTime
   daysOfData Int?
-  /// The service response, as returned.
+  /// The service response, as returned (minus outputDrift).
   result     Json?
   error      String?
+  /// Model-output histogram (last 72 h) for the admin drift job. Never shown to caregivers.
+  outputDrift Json?
 
   @@map("ml_assessments")
 }
@@ -846,4 +850,77 @@ model MlDetection {
   @@unique([elderId, kind, channel, rule, firedAt])
   @@index([elderId, firedAt])
   @@map("ml_detections")
+}
+
+/// Daily data-health roll-up per band (phase 2 monitoring). Day is the elder's local calendar day.
+model DeviceDailySummary {
+  id                   String   @id @default(uuid())
+  deviceId             String
+  elderId              String
+  elder                Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  day                  String
+  /// Minutes with at least one extended reading (firmware >= 0.6.0), out of 1440.
+  minutesWithData      Int
+  coverage             Float
+  qualityP10           Float?
+  qualityP50           Float?
+  qualityP90           Float?
+  offWristShare        Float?
+  /// 15-minute windows with data.
+  windows              Int
+  /// Share of those windows the safety layer's quality cutoff would reject (< 70 % of minutes with quality >= 80).
+  qualityRejectedShare Float?
+  /// Windows that are still (movement < 0.015 g), worn and pass the quality cutoff: what calibration needs.
+  usableStillWindows   Int
+  sensorNotices        Int      @default(0)
+  personalFlags        Int      @default(0)
+  safetyFindings       Int      @default(0)
+  computedAt           DateTime
+
+  @@unique([deviceId, day])
+  @@index([elderId, day])
+  @@map("device_daily_summaries")
+}
+
+/// Weekly drift report (PIPELINE.md step 16). Written by a job; nothing is retrained automatically.
+model MlDriftReport {
+  id                String   @id @default(uuid())
+  /// ISO date (UTC) of the Monday that starts the week.
+  weekStart         String   @unique
+  computedAt        DateTime
+  elders            Int
+  personDays        Float
+  /// PSI per input (hr, spo2, accel, quality) against the training reference.
+  inputPsi          Json
+  /// PSI per model output channel against the validation reference.
+  outputPsi         Json
+  /// Findings per person-day, by kind (personal, safety, sensor).
+  flagsPerPersonDay Json
+  labelledEvents    Int      @default(0)
+  missedEvents      Int?
+  /// Unlabelled personal flags count as unconfirmed, not false, until labels exist.
+  falseAlertsPerPersonDay Float?
+  triggers          Json
+
+  @@map("ml_drift_reports")
+}
+
+/// Pilot labels: what really happened (clinician or reference-oximeter confirmed). Used only to score the shadow log.
+model MlEventLabel {
+  id          String   @id @default(uuid())
+  elderId     String
+  elder       Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  /// hypoxemia_sustained | resting_tachycardia | bradycardia | gradual_hr_drift | gradual_spo2_decline | other
+  type        String
+  /// hr | spo2
+  channel     String
+  start       DateTime
+  end         DateTime
+  source      String
+  notes       String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([elderId, start])
+  @@map("ml_event_labels")
 }

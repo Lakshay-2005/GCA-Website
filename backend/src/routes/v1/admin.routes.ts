@@ -8,11 +8,37 @@ import { authenticate } from "../../middleware/auth.middleware";
 import { requireRole } from "../../middleware/authorize.middleware";
 import { validate } from "../../middleware/validate.middleware";
 import { paginationQuerySchema } from "../../validators/pagination.schema";
+import { MlMonitoringService } from "../../services/mlMonitoring.service";
+import { AppError } from "../../errors/AppError";
 
 const router = Router();
 router.use(authenticate, requireRole("ADMIN"));
 
 router.get("/system-health", AdminController.systemHealth);
+
+// Detector monitoring (shadow mode): data health, drift, pilot labels. Reports only.
+router.get("/ml-monitoring", asyncHandler(async (_req, res) => sendSuccess(res, await MlMonitoringService.overview())));
+router.post("/ml-monitoring/refresh", asyncHandler(async (_req, res) => sendSuccess(res, await MlMonitoringService.refresh())));
+router.post(
+  "/ml-monitoring/labels",
+  validate({
+    body: z
+      .object({
+        elderId: z.string().uuid(),
+        type: z.enum(["hypoxemia_sustained", "resting_tachycardia", "bradycardia", "gradual_hr_drift", "gradual_spo2_decline", "other"]),
+        channel: z.enum(["hr", "spo2"]),
+        start: z.coerce.date(),
+        end: z.coerce.date(),
+        source: z.string().min(2).max(120),
+        notes: z.string().max(500).optional(),
+      })
+      .refine((b) => b.end > b.start, { message: "end must be after start", path: ["end"] }),
+  }),
+  asyncHandler(async (req, res) => {
+    if (!req.auth) throw AppError.unauthorized();
+    sendSuccess(res, await MlMonitoringService.addLabel(req.auth.userId, req.body), 201);
+  }),
+);
 router.get(
   "/users",
   validate({

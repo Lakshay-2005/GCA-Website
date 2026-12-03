@@ -59,5 +59,8 @@ The container figure is the one that matters for Render: a 512 MB instance fits 
 | `401` in backend logs | tokens differ | Set the same `ML_SERVICE_TOKEN` on both services |
 | `504` | assessment over 75 s | Should not happen at current sizes (~1 s). Check CPU starvation |
 
-## 6. Rollback / switch off
+## 6. Monitoring (admin only)
+Admin → **Detector** has four tabs: the model card (recorded pipeline results), **data health** per band (hourly job `ml-daily-summaries`), **drift** (daily job `ml-weekly-drift`, PSI against `backend/src/integrations/ml/reference-distribution.json`) and **pilot labels** (`POST /api/v1/admin/ml-monitoring/labels`). "Recompute now" runs both jobs. Warnings: > 50 % of the last 7 days' windows fail the quality cutoff, or < 120 usable still windows after 14 days. PSI > 0.25 on any input or output is a review trigger, never an automatic retrain. Score histograms are stored in `ml_assessments.outputDrift` and never sent to caregivers.
+
+## 7. Rollback / switch off
 Unset `ML_SERVICE_URL` on the backend: the job stops and the card says "Not enabled". Data already stored in `ml_assessments` / `ml_detections` stays for the pilot review.

@@ -29,6 +29,9 @@ MODEL_VERSION = "gru-frozen-2026-12-03"
 FROZEN = {"thr": {"hr": 0.878103, "spo2": 0.975535}, "persist": 1,
           "safety": {"q_min": 80.0, "confirm_min": 15}}
 LOOKBACK = pd.Timedelta("72h")
+# Fixed bins for the output-drift histogram (same edges as backend/src/integrations/ml/reference-distribution.json).
+# Counts only, for the admin drift job's PSI; the backend never shows them to caregivers.
+DRIFT_EDGES = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99, 1.0]
 INPUT_COLUMNS = ["ts", "received_at", "hr", "spo2", "accel_mag", "quality", "off_wrist_flag"]
 
 _model = None
@@ -85,6 +88,9 @@ def assess(dev: pd.DataFrame, spo2_scale: int = 1, utc_offset_minutes: int = 0) 
     flags, latest = [], {}
     if len(idx):
         p = dl.predict(load_model(), data, idx)
+        out["outputDrift"] = {"edges": DRIFT_EDGES, "windows": int(len(p)),
+                              **{ch: np.histogram(p[:, k], bins=DRIFT_EDGES)[0].astype(int).tolist()
+                                 for k, ch in enumerate(("hr", "spo2"))}}
         key = pd.MultiIndex.from_arrays([data.w.person_id.to_numpy()[idx], data.w.win_end.to_numpy()[idx]])
         s = pd.DataFrame(p, index=key, columns=["hr", "spo2"])
         mk = pd.MultiIndex.from_arrays([mf.person_id.to_numpy(), mf.win_end.to_numpy()])

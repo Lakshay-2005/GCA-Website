@@ -1,0 +1,71 @@
+"""Build the website's model card from the pipeline's recorded artefacts (no model is run here).
+
+Reads ml_pipeline/model_summary.json (validation leaderboard), test_results.json (the single
+final-test run, touch 1) and, if present, fresh_cohort_results.json (step 15 re-evaluation on
+untouched people). Writes frontend/src/data/model-card.json and copies a few figures to
+frontend/public/ml/.  python tools/export_model_card.py
+"""
+import json
+import re
+import shutil
+from pathlib import Path
+
+ML = Path(__file__).resolve().parent.parent
+P = ML / "ml_pipeline"
+FE = ML.parent / "frontend"
+FIGS = {"14_final_test.png": "Final test vs. shifted population", "12_system_level.png": "Whole system on validation people",
+        "12_recall_vs_budget.png": "Recall at each false-alert budget (validation)", "13_gru_calibration.png": "GRU score calibration (validation)",
+        "07_calibration_length.png": "How many calibration days are enough", "12_by_event_type.png": "Detection by event type (validation)"}
+
+
+def r(x, n=3):
+    return None if x is None or x != x else round(float(x), n)
+
+
+def summ(s):
+    return {"events": s["n_events"], "detected": s["detected"], "recall": r(s["recall"]), "faPerPersonDay": r(s["fa_per_person_day"]),
+            "precision": r(s["precision"]), "medianDelayH": r(s["median_delay_h"], 1)}
+
+
+def cohort(d):
+    return {"people": d["people"], "system": summ(d["system"]), "systemCi": {k: [r(v[0]), r(v[1])] for k, v in d["system_ci"].items()},
+            "personalOnly": summ(d["personal_only"]), "sharedBaseline": summ(d["ref_A_shared_personal_only"]),
+            "safety": {k: {"faPerPersonDay": r(v["false_per_pd"]), "severeCaught": v["severe_caught"], "severe": v["n_severe"], "medianDelayMin": r(v["median_delay_min"], 1)}
+                       for k, v in d["safety"].items() if k.startswith("v")}}
+
+
+def main():
+    ms = json.loads((P / "model_summary.json").read_text())
+    tr = json.loads((P / "test_results.json").read_text())
+    pipe = (P / "PIPELINE.md").read_text(encoding="utf8")
+    gates = [{"gate": m[0], "status": m[1].strip()} for m in re.findall(r"^- Gate ([A-D]): ([^\n]+)", pipe, re.M)]
+    board = [{"detector": x["detector"], "detected": x["events detected"], "recall": r(x["recall"]),
+              "faPerPersonDay": r(x["false alerts / person-day"]), "precision": r(x["precision"]), "medianDelayH": r(x["median delay (h)"], 1)}
+             for x in ms["leaderboard"]]
+    card = {
+        "model": "gru-frozen-2026-12-03",
+        "source": "ml/ml_pipeline (synthetic wristsim cohorts; no real patient data)",
+        "frozen": {"thresholds": {"hr": 0.878103, "spo2": 0.975535}, "safety": {"qualityMin": 80, "confirmMin": 15}, "spo2Scale": 1,
+                   "status": "placeholder until clinician sign-off"},
+        "leaderboard": board,
+        "validation": summ(tr["validation"]),
+        "test": cohort(tr["main"]),
+        "shifted": cohort(tr["shifted"]),
+        "gates": gates,
+        "figures": [],
+    }
+    fresh = P / "fresh_cohort_results.json"
+    if fresh.exists():
+        card["fresh"] = json.loads(fresh.read_text())
+    for f, title in FIGS.items():
+        shutil.copy(P / "figures" / f, FE / "public" / "ml" / f)
+        card["figures"].append({"src": f"/ml/{f}", "title": title})
+    for f in sorted((P / "figures").glob("15_*.png")):
+        shutil.copy(f, FE / "public" / "ml" / f.name)
+        card["figures"].append({"src": f"/ml/{f.name}", "title": f.stem[3:].replace("_", " ").capitalize()})
+    (FE / "src" / "data" / "model-card.json").write_text(json.dumps(card, indent=1, ensure_ascii=False, allow_nan=False), encoding="utf8")
+    print("model card:", len(board), "detectors,", len(card["figures"]), "figures, fresh:", fresh.exists())
+
+
+if __name__ == "__main__":
+    main()
