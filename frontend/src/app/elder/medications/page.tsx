@@ -49,7 +49,7 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="My medicine" description="Tap “I took it” after each dose. Your caregiver sees what you record." size="elder" />
+      <PageHeader art="pill-organiser" title="My medicine" description="Tap “I took it” after each dose. Your caregiver sees what you record." size="elder" />
       <AsyncView
         data={data}
         isLoading={isLoading}
@@ -58,7 +58,7 @@ function ElderMedicationsContent({ elderId }: { elderId: string }) {
         isEmpty={(items) => items.length === 0}
         emptyTitle="No medicine scheduled"
         emptyDescription="Your caregiver has not added any medicine yet."
-        emptyIcon={Pill}
+        emptyIcon={Pill} emptyIllustration="pill-organiser"
       >
         {(medications) => {
           const doses: DoseRow[] = medications.flatMap((m) => m.doses.filter((d) => isToday(d.scheduledFor)).map((d) => ({ ...d, medicationName: m.name, dosage: m.dosage })));

@@ -38,7 +38,7 @@ export default function CaregiverEldersPage() {
         isEmpty={(items) => items.length === 0}
         emptyTitle="No elders yet"
         emptyDescription="Add an elder to begin monitoring."
-        emptyIcon={UsersRound}
+        emptyIcon={UsersRound} emptyIllustration="home"
       >
         {(elders) => (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

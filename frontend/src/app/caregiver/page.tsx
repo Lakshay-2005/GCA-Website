@@ -44,6 +44,7 @@ import {
   isAlertOpen,
 } from "@/lib/labels";
 import { cn, timeAgo } from "@/lib/utils";
+import { Illustration } from "@/components/brand/Illustration";
 import type {
   Alert,
   AlertTimelineEvent,
@@ -145,7 +146,7 @@ export default function CaregiverDashboardPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <p className="text-[14px] text-neutral-500">{today}</p>
-        <h1 className="text-[26px] font-semibold leading-8 text-neutral-900 sm:text-[28px] sm:leading-9">
+        <h1 className="text-[30px] font-semibold leading-9 text-neutral-900 sm:text-[36px] sm:leading-[42px]">
           {queue.data === null
             ? "Checking alerts"
             : open.length === 0
@@ -204,13 +205,10 @@ export default function CaregiverDashboardPage() {
                   ) : queue.data === null ? (
                     <Skeleton className="h-24 rounded-xl" />
                   ) : open.length === 0 ? (
-                    <div className="flex items-start gap-3 p-2">
-                      <CheckCircle2
-                        className="mt-0.5 h-[18px] w-[18px] shrink-0 text-success"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <p className="text-[14px] text-neutral-600">
+                    <div className="leaf-frame-sm flex items-center gap-4 bg-success-light/70 p-4">
+                      <Illustration name="plant" size={120} className="h-16 w-16 shrink-0" />
+                      <p className="text-[14px] text-neutral-700">
+                        <span className="block font-display text-[18px] font-semibold text-neutral-900">All calm</span>
                         Nothing needs you. A fall from the wearable appears here
                         within seconds, with a countdown before family is told.
                       </p>
@@ -595,10 +593,8 @@ function AlertDetailPane({
     >
       <div
         className={cn(
-          "border-l-4 p-6",
-          urgent
-            ? "border-l-emergency bg-emergency-light/40"
-            : "border-l-transparent bg-surface-2",
+          "p-6",
+          urgent ? "bg-emergency-light/60" : "bg-surface-2",
         )}
       >
         <div className="flex items-start gap-4">

@@ -72,7 +72,7 @@ export function VitalTiles({ vitals, large = false, className }: { vitals: Lates
             value={vitals.heartRate}
             unit="bpm"
             verdict={current && vitals.heartRate !== null ? heartWord(vitals.heartRate) : null}
-            accent="bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300"
+            accent="bg-primary-light text-primary-hover"
             large={large}
           />
           <Tile
@@ -81,7 +81,7 @@ export function VitalTiles({ vitals, large = false, className }: { vitals: Lates
             value={vitals.spo2}
             unit="%"
             verdict={current && vitals.spo2 !== null ? oxygenWord(vitals.spo2) : null}
-            accent="bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300"
+            accent="bg-info-light text-info"
             large={large}
           />
         </div>

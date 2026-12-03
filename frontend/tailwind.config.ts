@@ -4,7 +4,7 @@ import tailwindAnimate from "tailwindcss-animate";
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 /**
- * Design tokens sourced from docs/12 Design System.
+ * Design tokens: the Sahaay Brand Kit (Brand Kit/tokens.css), mapped onto semantic roles.
  * Components must consume these tokens rather than arbitrary hard-coded values (§29).
  */
 const config: Config = {
@@ -20,9 +20,11 @@ const config: Config = {
         warning: { DEFAULT: token("warning"), light: token("warning-light") },
         emergency: { DEFAULT: token("emergency"), hover: token("emergency-hover"), light: token("emergency-light") },
         info: { DEFAULT: token("info"), light: token("info-light") },
+        peach: token("peach"),
+        lavender: { DEFAULT: token("lavender"), light: token("lavender-light") },
         surface: { DEFAULT: token("surface"), 2: token("surface-2") },
-        /** Fixed deep slate for chrome that is dark in every theme (sidebar, toasts, overlays). */
-        ink: "#0F172A",
+        /** Fixed warm ink for chrome that is dark in every theme (tooltips, toasts, overlays). */
+        ink: "#2A2220",
         neutral: {
           50: token("n-50"),
           100: token("n-100"),
@@ -37,24 +39,26 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-ui)", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
-        warm: ["var(--font-warm)", "var(--font-ui)", "sans-serif"],
+        sans: ["var(--font-sans)", "Noto Sans Devanagari", "Noto Sans Gurmukhi", "system-ui", "sans-serif"],
+        warm: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "Noto Serif Devanagari", "Georgia", "serif"],
       },
       fontSize: {
-        display: ["32px", { lineHeight: "40px", fontWeight: "600", letterSpacing: "-0.02em" }],
-        "page-heading": ["28px", { lineHeight: "36px", fontWeight: "600", letterSpacing: "-0.015em" }],
-        "section-heading": ["22px", { lineHeight: "30px", fontWeight: "600", letterSpacing: "-0.01em" }],
+        // Headline sizes render in Fraunces (globals.css); body sizes in Nunito Sans.
+        display: ["34px", { lineHeight: "40px", fontWeight: "600", letterSpacing: "-0.01em" }],
+        "page-heading": ["30px", { lineHeight: "36px", fontWeight: "600", letterSpacing: "-0.01em" }],
+        "section-heading": ["23px", { lineHeight: "30px", fontWeight: "600" }],
         "card-heading": ["18px", { lineHeight: "26px", fontWeight: "600" }],
-        stat: ["34px", { lineHeight: "38px", fontWeight: "600", letterSpacing: "-0.02em" }],
-        "stat-sm": ["24px", { lineHeight: "30px", fontWeight: "600", letterSpacing: "-0.01em" }],
-        body: ["16px", { lineHeight: "24px" }],
+        stat: ["36px", { lineHeight: "40px", fontWeight: "600", letterSpacing: "-0.01em" }],
+        "stat-sm": ["25px", { lineHeight: "30px", fontWeight: "600" }],
+        body: ["16px", { lineHeight: "25px" }],
         secondary: ["14px", { lineHeight: "20px" }],
-        caption: ["12px", { lineHeight: "16px" }],
-        overline: ["11px", { lineHeight: "14px", fontWeight: "600", letterSpacing: "0.06em" }],
-        "elder-body": ["20px", { lineHeight: "30px" }],
-        "elder-heading": ["30px", { lineHeight: "38px", fontWeight: "600", letterSpacing: "-0.015em" }],
-        "elder-display": ["40px", { lineHeight: "46px", fontWeight: "600", letterSpacing: "-0.02em" }],
-        hero: ["56px", { lineHeight: "60px", fontWeight: "700", letterSpacing: "-0.03em" }],
+        caption: ["12.5px", { lineHeight: "17px" }],
+        overline: ["11.5px", { lineHeight: "14px", fontWeight: "800", letterSpacing: "0.08em" }],
+        "elder-body": ["20px", { lineHeight: "31px" }],
+        "elder-heading": ["31px", { lineHeight: "38px", fontWeight: "600", letterSpacing: "-0.01em" }],
+        "elder-display": ["42px", { lineHeight: "48px", fontWeight: "600", letterSpacing: "-0.015em" }],
+        hero: ["60px", { lineHeight: "64px", fontWeight: "600", letterSpacing: "-0.02em" }],
       },
       spacing: {
         "4xl": "64px",
@@ -62,17 +66,17 @@ const config: Config = {
       borderRadius: {
         sm: "8px",
         md: "10px",
-        card: "18px",
-        container: "24px",
+        card: "24px",
+        container: "28px",
         sheet: "28px",
         pill: "999px",
       },
       boxShadow: {
-        xs: "0 1px 2px 0 rgb(24 23 21 / 0.05)",
-        card: "0 1px 2px 0 rgb(24 23 21 / 0.04), 0 2px 12px -4px rgb(24 23 21 / 0.06)",
-        raised: "0 8px 24px -8px rgb(24 23 21 / 0.14), 0 2px 6px -2px rgb(24 23 21 / 0.06)",
-        modal: "0 24px 48px -12px rgb(24 23 21 / 0.28), 0 4px 12px -4px rgb(24 23 21 / 0.1)",
-        bar: "0 10px 30px -10px rgb(24 23 21 / 0.25), 0 1px 3px rgb(24 23 21 / 0.08)",
+        xs: "0 1px 2px 0 rgb(42 34 32 / 0.05)",
+        card: "0 1px 2px 0 rgb(42 34 32 / 0.04), 0 2px 12px -4px rgb(42 34 32 / 0.06)",
+        raised: "0 8px 24px -8px rgb(42 34 32 / 0.14), 0 2px 6px -2px rgb(42 34 32 / 0.06)",
+        modal: "0 24px 48px -12px rgb(42 34 32 / 0.28), 0 4px 12px -4px rgb(42 34 32 / 0.1)",
+        bar: "0 10px 30px -10px rgb(42 34 32 / 0.25), 0 1px 3px rgb(42 34 32 / 0.08)",
         "inset-hi": "inset 0 1px 0 rgb(255 255 255 / 0.18)",
       },
       minHeight: {

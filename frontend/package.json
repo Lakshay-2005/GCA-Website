@@ -15,8 +15,8 @@
     "qa:workflows": "node e2e/workflows.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/nunito": "^5.3.0",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/nunito-sans": "^5.3.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.33.0",
     "motion": "^12.43.0",

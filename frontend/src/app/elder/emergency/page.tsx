@@ -13,6 +13,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { ElderEmergencyHero } from "@/components/domain/elder/ElderEmergencyHero";
 import type { Alert, TrustedContactView } from "@/types/api";
+import { Illustration } from "@/components/brand/Illustration";
 
 /**
  * docs/13 §13 Elder Emergency. The web SOS action is the current software
@@ -77,37 +78,41 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
           <motion.button
             onClick={() => setConfirming(true)}
             whileTap={{ scale: 0.97 }}
-            className="group relative flex min-h-[240px] w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-[32px] bg-gradient-to-b from-red-500 to-red-700 px-6 text-white shadow-raised focus-visible:ring-emergency sm:min-h-[300px]"
+            className="group relative flex min-h-[240px] w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-[40px] bg-emergency px-6 text-white hover:bg-emergency-hover shadow-raised focus-visible:ring-emergency sm:min-h-[300px]"
           >
-            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/15 to-transparent" />
             <span className="pulse-ring relative flex h-24 w-24 items-center justify-center rounded-full bg-white/20 sm:h-28 sm:w-28">
               <Siren className="h-12 w-12 sm:h-14 sm:w-14" strokeWidth={2} aria-hidden="true" />
             </span>
-            <span className="relative text-[34px] font-bold leading-none sm:text-[40px]">Get help now</span>
+            <span className="relative font-display text-[36px] font-semibold leading-none sm:text-[44px]">Get help now</span>
             <span className="relative text-[18px] text-white/85">Tap once. We&apos;ll ask you to confirm.</span>
           </motion.button>
         )}
 
         <button
           onClick={handleContactCaregiver}
-          className="pressable flex min-h-[68px] items-center justify-center gap-3 rounded-[22px] border border-neutral-200 bg-surface text-[20px] font-bold text-neutral-800 shadow-card hover:bg-neutral-100"
+          className="pressable flex min-h-[68px] items-center justify-center gap-3 rounded-pill border border-neutral-300 bg-surface text-[20px] font-extrabold text-neutral-900 shadow-card hover:bg-neutral-100"
         >
           <MessageCircle className="h-6 w-6 text-primary" strokeWidth={2.25} aria-hidden="true" />
           Send my caregiver a message
         </button>
         <a
           href="tel:112"
-          className="pressable flex min-h-[60px] items-center justify-center gap-3 rounded-[22px] bg-neutral-100 text-[18px] font-bold text-neutral-700 hover:bg-neutral-200"
+          className="pressable flex min-h-[60px] items-center justify-center gap-3 rounded-pill bg-neutral-100 text-[18px] font-bold text-neutral-700 hover:bg-neutral-200"
         >
           <Phone className="h-5 w-5" strokeWidth={2.25} aria-hidden="true" /> Medical emergency? Call 112
         </a>
       </div>
 
       <aside className="flex flex-col gap-6 lg:pt-[62px]">
-        <section aria-labelledby="what-happens" className="rounded-[28px] border border-neutral-200/70 bg-surface p-6 shadow-card">
-          <h2 id="what-happens" className="text-[22px] font-bold text-neutral-900">
-            What happens when you ask
-          </h2>
+        <section aria-labelledby="what-happens" className="rounded-container border border-neutral-200/70 bg-surface p-6 shadow-card">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id="what-happens" className="text-[24px] font-semibold leading-tight text-neutral-900">
+              What happens when you ask
+            </h2>
+            <span className="leaf-frame-sm flex h-20 w-24 shrink-0 items-center justify-center bg-warning-light" aria-hidden="true">
+              <Illustration name="caring-hands" size={120} className="h-16 w-16" />
+            </span>
+          </div>
           <ol className="mt-4 flex flex-col gap-4">
             <Step n={1} title="Your caregiver is alerted" body="Right away, in the app (and by SMS when SMS is set up)." />
             <Step n={2} title="Then your family" body="If your caregiver doesn't respond within 1 minute." />
@@ -122,7 +127,7 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
               ))}
             </div>
           )}
-          <p className="mt-5 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance or emergency services.</p>
+          <p className="mt-5 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">Sahaay does not call an ambulance or emergency services.</p>
         </section>
         <p className="flex items-start gap-3 px-2 text-[16px] text-neutral-500">
           <Watch className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

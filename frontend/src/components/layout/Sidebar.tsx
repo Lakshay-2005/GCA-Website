@@ -28,7 +28,7 @@ export function Sidebar({ items, profileHref, notificationsHref }: { items: NavI
   const showBell = !items.some((i) => i.href === notificationsHref);
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-surface lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 flex-col border-r border-neutral-200/80 bg-surface-2 lg:flex">
       <div className="flex items-center justify-between px-6 pb-2 pt-7">
         <Logo tone="light" />
         {showBell && (
@@ -52,15 +52,15 @@ export function Sidebar({ items, profileHref, notificationsHref }: { items: NavI
               href={item.href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "group relative flex items-center gap-3 rounded-xl px-3.5 font-semibold transition-colors",
+                "group relative flex items-center gap-3 rounded-pill px-4 font-bold transition-colors",
                 elderly ? "min-h-[56px] text-[18px]" : "min-h-[44px] text-[15px]",
-                isActive ? "text-primary" : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
+                isActive ? "text-primary-hover" : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900",
               )}
             >
               {isActive && (
                 <motion.span
                   layoutId="sidebar-active"
-                  className="absolute inset-0 rounded-xl bg-primary-light"
+                  className="absolute inset-0 rounded-pill bg-primary-light"
                   transition={{ type: "spring", stiffness: 520, damping: 40 }}
                 />
               )}
@@ -76,7 +76,7 @@ export function Sidebar({ items, profileHref, notificationsHref }: { items: NavI
           <RealtimeIndicator />
         </div>
         <ThemeToggle layoutId="theme-thumb-sidebar" />
-        <div className="flex items-center gap-2 rounded-2xl border border-neutral-200/80 bg-surface-2 p-2">
+        <div className="flex items-center gap-2 rounded-[22px] border border-neutral-200/80 bg-surface p-2">
           <Link href={profileHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition-colors hover:bg-neutral-100">
             <Avatar name={user.name} size="sm" />
             <span className="min-w-0 leading-tight">

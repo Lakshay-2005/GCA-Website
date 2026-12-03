@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useSageAudio } from "@/hooks/useSageAudio";
 import { SageApi, type SagePreferences, type SageReply, type SageRoutine, type SageStreamEvent } from "@/lib/sage-api";
+import { Illustration } from "@/components/brand/Illustration";
 
 type Line = { id: number; role: "you" | "assistant"; text: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -211,6 +212,7 @@ export function SagePanel({ onChanged }: { onChanged: () => void }) {
     {/* Conversation */}
     <div className="flex flex-1 flex-col gap-3" aria-label="Conversation" aria-live="polite">
       {lines.length === 0 ? <div className="va-bubble flex flex-1 flex-col items-center justify-center gap-5 py-6 text-center">
+        <span className="leaf-frame flex h-32 w-40 items-center justify-center bg-info-light"><Illustration name="voice-bubble" priority size={160} className="h-24 w-24" /></span>
         <p className="text-elder-display text-neutral-900">{t.greeting}</p>
         <p className="max-w-md text-elder-body text-neutral-600">{configured ? t.sub : t.notReady}</p>
         {configured && <div className="flex flex-wrap justify-center gap-2">{t.chips.map(c => <button key={c} type="button" onClick={() => sendTyped(c)} disabled={!preferences || phase === "thinking"}
@@ -294,10 +296,10 @@ function VoiceOrb({ phase, disabled, label, onPress, micLevel, outputLevel }: { 
   return <button type="button" onClick={onPress} disabled={disabled || phase === "thinking"} aria-label={label}
     className="relative h-32 w-32 shrink-0 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-primary/40 disabled:cursor-default sm:h-36 sm:w-36">
     <span ref={halo} aria-hidden className={cn("absolute inset-0 rounded-full blur-xl transition-colors duration-300",
-      phase === "listening" ? "bg-emergency/60" : phase === "speaking" ? "bg-success/60" : "bg-primary/40")} />
+      phase === "listening" ? "bg-info/60" : phase === "speaking" ? "bg-success/60" : "bg-primary/40")} />
     <span ref={core} aria-hidden className={cn("absolute inset-0 overflow-hidden rounded-full shadow-xl", phase === "idle" && "va-breathe")}>
       <span className={layer(phase === "idle")} style={{ background: "radial-gradient(circle at 30% 25%, rgb(var(--primary) / 0.75), rgb(var(--primary)))" }} />
-      <span className={layer(phase === "listening")} style={{ background: "radial-gradient(circle at 30% 25%, rgb(var(--emergency) / 0.7), rgb(var(--emergency)))" }} />
+      <span className={layer(phase === "listening")} style={{ background: "radial-gradient(circle at 30% 25%, rgb(var(--info) / 0.7), rgb(var(--info)))" }} />
       <span className={layer(phase === "speaking")} style={{ background: "radial-gradient(circle at 30% 25%, rgb(var(--success) / 0.7), rgb(var(--success)))" }} />
       <span className={cn(layer(phase === "thinking"), "va-spin")} style={{ background: "conic-gradient(from 0deg, rgb(var(--primary)), rgb(var(--success)), rgb(var(--primary) / 0.6), rgb(var(--primary)))" }} />
     </span>

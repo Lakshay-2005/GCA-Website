@@ -14,7 +14,7 @@ export function Card({ children, className, padding = "default", elevated = fals
   return (
     <div
       className={cn(
-        "rounded-[22px] border border-neutral-200/70 bg-surface",
+        "rounded-card border border-neutral-200/80 bg-surface",
         elevated ? "shadow-raised" : "shadow-card",
         paddingClass,
         className,
@@ -39,7 +39,7 @@ export function CardHeader({ title, icon: Icon, action, subtitle }: CardHeaderPr
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="flex items-center gap-3">
         {Icon && (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-hover">
             <Icon className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden="true" />
           </span>
         )}

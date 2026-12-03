@@ -92,7 +92,7 @@ export default function CaregiverAlertsPage() {
         isEmpty={(items) => items.length === 0}
         emptyTitle={view === "open" ? "No open alerts" : "No alerts match"}
         emptyDescription={view === "open" ? "New alerts appear here in real time." : "Try a different view or severity."}
-        emptyIcon={Inbox}
+        emptyIcon={Inbox} emptyIllustration="plant"
       >
         {(items) => (
           <Card padding="none" className="overflow-hidden">

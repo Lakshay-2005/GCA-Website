@@ -19,14 +19,24 @@ import { ElderEmergencyHero } from "@/components/domain/elder/ElderEmergencyHero
 import { computeElderStatus, type ElderStatusTone } from "@/lib/elderStatus";
 import { dayTime, isToday } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { Illustration, type IllustrationName } from "@/components/brand/Illustration";
 import type { ElderDashboard, TrustedContactView } from "@/types/api";
 
-const STATUS_TONE: Record<ElderStatusTone, { edge: string; chip: string; icon: LucideIcon }> = {
-  emergency: { edge: "border-l-emergency", chip: "bg-emergency-light text-emergency", icon: ShieldAlert },
-  attention: { edge: "border-l-warning", chip: "bg-warning-light text-warning", icon: TriangleAlert },
-  unknown: { edge: "border-l-neutral-400", chip: "bg-neutral-100 text-neutral-600", icon: HelpCircle },
-  ok: { edge: "border-l-success", chip: "bg-success-light text-success", icon: CheckCircle2 },
+/** Status hero: a calm tint per state, an icon chip with the word, and a gouache object. */
+const STATUS_TONE: Record<ElderStatusTone, { band: string; chip: string; icon: LucideIcon; art: IllustrationName | null }> = {
+  emergency: { band: "bg-emergency-light", chip: "bg-emergency text-white", icon: ShieldAlert, art: null },
+  attention: { band: "bg-warning-light", chip: "bg-surface text-warning", icon: TriangleAlert, art: "reminder-card" },
+  unknown: { band: "bg-neutral-100", chip: "bg-surface text-neutral-600", icon: HelpCircle, art: "wristband" },
+  ok: { band: "bg-success-light", chip: "bg-surface text-success", icon: CheckCircle2, art: null },
 };
+
+/** Something warm for the time of day: morning chai, afternoon teapot, evening lamp. */
+function artForNow(): IllustrationName {
+  const hour = new Date().getHours();
+  if (hour < 12) return "chai";
+  if (hour < 17) return "teapot";
+  return "lamp";
+}
 
 function greetingForNow(): string {
   const hour = new Date().getHours(); // device-local time, used only for a greeting
@@ -76,15 +86,15 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
           <p className="text-[18px] text-neutral-500">
             {greetingForNow()}, {firstName}
           </p>
-          <h1 className="text-elder-heading text-neutral-900 sm:text-elder-display">{today}</h1>
+          <h1 className="text-balance text-elder-heading text-neutral-900 sm:text-elder-display">{today}</h1>
         </div>
         <Link
           href="/elder/voice"
-          aria-label="Talk to GCA"
-          className="pressable flex h-14 shrink-0 items-center gap-2 rounded-2xl border border-neutral-200 bg-surface px-4 text-[17px] font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 sm:px-5"
+          aria-label="Talk to Sage"
+          className="pressable flex h-14 shrink-0 items-center gap-2 rounded-pill bg-primary px-5 text-[18px] font-extrabold text-white shadow-raised transition-colors hover:bg-primary-hover sm:px-6"
         >
-          <Mic className="h-6 w-6 text-primary" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden sm:inline">Talk</span>
+          <Mic className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+          <span className="hidden sm:inline">Talk to Sage</span>
         </Link>
       </motion.header>
 
@@ -112,21 +122,23 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                     {...rise(1)}
                     role="status"
                     aria-live="polite"
-                    className={cn("flex items-center gap-5 rounded-2xl border border-l-4 border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7", tone.edge)}
+                    className={cn("leaf-frame relative flex min-h-[176px] items-center gap-5 overflow-hidden p-6 pr-4 sm:p-8 sm:pr-6", tone.band)}
                   >
-                    <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full", tone.chip)}>
-                      <tone.icon className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-elder-heading text-neutral-900">{status.title}</p>
-                      <p className="mt-0.5 text-[18px] text-neutral-600">{status.detail}</p>
+                    <div className="min-w-0 flex-1">
+                      <span className={cn("inline-flex items-center gap-2 rounded-pill py-1.5 pl-2 pr-3.5 text-[15px] font-extrabold", tone.chip)}>
+                        <tone.icon className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+                        {status.tone === "ok" ? "All okay" : status.tone === "attention" ? "Needs a look" : "Not sure yet"}
+                      </span>
+                      <p className="mt-3 text-elder-heading text-neutral-900">{status.title}</p>
+                      <p className="mt-1 text-[18px] text-neutral-700">{status.detail}</p>
                     </div>
+                    <Illustration name={tone.art ?? artForNow()} priority size={200} className="hidden h-32 w-32 shrink-0 sm:block lg:h-36 lg:w-36" />
                   </motion.section>
                 )}
 
-                <motion.section {...rise(2)} aria-labelledby="next-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
+                <motion.section {...rise(2)} aria-labelledby="next-heading" className="rounded-container border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
                   <div className="mb-5 flex items-center justify-between gap-4">
-                    <h2 id="next-heading" className="flex items-center gap-2.5 text-[20px] font-semibold text-neutral-900">
+                    <h2 id="next-heading" className="flex items-center gap-2.5 text-[24px] font-semibold text-neutral-900">
                       <Pill className="h-6 w-6 text-primary" strokeWidth={1.75} aria-hidden="true" /> {next ? "Medicine to take now" : "Your medicine"}
                     </h2>
                     {todays.length > 0 && <DoseRing total={todays.length} done={done} />}
@@ -157,12 +169,12 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                 </motion.section>
 
                 {todays.length > 1 && (
-                  <motion.section {...rise(3)} aria-labelledby="today-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
+                  <motion.section {...rise(3)} aria-labelledby="today-heading" className="rounded-container border border-neutral-200/80 bg-surface p-6 shadow-card sm:p-7">
                     <div className="mb-1 flex items-center justify-between">
-                      <h2 id="today-heading" className="text-[20px] font-semibold text-neutral-900">
+                      <h2 id="today-heading" className="text-[24px] font-semibold text-neutral-900">
                         Today&apos;s medicine
                       </h2>
-                      <Link href="/elder/medications" className="flex min-h-touch items-center gap-1 rounded-xl px-3 text-[17px] font-medium text-primary transition-colors hover:bg-primary-light">
+                      <Link href="/elder/medications" className="flex min-h-touch items-center gap-1 rounded-pill px-3.5 text-[17px] font-bold text-primary transition-colors hover:bg-primary-light">
                         All <ChevronRight className="h-5 w-5" aria-hidden="true" />
                       </Link>
                     </div>
@@ -172,13 +184,13 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
               </div>
 
               <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8 lg:self-start" aria-label="Help and readings">
-                <motion.section {...rise(2)} aria-labelledby="help-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card">
-                  <h2 id="help-heading" className="text-[20px] font-semibold text-neutral-900">
+                <motion.section {...rise(2)} aria-labelledby="help-heading" className="rounded-container border border-neutral-200/80 bg-surface p-6 shadow-card">
+                  <h2 id="help-heading" className="text-[24px] font-semibold text-neutral-900">
                     Need help?
                   </h2>
                   <Link
                     href="/elder/emergency"
-                    className="pressable mt-4 flex min-h-[76px] items-center justify-center gap-3 rounded-2xl bg-emergency px-5 text-[24px] font-semibold text-white transition-colors hover:bg-emergency/90 focus-visible:ring-emergency"
+                    className="pressable mt-4 flex min-h-[76px] items-center justify-center gap-3 rounded-pill bg-emergency px-5 text-[24px] font-extrabold text-white transition-colors hover:bg-emergency/90 focus-visible:ring-emergency"
                   >
                     <ShieldAlert className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
                     Get help now
@@ -189,7 +201,7 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                     </p>
                     <ol className="mt-3 flex flex-col gap-3">
                       <li className="flex items-center gap-3">
-                        <span className="tabular flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-[16px] font-semibold text-primary">1</span>
+                        <span className="tabular flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-light text-[16px] font-bold text-primary-hover">1</span>
                         <span className="text-[17px] leading-snug text-neutral-700">
                           <span className="font-semibold text-neutral-900">Your caregiver</span>, right away, by app and SMS
                         </span>
@@ -204,16 +216,16 @@ function ElderHomeContent({ elderId, firstName }: { elderId: string; firstName: 
                         </li>
                       ))}
                     </ol>
-                    <p className="mt-4 rounded-xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance. For urgent medical help, call 112.</p>
+                    <p className="mt-4 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">Sahaay does not call an ambulance. For urgent medical help, call 112.</p>
                   </div>
                 </motion.section>
 
-                <motion.section {...rise(3)} aria-labelledby="vitals-heading" className="rounded-2xl border border-neutral-200/80 bg-surface p-6 shadow-card">
+                <motion.section {...rise(3)} aria-labelledby="vitals-heading" className="rounded-container border border-neutral-200/80 bg-surface p-6 shadow-card">
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 id="vitals-heading" className="text-[20px] font-semibold text-neutral-900">
+                    <h2 id="vitals-heading" className="text-[24px] font-semibold text-neutral-900">
                       Right now
                     </h2>
-                    <Link href="/elder/health" className="flex min-h-touch items-center gap-1 rounded-xl px-3 text-[17px] font-medium text-primary transition-colors hover:bg-primary-light">
+                    <Link href="/elder/health" className="flex min-h-touch items-center gap-1 rounded-pill px-3.5 text-[17px] font-bold text-primary transition-colors hover:bg-primary-light">
                       More <ChevronRight className="h-5 w-5" aria-hidden="true" />
                     </Link>
                   </div>
@@ -268,12 +280,12 @@ function TodaySkeleton({ bare = false }: { bare?: boolean }) {
       {!bare && <Skeleton className="h-16 w-2/3 max-w-md" />}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex flex-col gap-6">
-          <Skeleton className="h-32 rounded-2xl" />
-          <Skeleton className="h-56 rounded-2xl" />
+          <Skeleton className="leaf-frame h-44" />
+          <Skeleton className="h-56 rounded-container" />
         </div>
         <div className="flex flex-col gap-6">
-          <Skeleton className="h-72 rounded-2xl" />
-          <Skeleton className="h-52 rounded-2xl" />
+          <Skeleton className="h-72 rounded-container" />
+          <Skeleton className="h-52 rounded-container" />
         </div>
       </div>
     </div>

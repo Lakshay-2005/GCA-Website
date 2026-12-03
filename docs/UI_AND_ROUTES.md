@@ -5,10 +5,11 @@
   - Typography, spacing, radii and shadows are defined in `frontend/tailwind.config.ts`.
   - Neutrals, surfaces and status tints are CSS variables in `frontend/src/app/globals.css`, with lighter status text in dark mode to keep WCAG AA contrast.
 - **Themes.** Every role follows the viewer's choice of Light, Dark or Auto (device setting), stored per browser (`lib/theme.tsx`, applied before first paint to avoid a flash). The switch is in the sidebar, the phone header and every Profile page.
-- **Typefaces** (self-hosted with `next/font/local`, so no third-party requests under the CSP): Nunito (rounded, warm, highly readable at large sizes) for Elder and Trusted contact (`data-role` on `<html>`), Plus Jakarta Sans for Caregiver, Admin and sign-in.
+- **Brand.** The Sahaay brand kit: cream paper, blush rose (primary), sage (okay states), teal (care), peach (attention), alert red for emergencies only. Tokens live in `globals.css` under semantic names (`primary`, `success`, `info`, `warning`, `emergency`), so dark mode switches without rework. The `leaf-frame` utility is the signature image frame; gouache objects are in `public/illustrations/` and drawn with `components/brand/Illustration.tsx` (`Illustration`, `LeafFrame`, `BlushRibbons`); `EmptyState` and `PageHeader` take an optional illustration.
+- **Typefaces** (self-hosted with `next/font/local`, so no third-party requests under the CSP): Fraunces for headlines and big numbers, Nunito Sans for everything else, in every role.
 - **Navigation.**
   - Laptops (≥1024 px): sidebar with a sliding active indicator, live-update status, appearance switch and account card.
-  - Phones and tablets: app shell with a frosted top bar (live-status dot, appearance, notifications, profile) and a floating tab bar clear of the home indicator.
+  - Phones and tablets: app shell with a solid paper top bar (live-status dot, appearance, notifications, profile) and a floating tab bar clear of the home indicator.
   - Elder tabs: Today, Medicine, Health, Help (voice is the "Talk" button on Today).
   - Caregiver and Admin: ⌘K / Ctrl+K quick navigation.
 - **Motion** (`motion` library, honours "reduce motion"): page fade-in, staggered card entrances, sliding nav indicators, spring sheets, list items that collapse on acknowledge, press feedback (`.pressable`), shimmer skeletons, a calm pulse ring for emergencies.
