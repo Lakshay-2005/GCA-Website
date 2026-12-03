@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/brand/Logo";
+import { BlushRibbons } from "@/components/brand/Illustration";
 
 /**
  * docs/13 §6 Registration. Role selection is limited to non-privileged roles —
@@ -47,12 +48,14 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-8">
-      <div className="w-full max-w-sm">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-neutral-50 px-4 py-8">
+      <BlushRibbons className="absolute -right-24 -top-10 h-56 w-[620px] rotate-180" />
+      <BlushRibbons className="absolute -bottom-12 -left-24 h-52 w-[620px]" />
+      <div className="relative w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <LogoMark className="mb-3 h-11 w-11" />
           <p className="text-page-heading text-neutral-900">Create your account</p>
-          <p className="text-secondary text-neutral-500">Join Geriatric Care Assistant</p>
+          <p className="text-secondary text-neutral-500">Join Sahaay</p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-container border border-neutral-200 bg-surface p-6 shadow-raised">

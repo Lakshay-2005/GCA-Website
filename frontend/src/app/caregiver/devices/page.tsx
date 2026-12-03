@@ -38,7 +38,7 @@ export default function CaregiverDevicesPage() {
         isEmpty={(items) => items.length === 0}
         emptyTitle="No devices registered"
         emptyDescription="Register a wearable to begin monitoring."
-        emptyIcon={Cpu}
+        emptyIcon={Cpu} emptyIllustration="wristband"
       >
         {(devices) => (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

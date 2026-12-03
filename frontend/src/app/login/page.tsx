@@ -4,18 +4,19 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, CheckCircle2, Eye, EyeOff, HeartPulse, Lock, Mail, OctagonAlert, Pill, ServerCog, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Lock, Mail, OctagonAlert, ServerCog } from "lucide-react";
 import { useAuth, ROLE_HOME } from "@/lib/auth/AuthContext";
 import { API_BASE_URL, ApiClientError } from "@/lib/api/client";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { LogoMark } from "@/components/brand/Logo";
+import { Logo } from "@/components/brand/Logo";
+import { BlushRibbons, Illustration, type IllustrationName } from "@/components/brand/Illustration";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
-const POINTS = [
-  { icon: BellRing, title: "Falls reach a caregiver in seconds", body: "With a live countdown before family is alerted." },
-  { icon: Pill, title: "Medicine, made simple", body: "Taken, snooze or skip — one tap, big buttons." },
-  { icon: ShieldCheck, title: "Private by design", body: "Elders choose exactly what their family can see." },
+const POINTS: { art: IllustrationName; tint: string; title: string; body: string }[] = [
+  { art: "wristband", tint: "bg-info-light", title: "A gentle wristband", body: "A possible fall reaches a caregiver in seconds, with a countdown before family is told." },
+  { art: "pill-organiser", tint: "bg-lavender-light", title: "Medicine, made simple", body: "Taken, later or skip: one tap, big buttons, a kind voice reminder." },
+  { art: "caring-hands", tint: "bg-warning-light", title: "Private by design", body: "Elders choose exactly what their family can see." },
 ];
 
 /** docs/13 §5.1 Login screen. Split brand panel on laptops, a clean single column on phones. */
@@ -64,57 +65,76 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen bg-neutral-50 lg:grid-cols-[1.05fr_1fr]">
-      <section aria-hidden="true" className="relative hidden overflow-hidden bg-[#14123a] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="pointer-events-none absolute -left-32 -top-32 h-[520px] w-[520px] rounded-full bg-indigo-500/40 blur-[120px]" />
-        <div className="pointer-events-none absolute -bottom-40 right-[-120px] h-[460px] w-[460px] rounded-full bg-fuchsia-500/25 blur-[120px]" />
-        <div className="relative flex items-center gap-3">
-          <LogoMark className="h-10 w-10" />
-          <span className="text-[20px] font-bold tracking-tight">GCA · Care &amp; Safety</span>
+    <main className="grid min-h-screen bg-neutral-50 lg:grid-cols-[1.2fr_1fr]">
+      <section aria-hidden="true" className="paper-grain relative hidden overflow-hidden bg-neutral-100 px-12 py-11 lg:flex lg:flex-col lg:justify-between xl:px-16">
+        <BlushRibbons className="absolute -right-10 -top-6 h-56 w-[560px] rotate-180" />
+        <BlushRibbons className="absolute -bottom-10 -left-16 h-48 w-[520px]" />
+        <Logo size="lg" className="relative" />
+
+        <div className="relative grid grid-cols-[1fr_auto] items-center gap-8">
+          <div>
+            <p className="text-[13px] font-extrabold uppercase tracking-[0.12em] text-primary">For families who care from near and far</p>
+            <h2 className="mt-4 max-w-[13ch] text-[50px] font-semibold leading-[1.04] text-neutral-900 xl:text-[56px]">
+              Live at home, <em className="font-medium italic text-primary">never alone.</em>
+            </h2>
+            <p className="mt-5 max-w-[42ch] text-[18px] leading-relaxed text-neutral-600">
+              A wristband, a voice companion that speaks their language, and a trusted circle of people nearby.
+            </p>
+          </div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="relative isolate hidden h-[300px] w-[250px] xl:block"
+          >
+            <div className="leaf-frame absolute inset-0 translate-x-3 translate-y-3 bg-warning-light" />
+            <div className="leaf-frame absolute inset-0 flex items-end justify-center overflow-hidden bg-primary-light">
+              <Illustration name="person-nani" priority size={300} className="h-[86%] w-auto" />
+            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45, duration: 0.5 }}
+              className="absolute -bottom-6 -left-12 flex items-center gap-2.5 rounded-pill bg-surface py-2 pl-2 pr-4 shadow-raised"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-success-light">
+                <Illustration name="chai" size={64} className="h-7 w-7" />
+              </span>
+              <span className="text-[14px] font-bold text-neutral-900">Aap theek ho? <span className="font-semibold text-success">All okay</span></span>
+            </motion.div>
+          </motion.div>
         </div>
 
-        <div className="relative">
-          <h2 className="max-w-md text-[44px] font-bold leading-[1.05] tracking-tight">Peace of mind for the people who matter most.</h2>
-          <ul className="mt-10 flex flex-col gap-5">
-            {POINTS.map((p, i) => (
-              <motion.li key={p.title} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.08, duration: 0.45 }} className="flex gap-4">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-                  <p.icon className="h-5 w-5" strokeWidth={2.25} />
-                </span>
-                <span>
-                  <span className="block text-[17px] font-semibold">{p.title}</span>
-                  <span className="block text-[15px] text-white/65">{p.body}</span>
-                </span>
-              </motion.li>
-            ))}
-          </ul>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.5 }}
-          className="relative flex max-w-sm items-center gap-4 rounded-[22px] bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur"
-        >
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
-            <HeartPulse className="h-6 w-6" />
-          </span>
-          <span>
-            <span className="block text-[15px] font-semibold">Wearable online</span>
-            <span className="block text-[13px] text-white/60">Heart rate and oxygen, every 20 seconds</span>
-          </span>
-        </motion.div>
+        <ul className="relative grid grid-cols-3 gap-4">
+          {POINTS.map((p, i) => (
+            <motion.li
+              key={p.title}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 + i * 0.08, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="rounded-container border border-neutral-200/80 bg-surface p-5"
+            >
+              <span className={`leaf-frame-sm flex h-16 w-16 items-center justify-center ${p.tint}`}>
+                <Illustration name={p.art} size={96} className="h-12 w-12" />
+              </span>
+              <span className="mt-4 block font-display text-[19px] font-semibold leading-snug text-neutral-900">{p.title}</span>
+              <span className="mt-1 block text-[14px] leading-relaxed text-neutral-500">{p.body}</span>
+            </motion.li>
+          ))}
+        </ul>
       </section>
 
-      <section className="relative flex flex-col items-center justify-center px-5 py-12">
-        <div className="absolute right-5 top-5 w-36">
+      <section className="relative flex flex-col items-center justify-center overflow-hidden px-5 py-12">
+        <BlushRibbons className="absolute -right-32 -top-4 h-40 w-[520px] rotate-180 lg:hidden" />
+        <BlushRibbons className="absolute -bottom-8 -left-32 h-40 w-[520px] lg:hidden" />
+        <div className="absolute right-5 top-5 z-10 w-36">
           <ThemeToggle />
         </div>
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="w-full max-w-[400px]">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="relative w-full max-w-[400px]">
           <div className="mb-8">
-            <LogoMark className="mb-6 h-12 w-12 lg:hidden" />
-            <h1 className="text-[34px] font-bold leading-tight tracking-tight text-neutral-900">Welcome back</h1>
-            <p className="mt-1 text-[16px] text-neutral-500">Sign in to Geriatric Care Assistant</p>
+            <Logo className="mb-8 lg:hidden" />
+            <h1 className="text-[40px] font-semibold leading-tight text-neutral-900">Welcome back</h1>
+            <p className="mt-1.5 text-[17px] text-neutral-500">Sign in to Sahaay to see how everyone is doing.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">

@@ -1,11 +1,11 @@
 {
-  "name": "Geriatric Care Assistant",
-  "short_name": "GCA",
-  "description": "A privacy-first elderly monitoring platform for caregivers, elders, and trusted contacts.",
+  "name": "Sahaay · Geriatric Care Assistant",
+  "short_name": "Sahaay",
+  "description": "Sahaay helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
   "start_url": "/login",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#2563EB",
+  "background_color": "#FBF6EF",
+  "theme_color": "#B44A62",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }

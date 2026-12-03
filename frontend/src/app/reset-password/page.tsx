@@ -9,6 +9,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { LogoMark } from "@/components/brand/Logo";
+import { BlushRibbons } from "@/components/brand/Illustration";
 
 function ResetPasswordForm() {
   const params = useSearchParams();
@@ -67,8 +68,10 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-      <div className="w-full max-w-sm">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-neutral-50 px-4">
+      <BlushRibbons className="absolute -right-24 -top-10 h-56 w-[620px] rotate-180" />
+      <BlushRibbons className="absolute -bottom-12 -left-24 h-52 w-[620px]" />
+      <div className="relative w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <LogoMark className="mb-3 h-11 w-11" />
           <p className="text-page-heading text-neutral-900">Set a new password</p>

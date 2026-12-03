@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ALERT_STATUS_LABEL, ALERT_TYPE_LABEL, alertStage, dayTime, isAlertOpen } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import type { Alert, TrustedContactDashboardEntry } from "@/types/api";
+import { Illustration } from "@/components/brand/Illustration";
 
 /**
  * Trusted-contact home: "Is everyone OK, and do I need to do anything?"
@@ -54,7 +55,7 @@ export default function ContactDashboardPage() {
         isEmpty={(items) => items.length === 0}
         emptyTitle="No one has added you as a trusted contact yet"
         emptyDescription="A caregiver or elder can add you using your account email."
-        emptyIcon={UsersRound}
+        emptyIcon={UsersRound} emptyIllustration="photo-album"
       >
         {(entries) => (
           <div className={cn("grid gap-6", entries.length > 1 && "lg:grid-cols-2")}>
@@ -102,10 +103,8 @@ function PersonCard({ entry, onChanged }: { entry: TrustedContactDashboardEntry;
             ))}
           </div>
         ) : (
-          <div className="flex items-start gap-4 rounded-xl border border-neutral-200/80 bg-surface-2 p-5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-success-light text-success">
-              <CheckCircle2 className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
-            </span>
+          <div className="leaf-frame-sm flex items-center gap-4 bg-success-light/70 p-5">
+            <Illustration name="home" size={140} className="h-20 w-20 shrink-0" />
             <div>
               <p className="text-[20px] font-semibold text-neutral-900">Nothing needs you</p>
               <p className="text-[16px] text-neutral-600">No emergency for {first} has been passed to you. This shows alerts only, not how {first} is feeling.</p>

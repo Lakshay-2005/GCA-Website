@@ -11,7 +11,7 @@ interface ChartContainerProps {
 }
 
 /** Lightweight trend chart with a readable textual summary alongside it (docs/12 §20). */
-export function ChartContainer({ title, points, unit = "", color = "#2563EB" }: ChartContainerProps) {
+export function ChartContainer({ title, points, unit = "", color = "#B44A62" }: ChartContainerProps) {
   const values = points.map((p) => p.value).filter((v): v is number => v !== null);
 
   if (values.length === 0) {

@@ -3,79 +3,88 @@
 @tailwind utilities;
 
 /*
- * Design tokens (RGB channels so Tailwind opacity modifiers work).
- * Every role follows the viewer's light/dark choice (ThemeProvider sets
- * data-theme on <html>); data-role picks the typeface and scale.
+ * Sahaay design tokens (Brand Kit/tokens.css), stored as RGB channels so
+ * Tailwind opacity modifiers work. Role names stay semantic: primary = rose,
+ * success = sage, info = teal (care), warning = peach, emergency = alert red.
+ * The neutral ramp runs from cream paper (50) to warm ink (900).
  */
 :root {
-  --n-50: 247 246 243;
-  --n-100: 240 238 234;
-  --n-200: 229 226 220;
-  --n-300: 210 206 199;
-  --n-400: 163 158 150;
-  --n-500: 118 113 106;
-  --n-600: 87 83 77;
-  --n-700: 61 58 54;
-  --n-800: 38 36 33;
-  --n-900: 24 23 21;
+  --n-50: 251 246 239;   /* paper */
+  --n-100: 243 234 223;  /* paper-alt */
+  --n-200: 228 214 200;  /* line */
+  --n-300: 210 194 180;
+  --n-400: 164 148 138;
+  --n-500: 107 93 87;    /* ink-muted */
+  --n-600: 88 76 71;
+  --n-700: 68 58 54;
+  --n-800: 52 43 40;
+  --n-900: 42 34 32;     /* ink */
   --surface: 255 255 255;
-  --surface-2: 251 250 248;
+  --surface-2: 255 251 246;
 
-  --primary: 79 70 229;
-  --primary-hover: 67 56 202;
-  --primary-light: 238 237 255;
-  --success: 21 128 61;
-  --success-light: 225 245 232;
-  --warning: 180 83 9;
-  --warning-light: 254 243 219;
-  --emergency: 220 38 38;
-  --emergency-hover: 185 28 28;
-  --emergency-light: 254 232 232;
-  --info: 3 105 161;
-  --info-light: 224 242 254;
+  --primary: 180 74 98;          /* rose */
+  --primary-hover: 142 51 73;    /* rose-deep */
+  --primary-light: 246 225 227;  /* rose-soft */
+  --success: 79 111 92;          /* sage */
+  --success-light: 227 236 229;
+  --warning: 138 74 31;          /* peach-deep */
+  --warning-light: 251 230 215;  /* peach-soft */
+  --emergency: 179 38 30;        /* alert */
+  --emergency-hover: 142 28 22;
+  --emergency-light: 251 227 225;
+  --info: 47 124 122;            /* teal */
+  --info-light: 221 239 238;
+  --peach: 232 145 95;
+  --lavender: 110 84 135;
+  --lavender-light: 237 230 243;
 
-  --ring-offset: 247 246 243;
+  --ring-offset: 251 246 239;
   color-scheme: light;
 }
 
+/* Night mode: same names, warm dark paper. */
 :root[data-theme="dark"] {
-  --n-50: 11 12 15;
-  --n-100: 22 24 29;
-  --n-200: 35 38 45;
-  --n-300: 52 56 65;
-  --n-400: 98 104 117;
-  --n-500: 140 146 158;
-  --n-600: 172 177 187;
-  --n-700: 205 209 216;
-  --n-800: 228 230 235;
-  --n-900: 245 246 248;
-  --surface: 18 20 24;
-  --surface-2: 24 26 31;
+  --n-50: 30 25 23;
+  --n-100: 40 33 30;
+  --n-200: 60 51 47;
+  --n-300: 80 69 64;
+  --n-400: 128 114 107;
+  --n-500: 182 168 160;
+  --n-600: 201 187 178;
+  --n-700: 222 211 203;
+  --n-800: 236 227 219;
+  --n-900: 246 238 230;
+  --surface: 41 35 32;
+  --surface-2: 47 40 37;
 
-  --primary: 129 140 248;
-  --primary-hover: 165 180 252;
-  --primary-light: 33 33 72;
-  --success: 74 222 128;
-  --success-light: 13 45 28;
-  --warning: 251 191 36;
-  --warning-light: 58 40 8;
-  --emergency: 248 113 113;
-  --emergency-hover: 252 165 165;
-  --emergency-light: 66 18 20;
-  --info: 56 189 248;
-  --info-light: 10 42 64;
+  --primary: 229 138 158;
+  --primary-hover: 242 184 195;
+  --primary-light: 74 42 49;
+  --success: 143 181 156;
+  --success-light: 38 52 44;
+  --warning: 246 201 168;
+  --warning-light: 74 48 36;
+  --emergency: 242 163 157;
+  --emergency-hover: 248 190 185;
+  --emergency-light: 74 31 28;
+  --info: 124 195 192;
+  --info-light: 31 53 52;
+  --peach: 240 165 122;
+  --lavender: 185 162 208;
+  --lavender-light: 50 42 59;
 
-  --ring-offset: 11 12 15;
+  --ring-offset: 30 25 23;
   color-scheme: dark;
 }
 
 /* Solid fills keep white text readable in both themes. */
-:root[data-theme="dark"] .bg-primary { background-color: rgb(99 102 241); }
-:root[data-theme="dark"] .bg-emergency { background-color: rgb(220 38 38); }
-:root[data-theme="dark"] .bg-success { background-color: rgb(22 163 74); }
-:root[data-theme="dark"] .bg-warning { background-color: rgb(217 119 6); }
-:root[data-theme="dark"] .hover\:bg-primary-hover:hover { background-color: rgb(79 70 229); }
-:root[data-theme="dark"] .hover\:bg-emergency-hover:hover { background-color: rgb(185 28 28); }
+:root[data-theme="dark"] .bg-primary { background-color: rgb(180 74 98); }
+:root[data-theme="dark"] .bg-emergency { background-color: rgb(179 38 30); }
+:root[data-theme="dark"] .bg-success { background-color: rgb(79 111 92); }
+:root[data-theme="dark"] .bg-warning { background-color: rgb(160 88 40); }
+:root[data-theme="dark"] .bg-info { background-color: rgb(47 124 122); }
+:root[data-theme="dark"] .hover\:bg-primary-hover:hover { background-color: rgb(142 51 73); }
+:root[data-theme="dark"] .hover\:bg-emergency-hover:hover { background-color: rgb(142 28 22); }
 
 @layer base {
   html {
@@ -85,15 +94,18 @@
 
   body {
     @apply bg-neutral-50 text-neutral-900 antialiased;
-    font-family: var(--font-ui), -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans), "Noto Sans Devanagari", "Noto Sans Gurmukhi", system-ui, sans-serif;
     overscroll-behavior-y: none;
     text-rendering: optimizeLegibility;
   }
 
-  /* Elders and family get Nunito: rounded, warm and very readable at large sizes. */
-  html[data-role="ELDER"] body,
-  html[data-role="TRUSTED_CONTACT"] body {
-    font-family: var(--font-warm), var(--font-ui), -apple-system, "Segoe UI", sans-serif;
+  /* Headlines and big numbers: Fraunces, soft and bookish (Brand Kit §4). */
+  h1, h2, h3,
+  .font-display, .text-hero, .text-display, .text-page-heading, .text-section-heading,
+  .text-card-heading, .text-elder-heading, .text-elder-display, .text-stat, .text-stat-sm {
+    font-family: var(--font-display), "Noto Serif Devanagari", Georgia, serif;
+    font-variation-settings: "SOFT" 60, "WONK" 0;
+    letter-spacing: -0.005em;
   }
 
   :focus-visible {
@@ -116,11 +128,23 @@
 }
 
 @layer components {
-  /* Frosted chrome for floating bars. */
+  /* Bar chrome: solid warm paper (the brand avoids glassmorphism). */
   .glass {
-    background-color: rgb(var(--surface) / 0.78);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
+    background-color: rgb(var(--n-50) / 0.97);
+  }
+
+  /* The signature leaf frame (Brand Kit §5): two opposite rounded corners. */
+  .leaf-frame {
+    border-radius: 32px 96px 32px 96px;
+  }
+  .leaf-frame-sm {
+    border-radius: 20px 56px 20px 56px;
+  }
+
+  /* Watercolour paper grain, very faint, for brand panels. */
+  .paper-grain {
+    background-image: radial-gradient(rgb(var(--n-900) / 0.035) 1px, transparent 1px);
+    background-size: 5px 5px;
   }
 
   /* Tactile press feedback: quick scale-down, never a layout change. */

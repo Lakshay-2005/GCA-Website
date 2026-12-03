@@ -46,7 +46,7 @@ function ElderHealthContent({ elderId }: { elderId: string }) {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <PageHeader title="My health" description="Readings from your wearable. They are for information only, not a medical diagnosis." size="elder" />
+      <PageHeader art="wristband" title="My health" description="Readings from your wearable. They are for information only, not a medical diagnosis." size="elder" />
       <AsyncView
         data={latest.data}
         isLoading={latest.isLoading}

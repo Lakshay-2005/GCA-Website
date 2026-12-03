@@ -89,7 +89,7 @@ export default function CaregiverMedicationsPage({
         isEmpty={(items) => items.length === 0}
         emptyTitle="No medications yet"
         emptyDescription="Add a medication to start tracking adherence."
-        emptyIcon={Pill}
+        emptyIcon={Pill} emptyIllustration="pill-organiser"
       >
         {(medications) => (
           <div className="flex flex-col gap-6">

@@ -123,7 +123,7 @@ export function EscalationPanel({ alert }: { alert: Alert }) {
               <p className={cn("text-secondary font-semibold", tier4 ? "text-emergency" : "text-neutral-500")}>
                 {tier4 ? "Nobody has acknowledged — call 112 if help is needed" : "Emergency services"}
               </p>
-              <p className="text-caption text-neutral-600">GCA is not connected to emergency services and never contacts them automatically.</p>
+              <p className="text-caption text-neutral-600">Sahaay is not connected to emergency services and never contacts them automatically.</p>
             </div>
           </li>
         )}

@@ -18,7 +18,7 @@ export function Header({ notificationsHref, profileHref }: { notificationsHref: 
       <div className="flex h-14 items-center justify-between px-4">
         <div className="flex items-center gap-2.5">
           <LogoMark className="h-8 w-8" />
-          <span className="text-[17px] font-bold tracking-tight text-neutral-900">GCA</span>
+          <span className="font-display text-[20px] font-semibold text-neutral-900">Sahaay</span>
           <RealtimeDot />
         </div>
         <div className="flex items-center gap-0.5">

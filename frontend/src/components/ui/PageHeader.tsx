@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Illustration, type IllustrationName } from "@/components/brand/Illustration";
 
 /**
  * Standard page header: optional back link, title, one-line context and a
@@ -13,6 +14,7 @@ export function PageHeader({
   actions,
   back,
   size = "default",
+  art,
   className,
 }: {
   title: ReactNode;
@@ -20,6 +22,8 @@ export function PageHeader({
   actions?: ReactNode;
   back?: { href: string; label: string };
   size?: "default" | "elder";
+  /** A gouache object beside the title on wider screens. */
+  art?: IllustrationName;
   className?: string;
 }) {
   return (
@@ -38,6 +42,11 @@ export function PageHeader({
         {description && <p className={cn("mt-1.5 max-w-2xl text-neutral-500", size === "elder" ? "text-elder-body" : "text-[15px]")}>{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {art && !actions && (
+        <span className="leaf-frame-sm hidden h-24 w-28 shrink-0 items-center justify-center bg-primary-light/70 sm:flex" aria-hidden="true">
+          <Illustration name={art} size={140} className="h-[4.5rem] w-[4.5rem]" />
+        </span>
+      )}
     </header>
   );
 }

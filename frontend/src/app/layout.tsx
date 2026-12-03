@@ -8,28 +8,27 @@ import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Self-hosted at build time (no third-party font requests; fits the strict CSP).
-// Plus Jakarta Sans: friendly but crisp, for the caregiver/admin consoles and sign-in.
-const jakarta = localFont({
-  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
-  variable: "--font-ui",
-  weight: "200 800",
+// Brand Kit §4: Fraunces for headlines and big numbers, Nunito Sans for everything else.
+const fraunces = localFont({
+  src: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2",
+  variable: "--font-display",
+  weight: "100 900",
   display: "swap",
 });
 
-// Nunito: rounded, warm and highly readable at large sizes, for elders and family.
-const nunito = localFont({
-  src: "../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2",
-  variable: "--font-warm",
+const nunitoSans = localFont({
+  src: "../../node_modules/@fontsource-variable/nunito-sans/files/nunito-sans-latin-wght-normal.woff2",
+  variable: "--font-sans",
   weight: "200 1000",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Geriatric Care Assistant",
-  description: "A privacy-first elderly monitoring platform for caregivers, elders, and trusted contacts.",
+  title: "Sahaay · Geriatric Care Assistant",
+  description: "Sahaay helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/icon.svg" },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "GCA" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Sahaay" },
 };
 
 export const viewport: Viewport = {
@@ -38,14 +37,14 @@ export const viewport: Viewport = {
   maximumScale: 5,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F7F6F3" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0C0F" },
+    { media: "(prefers-color-scheme: light)", color: "#FBF6EF" },
+    { media: "(prefers-color-scheme: dark)", color: "#1E1917" },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${nunito.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${fraunces.variable} ${nunitoSans.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
