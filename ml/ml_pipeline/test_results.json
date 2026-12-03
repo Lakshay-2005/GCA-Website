@@ -1,0 +1,210 @@
+{
+  "validation": {
+    "n_events": 23,
+    "detected": 22,
+    "recall": 0.9565217391304348,
+    "n_alerts": 90,
+    "false_alerts": 32,
+    "fa_per_person_day": 0.05860805860805861,
+    "precision": 0.6444444444444445,
+    "median_delay_h": 1.7754745797047222,
+    "dup_alerts_per_detected": 1.5,
+    "historical_alerts": 5
+  },
+  "main": {
+    "people": 20,
+    "system": {
+      "n_events": 29,
+      "detected": 27,
+      "recall": 0.9310344827586207,
+      "n_alerts": 98,
+      "false_alerts": 49,
+      "fa_per_person_day": 0.08876811594202899,
+      "precision": 0.5,
+      "median_delay_h": 3.65,
+      "dup_alerts_per_detected": 0.7037037037037037,
+      "historical_alerts": 2
+    },
+    "system_ci": {
+      "recall_ci": [
+        0.8148148148148148,
+        1.0
+      ],
+      "fa_pd_ci": [
+        0.02857142857142857,
+        0.18957463014997117
+      ]
+    },
+    "personal_only": {
+      "n_events": 29,
+      "detected": 27,
+      "recall": 0.9310344827586207,
+      "n_alerts": 52,
+      "false_alerts": 11,
+      "fa_per_person_day": 0.019927536231884056,
+      "precision": 0.7884615384615384,
+      "median_delay_h": 3.8,
+      "dup_alerts_per_detected": 0.4444444444444444,
+      "historical_alerts": 2
+    },
+    "safety": {
+      "v1": {
+        "false_per_pd": 1.2392857142857143,
+        "severe_caught": 6,
+        "n_severe": 8,
+        "median_delay_min": 40.0
+      },
+      "v2": {
+        "false_per_pd": 0.7559523809523809,
+        "severe_caught": 8,
+        "n_severe": 8,
+        "median_delay_min": 48.5
+      },
+      "v3": {
+        "false_per_pd": 0.15,
+        "severe_caught": 6,
+        "n_severe": 8,
+        "median_delay_min": 48.5
+      },
+      "reviews": 8,
+      "reviews_changed": 7
+    },
+    "ref_A_shared_personal_only": {
+      "n_events": 29,
+      "detected": 13,
+      "recall": 0.4482758620689655,
+      "n_alerts": 107,
+      "false_alerts": 69,
+      "fa_per_person_day": 0.125,
+      "precision": 0.35514018691588783,
+      "median_delay_h": 6.659187739020556,
+      "dup_alerts_per_detected": 1.3846153846153846,
+      "historical_alerts": 11
+    },
+    "by_type": {
+      "hypoxemia_sustained": {
+        "n": 9,
+        "recall": 0.8888888888888888,
+        "median_delay_h": 0.9058157220770834
+      },
+      "gradual_spo2_decline": {
+        "n": 1,
+        "recall": 1.0,
+        "median_delay_h": 65.45
+      },
+      "resting_tachycardia": {
+        "n": 11,
+        "recall": 0.9090909090909091,
+        "median_delay_h": 5.718603971154167
+      },
+      "bradycardia": {
+        "n": 3,
+        "recall": 1.0,
+        "median_delay_h": 0.6166666666666667
+      },
+      "gradual_hr_drift": {
+        "n": 5,
+        "recall": 1.0,
+        "median_delay_h": 120.3
+      }
+    }
+  },
+  "shifted": {
+    "people": 40,
+    "system": {
+      "n_events": 54,
+      "detected": 43,
+      "recall": 0.7962962962962963,
+      "n_alerts": 432,
+      "false_alerts": 267,
+      "fa_per_person_day": 0.24141048824593128,
+      "precision": 0.3819444444444444,
+      "median_delay_h": 3.5747723634805557,
+      "dup_alerts_per_detected": 0.813953488372093,
+      "historical_alerts": 21
+    },
+    "system_ci": {
+      "recall_ci": [
+        0.6973710317460318,
+        0.9002243270189432
+      ],
+      "fa_pd_ci": [
+        0.12352565551537072,
+        0.3972654837251355
+      ]
+    },
+    "personal_only": {
+      "n_events": 54,
+      "detected": 38,
+      "recall": 0.7037037037037037,
+      "n_alerts": 107,
+      "false_alerts": 52,
+      "fa_per_person_day": 0.04701627486437613,
+      "precision": 0.514018691588785,
+      "median_delay_h": 4.231283738539583,
+      "dup_alerts_per_detected": 0.34210526315789475,
+      "historical_alerts": 21
+    },
+    "safety": {
+      "v1": {
+        "false_per_pd": 1.588690476190476,
+        "severe_caught": 14,
+        "n_severe": 15,
+        "median_delay_min": 17.5
+      },
+      "v2": {
+        "false_per_pd": 0.4880952380952381,
+        "severe_caught": 13,
+        "n_severe": 15,
+        "median_delay_min": 22.0
+      },
+      "v3": {
+        "false_per_pd": 0.22916666666666666,
+        "severe_caught": 13,
+        "n_severe": 15,
+        "median_delay_min": 22.0
+      },
+      "reviews": 14,
+      "reviews_changed": 9
+    },
+    "ref_A_shared_personal_only": {
+      "n_events": 54,
+      "detected": 14,
+      "recall": 0.25925925925925924,
+      "n_alerts": 309,
+      "false_alerts": 242,
+      "fa_per_person_day": 0.21880650994575046,
+      "precision": 0.2168284789644013,
+      "median_delay_h": 41.436527777777776,
+      "dup_alerts_per_detected": 2.0714285714285716,
+      "historical_alerts": 53
+    },
+    "by_type": {
+      "hypoxemia_sustained": {
+        "n": 19,
+        "recall": 0.631578947368421,
+        "median_delay_h": 1.0515429411758332
+      },
+      "gradual_spo2_decline": {
+        "n": 4,
+        "recall": 1.0,
+        "median_delay_h": 99.96839397265862
+      },
+      "resting_tachycardia": {
+        "n": 16,
+        "recall": 0.9375,
+        "median_delay_h": 4.356178588190278
+      },
+      "bradycardia": {
+        "n": 9,
+        "recall": 0.6666666666666666,
+        "median_delay_h": 0.31863389412916665
+      },
+      "gradual_hr_drift": {
+        "n": 6,
+        "recall": 1.0,
+        "median_delay_h": 110.02591326734417
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ import type {
   ElderDashboard,
   ElderSummary,
   LatestVitals,
+  PersonalBaseline,
   Medication,
   MedicationDose,
   MedicationHistory,
@@ -72,6 +73,7 @@ export const TelemetryApi = {
   history: (elderId: string, params: { from?: string; to?: string; page?: number; limit?: number }) =>
     apiClient.get(`/elders/${elderId}/vitals/history`, params),
   status: (elderId: string) => apiClient.get(`/elders/${elderId}/telemetry/status`),
+  baseline: (elderId: string) => apiClient.get<PersonalBaseline>(`/elders/${elderId}/baseline`),
 };
 
 export const DeviceApi = {

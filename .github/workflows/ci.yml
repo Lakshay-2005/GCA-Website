@@ -111,3 +111,15 @@ jobs:
         run: pio run -e nodemcuv2 -e nodemcuv2_no_pulse
       - name: Host logic tests
         run: pio test -e native
+
+  ml:
+    name: ML pipeline (Python compiles, results file is valid)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m compileall -q ml
+      - name: Frozen results parse
+        run: python -c "import json;[json.load(open('ml/ml_pipeline/'+f)) for f in ('test_results.json','model_summary.json','data_profile.json')]"

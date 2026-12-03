@@ -36,7 +36,8 @@ Legend:
 | Reports (explicit generation, consent-scoped) | Done | Informational, not clinical |
 | Reminders (typed + voice) | Done | Delivered as in-app notifications |
 | Voice understanding | Simulated | Keyword matcher (EN; partial Hindi). Speech-to-text and text-to-speech use the browser Web Speech API where available; typed input always works. No ML speech model. |
-| 14-day baseline / anomaly model | Not implemented (contract only) | `backend/src/integrations/baseline/baseline.provider.ts` defines inputs, data-quality rules and states. The only provider reports `not_configured`. No `HEALTH_ANOMALY` alerts are generated and no outputs are shown. |
+| 14-day personal baseline ("usual range") | Done (statistical, informational) | `baseline.engine.ts` learns each elder's usual HR/SpO₂ by time of day from real readings (14 complete days, simulated data excluded) and compares the last hour. Shown on the caregiver Monitoring page. It does **not** raise `HEALTH_ANOMALY` alerts. |
+| Deep-learning anomaly detector (GRU + safety layer) | Research only | Trained and evaluated on synthetic data in `ml/`. Not live: the band does not yet send movement, signal quality or an off-wrist flag. See [ML_BASELINE.md](ML_BASELINE.md). |
 | Data retention jobs | Not implemented | Documented recommendation |
 | Multi-instance realtime and rate limits | Partial | Single instance is correct; a Redis/Postgres adapter is needed for more ([ARCHITECTURE.md](ARCHITECTURE.md)) |
 

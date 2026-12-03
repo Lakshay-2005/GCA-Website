@@ -1,0 +1,40 @@
+{
+  "raw": {
+    "device_rows": 5950510,
+    "expected_rows_if_perfect": 6048000,
+    "delivered_unique_frac": 0.979,
+    "duplicate_rows": 29450,
+    "hr_missing_frac": 0.0883,
+    "spo2_missing_frac": 0.1179,
+    "off_wrist_flag_frac": 0.0849,
+    "upload_delay_min_median": 3.27,
+    "upload_delay_over_30min_frac": 0.0748,
+    "out_of_order_rows": 6057,
+    "hr_range": [
+      30.0,
+      159.0
+    ],
+    "spo2_range": [
+      70.0,
+      100.0
+    ]
+  },
+  "artefacts": {
+    "poor_contact_median_spo2_err": -7.428924560546875,
+    "quality_median_clean": 85.0,
+    "quality_median_contact": 62.0,
+    "spurious_low_spo2_minutes_from_artefacts": 342996,
+    "true_low_spo2_minutes": 179065
+  },
+  "coverage": {
+    "median_usable_frac": 0.8819444444444444,
+    "persons_with_lt_10_good_cal_days": 12,
+    "rows_delayed_over_1h": 429106
+  },
+  "events": {
+    "n_events": 153,
+    "n_physiological": 134,
+    "persons_event_free": 31,
+    "calibration_contaminated_persons": 15
+  }
+}

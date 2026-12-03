@@ -9,6 +9,7 @@ import { AsyncView } from "@/components/ui/AsyncView";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ChartContainer } from "@/components/ui/ChartContainer";
+import { BaselineCard } from "@/components/domain/BaselineCard";
 import { TelemetryCard } from "@/components/domain/TelemetryCard";
 import { dayTime } from "@/lib/labels";
 import { timeAgo } from "@/lib/utils";
@@ -82,6 +83,8 @@ export default function CaregiverElderMonitoringPage({ params }: { params: { eld
           )}
         </Card>
       </div>
+
+      <BaselineCard elderId={elderId} />
 
       {ordered.length > 1 && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

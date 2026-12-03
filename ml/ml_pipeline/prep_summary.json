@@ -1,0 +1,120 @@
+{
+  "cleaning": {
+    "rows_in": 5950510,
+    "duplicates_removed": 29450,
+    "off_wrist_rows": 502879,
+    "stuck_rows": 14192,
+    "suspect_offwrist_rows": 50479,
+    "hr_valid_before": 5398020,
+    "hr_valid_after": 5230431,
+    "spo2_valid_before": 5223112,
+    "spo2_valid_after": 4283204,
+    "late_rows_over_30min": 442954,
+    "cal_end_day": 1449,
+    "n_night_hours": 890
+  },
+  "context": {
+    "night_still_is_asleep": 0.9075503646520806,
+    "day_still_is_asleep": 0.47610492274523897,
+    "active_is_active": 0.9597219107423189
+  },
+  "sensor": {
+    "flag_rate_poor contact": 0.33225907058945836,
+    "flag_rate_stuck sensor": 0.9759036144578314,
+    "flag_rate_off wrist": 0.9986154378677743,
+    "flag_rate_clean": 0.003515336599771797,
+    "notes_per_day_check_fit": 0.19642857142857142,
+    "notes_per_day_connection": 0.019444444444444445,
+    "notes_per_day_wear_reminder": 0.10396825396825397
+  },
+  "safety_burden": {
+    "urgent_false_per_person_day_mean": 1.092063492063492,
+    "urgent_false_per_person_day_median": 0.7857142857142857,
+    "people_over_0p1_per_day": 57,
+    "n_train_people": 60,
+    "share_of_false_from_top10pct": 0.2914244186046512,
+    "worst": {
+      "P016": {
+        "per_day": 3.9,
+        "beta_blocker": true,
+        "chronic_lung": false,
+        "band_spo2_bias": -1.1
+      },
+      "P017": {
+        "per_day": 3.31,
+        "beta_blocker": false,
+        "chronic_lung": false,
+        "band_spo2_bias": -3.9
+      },
+      "P094": {
+        "per_day": 3.24,
+        "beta_blocker": true,
+        "chronic_lung": false,
+        "band_spo2_bias": -4.1
+      },
+      "P083": {
+        "per_day": 2.95,
+        "beta_blocker": false,
+        "chronic_lung": false,
+        "band_spo2_bias": -1.1
+      },
+      "P097": {
+        "per_day": 2.9,
+        "beta_blocker": true,
+        "chronic_lung": false,
+        "band_spo2_bias": -2.0
+      },
+      "P084": {
+        "per_day": 2.79,
+        "beta_blocker": false,
+        "chronic_lung": true,
+        "band_spo2_bias": -1.2
+      },
+      "P053": {
+        "per_day": 2.62,
+        "beta_blocker": true,
+        "chronic_lung": false,
+        "band_spo2_bias": 1.1
+      },
+      "P056": {
+        "per_day": 2.38,
+        "beta_blocker": false,
+        "chronic_lung": true,
+        "band_spo2_bias": -0.5
+      }
+    },
+    "by_rule": {
+      "false": {
+        "hr_low": 454,
+        "spo2_low_scale1": 2217,
+        "spo2_low_scale2": 81
+      },
+      "true": {
+        "hr_low": 22,
+        "spo2_low_scale1": 467,
+        "spo2_low_scale2": 13
+      }
+    }
+  },
+  "calibration": {
+    "extended": 12,
+    "max": 21,
+    "sep": {
+      "spo2_z_anchor": 1.059000015258789,
+      "spo2_z_1h": 1.3585631847381592,
+      "hr_z_anchor": 0.3692307770252228,
+      "hr_z_4h": 0.43371307849884033,
+      "hr_drift_3d": 0.29999999988,
+      "spo2_drift_3d": 0.9999999681976787,
+      "spo2_med": 0.6666666865348816,
+      "hr_med": 0.1875
+    }
+  },
+  "preproc": {
+    "n_features_in": 38,
+    "n_features_out": 55,
+    "train_windows": 146478,
+    "val_windows": 47539,
+    "val_mean_abs_center": 0.07494588623127729
+  }
+}
