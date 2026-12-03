@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
-import { DetectorService } from "../../src/services/detector.service";
+import { DetectorService, UNAVAILABLE, runDetectorOnce } from "../../src/services/detector.service";
 import type { MlAssessResponse, MlAssessRequest } from "../../src/integrations/ml/ml.client";
 import { makeHousehold } from "./helpers";
 
@@ -83,6 +83,21 @@ describe("detector (shadow mode)", () => {
     vi.stubGlobal("fetch", async () => new Response("boom", { status: 500 }));
     expect(await DetectorService.runForElder(h.elder.id)).toBe("error");
     expect((await prisma.mlAssessment.findUnique({ where: { elderId: h.elder.id } }))?.state).toBe("error");
+  });
+
+  it("when the service is down, logs, skips and marks the elder 'unavailable' (never 'normal')", async () => {
+    const h = await makeHousehold({ withDevice: true });
+    await seed(h, 90);
+    let assessCalls = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).endsWith("/v1/assess")) assessCalls++;
+      throw new Error("ECONNREFUSED");
+    });
+    await runDetectorOnce();
+    expect(assessCalls).toBe(0);
+    const a = await prisma.mlAssessment.findUnique({ where: { elderId: h.elder.id } });
+    expect(a).toMatchObject({ state: "unavailable", error: UNAVAILABLE });
+    expect(await prisma.alert.count({ where: { elderId: h.elder.id } })).toBe(0);
   });
 
   it("is visible to caregivers only", async () => {

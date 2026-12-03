@@ -132,9 +132,16 @@ jobs:
       - name: Detector service tests (weights reproduce, auth, calibration gate, event detection, time zones)
         working-directory: ml
         run: python -m pytest service/tests -q
-      - name: Docker image builds and starts healthy
+      - name: Peak memory, 42- and 56-day assessments (host)
+        working-directory: ml
+        run: pip install psutil && python tools/memprobe.py --days 42 --days 56
+      - name: Docker image builds, starts healthy and passes the smoke test inside 512 MB
         run: |
           docker build -t gca-detector ml
-          docker run -d --name det -p 8000:8000 -e ML_SERVICE_TOKEN=ci-token-0123456789abcdef gca-detector
-          for i in $(seq 1 30); do curl -fs localhost:8000/healthz && exit 0; sleep 2; done
-          docker logs det; exit 1
+          docker run -d --name det --memory=512m --memory-swap=512m -p 8000:8000             -e ML_SERVICE_TOKEN=ci-token-0123456789abcdef -e OMP_NUM_THREADS=1 gca-detector
+          ok=0; for i in $(seq 1 30); do curl -fs localhost:8000/health && { ok=1; break; }; sleep 2; done
+          [ "$ok" = 1 ] || { docker logs det; exit 1; }
+          ML_SERVICE_URL=http://localhost:8000 ML_SERVICE_TOKEN=ci-token-0123456789abcdef SMOKE_DAYS=56 bash scripts/smoke_ml_service.sh
+          echo "container peak memory (MB): $(( $(docker exec det cat /sys/fs/cgroup/memory.peak) / 1048576 ))"
+          [ "$(docker inspect -f '{{.State.OOMKilled}}' det)" = "false" ]
+          docker logs det | tail -5

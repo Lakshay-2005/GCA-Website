@@ -29,6 +29,17 @@ export function mlConfigured(): boolean {
   return Boolean(env.ML_SERVICE_URL && env.ML_SERVICE_TOKEN);
 }
 
+/** True when the service answers /health. A sleeping free instance can take ~60 s to wake. */
+export async function mlHealthy(timeoutMs = 60_000): Promise<boolean> {
+  if (!mlConfigured()) return false;
+  try {
+    const res = await fetch(`${env.ML_SERVICE_URL!.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(timeoutMs) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function assessRemote(body: MlAssessRequest): Promise<MlAssessResponse> {
   if (!mlConfigured()) throw new Error("ML service is not configured");
   const res = await fetch(`${env.ML_SERVICE_URL!.replace(/\/$/, "")}/v1/assess`, {

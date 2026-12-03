@@ -1,33 +1,70 @@
 """HTTP wrapper for the frozen detector. Private service: only the GCA backend calls it.
 
   POST /v1/assess   Bearer ML_SERVICE_TOKEN   one person's 1-minute band rows -> assessment
-  GET  /healthz     weights loaded and reproduce-check passed
+  GET  /health      weights loaded and reproduce-check passed (alias: /healthz)
+  GET  /version     model version, weights hash, frozen thresholds and policy flags (no secrets)
+
+Logs are one JSON object per line (no readings, no tokens).
 
 The detector is shadow-mode only: it returns findings, it never contacts anyone.
 """
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import hmac
 import json
+import logging
 import os
+import sys
 import threading
+import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 import inference
 
 MAX_ROWS = 120_000  # ~83 days of 1-minute rows
+ASSESS_TIMEOUT_S = float(os.environ.get("ML_ASSESS_TIMEOUT_S", "75"))  # backend waits 90 s by default
 REFERENCE = Path(__file__).with_name("reference.json")
 _lock = threading.Lock()  # one assessment at a time keeps memory bounded on a small instance
-_state = {"ready": False, "detail": "starting"}
+_state = {"ready": False, "detail": "starting", "started": time.time()}
 bearer = HTTPBearer(auto_error=False)
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):  # noqa: A003
+        out = {"t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(record.created)), "level": record.levelname.lower(),
+               "msg": record.getMessage()}
+        out.update(getattr(record, "fields", {}))
+        if record.exc_info:
+            out["error"] = self.formatException(record.exc_info)[-500:]
+        return json.dumps(out)
+
+
+log = logging.getLogger("detector")
+if not log.handlers:
+    _h = logging.StreamHandler(sys.stdout)
+    _h.setFormatter(JsonFormatter())
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+
+
+def info(msg: str, **fields):
+    log.info(msg, extra={"fields": fields})
+
+
+def weights_sha256() -> str:
+    return hashlib.sha256((inference.ROOT / "models" / "gru.pt").read_bytes()).hexdigest()[:16]
 
 
 def reference_input():
@@ -54,8 +91,10 @@ def lifespan_check():
     try:
         check_reproduces()
         _state.update(ready=True, detail="ok")
-    except Exception as e:  # noqa: BLE001 - surface any failure on /healthz and refuse to serve
+        info("startup", ready=True, model=inference.MODEL_VERSION, weights=weights_sha256())
+    except Exception as e:  # noqa: BLE001 - surface any failure on /health and refuse to serve
         _state.update(ready=False, detail=str(e)[:200])
+        log.error("startup check failed", extra={"fields": {"detail": str(e)[:200]}})
 
 
 @asynccontextmanager
@@ -65,6 +104,22 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="GCA detector", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def access_log(request: Request, call_next):
+    rid = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+    t0 = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["x-request-id"] = rid
+        return response
+    finally:
+        if request.url.path not in ("/health", "/healthz") or status != 200:
+            info("request", rid=rid, method=request.method, path=request.url.path, status=status,
+                 ms=round((time.perf_counter() - t0) * 1000))
 
 
 def require_token(creds: HTTPAuthorizationCredentials | None = Depends(bearer)):
@@ -87,15 +142,44 @@ class AssessRequest(BaseModel):
     offWrist: list[bool]
 
 
+@app.get("/health")
 @app.get("/healthz")
-def healthz():
+def health():
     if not _state["ready"]:
         raise HTTPException(503, _state["detail"])
-    return {"ok": True, "model": inference.MODEL_VERSION}
+    return {"ok": True, "model": inference.MODEL_VERSION, "uptimeS": int(time.time() - _state["started"])}
+
+
+@app.get("/version")
+def version():
+    """Public facts about the frozen model. No scores, no data, no secrets."""
+    return {
+        "model": inference.MODEL_VERSION,
+        "weightsSha256": weights_sha256(),
+        "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:12] or None,
+        "thresholds": inference.FROZEN["thr"],
+        "safety": inference.FROZEN["safety"],
+        "policy": {"shadowMode": True, "feedbackLearning": False, "spo2Scale": "1 unless a clinician sets 2",
+                   "rawScoresReturned": False, "thresholdsStatus": "placeholder until clinician sign-off"},
+        "runtime": {"python": sys.version.split()[0], "torch": torch.__version__},
+    }
+
+
+class Busy(Exception):
+    pass
+
+
+def _run_locked(dev: pd.DataFrame, scale: int, offset: int) -> dict:
+    if not _lock.acquire(timeout=5):
+        raise Busy()
+    try:
+        return inference.assess(dev, scale, offset)
+    finally:
+        _lock.release()
 
 
 @app.post("/v1/assess", dependencies=[Depends(require_token)])
-def assess(req: AssessRequest):
+async def assess(req: AssessRequest):
     if not _state["ready"]:
         raise HTTPException(503, _state["detail"])
     n = len(req.ts)
@@ -111,5 +195,15 @@ def assess(req: AssessRequest):
         "quality": pd.array(req.quality, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan),
         "off_wrist_flag": req.offWrist,
     }).sort_values("ts").reset_index(drop=True)
-    with _lock:
-        return inference.assess(dev, req.spo2Scale, req.utcOffsetMinutes)
+    t0 = time.perf_counter()
+    try:
+        out = await asyncio.wait_for(asyncio.to_thread(_run_locked, dev, req.spo2Scale, req.utcOffsetMinutes), ASSESS_TIMEOUT_S)
+    except Busy:
+        raise HTTPException(503, "busy: another assessment is running") from None
+    except asyncio.TimeoutError:
+        log.warning("assess timeout", extra={"fields": {"rows": n, "timeoutS": ASSESS_TIMEOUT_S}})
+        raise HTTPException(504, "assessment timed out") from None
+    info("assess", rows=n, state=out.get("state"), days=out.get("daysOfData"),
+         flags=len((out.get("personal") or {}).get("flags", [])), safety=len(out.get("safety", [])),
+         ms=round((time.perf_counter() - t0) * 1000))
+    return out

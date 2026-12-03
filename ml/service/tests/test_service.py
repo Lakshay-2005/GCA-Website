@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -93,3 +94,32 @@ def test_utc_offset_shifts_time_in_and_out(client, cohort):
     assert [f["channel"] for f in a["personal"]["flags"]] == [f["channel"] for f in b["personal"]["flags"]]
     for fa, fb in zip(a["personal"]["flags"], b["personal"]["flags"]):
         assert pd.Timestamp(fa["windowEnd"][:-1]) - pd.Timestamp(fb["windowEnd"][:-1]) == shift
+
+
+def test_health_and_version_expose_policy_not_secrets(client):
+    assert client.get("/health").json()["ok"] is True
+    v = client.get("/version").json()
+    assert v["policy"]["shadowMode"] is True and v["policy"]["feedbackLearning"] is False
+    assert v["policy"]["rawScoresReturned"] is False
+    assert len(v["weightsSha256"]) == 16
+    assert TOKEN not in str(v)
+
+
+def test_request_id_is_echoed(client):
+    r = client.get("/health", headers={"x-request-id": "abc123"})
+    assert r.headers["x-request-id"] == "abc123"
+
+
+def test_slow_assessment_times_out_with_504(client, cohort, monkeypatch):
+    import time as _t
+    monkeypatch.setattr(service, "ASSESS_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(service.inference, "assess", lambda *a, **k: _t.sleep(1) or {})
+    dev = cohort[0][cohort[0].person_id == "P000"].head(100)
+    assert client.post("/v1/assess", json=body(dev), headers=AUTH).status_code == 504
+    _t.sleep(1)  # let the worker release the lock before other tests run
+
+
+def test_response_never_contains_raw_scores(client, cohort):
+    dev = cohort[0][cohort[0].person_id == "P000"]
+    out = client.post("/v1/assess", json=body(dev), headers=AUTH).json()
+    assert "score" not in json.dumps(out).lower().replace("latestabovethreshold", "")

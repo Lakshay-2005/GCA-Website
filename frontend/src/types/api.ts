@@ -81,7 +81,7 @@ export interface DetectorStatus {
   configured: boolean;
   shadowMode: true;
   band: { extendedReadings7d: number; lastExtendedAt: string | null };
-  assessment: { state: "collecting" | "ready" | "error"; computedAt: string; daysOfData: number | null; error: string | null; result: DetectorResult | null } | null;
+  assessment: { state: "collecting" | "ready" | "error" | "unavailable"; computedAt: string; daysOfData: number | null; error: string | null; result: DetectorResult | null } | null;
   detections: DetectorDetection[];
 }
 
