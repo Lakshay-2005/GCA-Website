@@ -18,8 +18,9 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 @pytest.fixture(scope="session")
 def cohort(tmp_path_factory):
     out = tmp_path_factory.mktemp("cohort")
-    subprocess.run([sys.executable, str(ML / "generator" / "wristsim.py"), "--n", "3", "--seed", "5", "--out", str(out)],
-                   check=True, capture_output=True)
+    r = subprocess.run([sys.executable, str(ML / "generator" / "wristsim.py"), "--n", "3", "--seed", "5", "--out", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
     return (pd.read_parquet(out / "device_input.parquet"), pd.read_csv(out / "truth_events.csv", parse_dates=["start", "end"]),
             pd.read_csv(out / "persons.csv").set_index("person_id"))
 
