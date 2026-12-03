@@ -1,6 +1,6 @@
 # ML detector: open items and known problems
 
-Status as of 2026-12-03. Companion to [ML_BASELINE.md](ML_BASELINE.md).
+Status as of 2026-12-03. Companion to [ML_BASELINE.md](ML_BASELINE.md) and [ML_PIPELINE_LIMITS.md](ML_PIPELINE_LIMITS.md) (what is left in the pipeline itself, and what cannot be done).
 
 ## Done
 - Usual-range card live (any firmware).
