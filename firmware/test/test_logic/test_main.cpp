@@ -5,6 +5,7 @@
 #include "FallEvent.h"
 #include "Sim900Sms.h"
 #include "BandSignals.h"
+#include "VitalsFilter.h"
 
 using namespace gca;
 
@@ -237,6 +238,32 @@ void test_band_field_packing_matches_backend_vector() {
   TEST_ASSERT_EQUAL_UINT32((255u << 11) | (100u << 4) | 8u | 3u, packBandField(true, true, hi));
 }
 
+// ── Vitals filter ────────────────────────────────────────────────────────
+void test_vitals_filter_median_ignores_spikes_and_zeros() {
+  VitalsFilter f(40, 180);
+  uint32_t t = 1000;
+  const float raw[] = {72, 0, 74, 219, 73, 71, 44, 72};  // 0 and 219 are out of range and dropped
+  for (float r : raw) { f.add(r, t); t += 1000; }
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 72.0f, f.value(t));  // in-range: 72,74,73,71,44,72 -> sorted 44,71,72,72,73,74
+}
+
+void test_vitals_filter_needs_enough_samples() {
+  VitalsFilter f(40, 180, 3);
+  f.add(70, 1000); f.add(72, 2000);
+  TEST_ASSERT_EQUAL_FLOAT(0, f.value(2500));
+  f.add(71, 3000);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 71.0f, f.value(3500));
+}
+
+void test_vitals_filter_goes_unavailable_when_stale_and_restarts() {
+  VitalsFilter f(70, 100, 3, 10000);
+  f.add(96, 1000); f.add(95, 2000); f.add(97, 3000);
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, 96.0f, f.value(5000));
+  TEST_ASSERT_EQUAL_FLOAT(0, f.value(14000));   // finger off for 11 s
+  f.add(90, 20000);                              // old window is dropped, one reading is not enough
+  TEST_ASSERT_EQUAL_FLOAT(0, f.value(20500));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_resting_never_triggers);
@@ -255,5 +282,8 @@ int main(int, char**) {
   RUN_TEST(test_band_motion_quality_and_offwrist);
   RUN_TEST(test_band_not_offwrist_right_after_boot);
   RUN_TEST(test_band_field_packing_matches_backend_vector);
+  RUN_TEST(test_vitals_filter_median_ignores_spikes_and_zeros);
+  RUN_TEST(test_vitals_filter_needs_enough_samples);
+  RUN_TEST(test_vitals_filter_goes_unavailable_when_stale_and_restarts);
   return UNITY_END();
 }

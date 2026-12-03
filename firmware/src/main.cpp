@@ -36,6 +36,7 @@
 #include "FallEvent.h"
 #include "Sim900Sms.h"
 #include "BandSignals.h"
+#include "VitalsFilter.h"
 
 using namespace gca;
 
@@ -63,6 +64,9 @@ PulseOximeter pox;
 FallDetector detector({FALL_THRESHOLD_G, FALL_MIN_REARM_MS, FALL_SETTLE_BAND_G, FALL_SETTLE_MS, FALL_MIN_ABOVE_MS});
 FallEvent event;
 BandSignals band(OFFWRIST_NO_PULSE_MS);
+VitalsFilter hrFilter(POX_HR_MIN, POX_HR_MAX, POX_MIN_SAMPLES, POX_STALE_MS);
+VitalsFilter spo2Filter(POX_SPO2_MIN, POX_SPO2_MAX, POX_MIN_SAMPLES, POX_STALE_MS);
+uint32_t lastVitalsSampleMs = 0;
 SmsPolicy smsPolicy{CAREGIVER_WINDOW_DEFAULT_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1, false};
 
 // ── State ────────────────────────────────────────────────────────────────
@@ -344,10 +348,20 @@ void maintainWifi(uint32_t now) {
 }
 
 // ── Vitals ───────────────────────────────────────────────────────────────
+// Raw driver readings are fed into median filters once a second; what is reported (serial, ThingSpeak,
+// off-wrist logic) is the filtered value, or 0 = unavailable when there is no steady reading.
+void sampleVitals(uint32_t now) {
+#ifndef GCA_PULSE_SENSOR_NONE
+  if (!poxOk || now - lastVitalsSampleMs < 1000UL) return;
+  lastVitalsSampleMs = now;
+  hrFilter.add(pox.getHeartRate(), now);
+  spo2Filter.add(pox.getSpO2(), now);
+#endif
+}
+
 float currentHeartRate() {
 #ifndef GCA_PULSE_SENSOR_NONE
-  if (!poxOk) return 0;
-  return pox.getHeartRate();
+  return poxOk ? hrFilter.value(millis()) : 0;
 #else
   return 0;
 #endif
@@ -355,8 +369,7 @@ float currentHeartRate() {
 
 float currentSpo2() {
 #ifndef GCA_PULSE_SENSOR_NONE
-  if (!poxOk) return 0;
-  return pox.getSpO2();
+  return poxOk ? spo2Filter.value(millis()) : 0;
 #else
   return 0;
 #endif
@@ -756,6 +769,7 @@ void loop() {
 #ifndef GCA_PULSE_SENSOR_NONE
   if (poxOk) pox.update();
 #endif
+  sampleVitals(now);
   {
     const float hr = currentHeartRate(), spo2 = currentSpo2();
     band.tick(hr >= 25 && hr <= 250 && spo2 >= 50 && spo2 <= 100, now);

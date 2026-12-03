@@ -44,8 +44,8 @@ Bounces from the same impact don't create more events. The detector re-arms once
 
 | Field | Meaning |
 |---|---|
-| field1 | Heart rate (BPM). Omitted when the sensor has no valid reading. |
-| field2 | SpO₂ (%). Omitted when the sensor has no valid reading. |
+| field1 | Heart rate (BPM), median of the last few readings (40-180). Omitted when there is no steady reading. |
+| field2 | SpO₂ (%), median of the last few readings. Omitted when there is no steady reading. |
 | field3 | `1` while a fall event is pending, otherwise `0`. Omitted if the IMU is not working. |
 | field4 | Wi-Fi RSSI (dBm). |
 | field5 | **new**: sequence number of the pending fall event. |
