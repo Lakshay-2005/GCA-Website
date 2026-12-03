@@ -1,6 +1,6 @@
 # ML pipeline: what is done, what is left, and what cannot be done
 
-Scope: the personal-baseline pipeline in `ml/` and how far it can honestly be taken. Status as of 2026-12-03. Deployment and hardware to-dos are in [ML_OPEN_ITEMS.md](ML_OPEN_ITEMS.md); how it works is in [ML_BASELINE.md](ML_BASELINE.md). The full technical record is `ml/ml_pipeline/PIPELINE.md`.
+Scope: the personal-baseline pipeline in `ml/` and how far it can honestly be taken. Status as of 2026-12-04 (phases 1–5 of the follow-up plan; see PRs #29–#33). Deployment and hardware to-dos are in [ML_OPEN_ITEMS.md](ML_OPEN_ITEMS.md); how it works is in [ML_BASELINE.md](ML_BASELINE.md). The full technical record is `ml/ml_pipeline/PIPELINE.md`.
 
 ## 1. What is done
 
@@ -32,14 +32,16 @@ Ordered by dependency. Each item names what blocks it.
 |---|---|---|---|
 | 1 | Gate D (deployment approval) in PIPELINE.md is still **pending** | A decision, after items 2-4 | The pipeline's own process requires it before any real use |
 | 2 | **Collect real recordings** from the band: 2-4 weeks of one or more wearers, with reference-oximeter spot checks and clinician-labelled events | The prototype, a wearer, a clinician | Every number so far comes from a simulator |
-| 3 | **Calibrate the simulator to real data** (noise, artefacts, missingness, routines, quality scale). `generator/calibrate.py` was planned but never written. PMData, LifeSnaps, BIDMC and DREAMT were not reachable from the workspace | Item 2 (or access to those datasets) | The simulator's parameters are assumptions, not measurements (`ml/generator/ASSUMPTIONS.md`) |
+| 3 | **Calibrate the simulator to real data.** `generator/calibrate.py` now exists (2026-12-04). On simulated cohorts, from band data alone, it passes 9 of 10 recovery criteria on both the main and the shifted profile. It fails `hr_sleep_drop`, which comes out about 4 bpm high. What remains is running it on real recordings | Item 2 (or access to PMData, LifeSnaps, BIDMC, DREAMT) | The simulator's parameters are assumptions, not measurements (`ml/generator/ASSUMPTIONS.md`) |
 | 4 | **Retrain and re-run steps 1-14** on the calibrated data, with a fresh untouched test set. The final test set was already used once (2026-12-03) and the guard refuses a second run | Item 3 | A reused test set is no longer an honest estimate |
 | 5 | **Clinician sign-off** on every safety threshold (the NEWS2-based values are placeholders) and on the SpO₂ scale policy | A clinician | Not something software can supply |
-| 6 | **Recalibrate GRU probabilities** (Platt or isotonic on validation). Scores are over-confident: mean predicted 0.14 vs observed 0.06 for SpO₂. Needed only if scores are ever displayed | Item 4 | Today raw scores are hidden, so this is not urgent |
-| 7 | **Fix feedback learning** (apply adjustments in logit space, cap thresholds at 0.995) and re-evaluate. It is excluded from the live system because a 1.15× multiplier can exceed 1.0 and silence a channel | Items 2 and 4 | It gave no measurable benefit at the current false-alert level, so it is low priority |
-| 8 | **Close the known miss**: a chronic-lung patient (P088) with a true mid-80s SpO₂ drop was missed by the whole system, because the clinician had set Scale 2 (urgent only at 83 % or below). The "review today" tier is included but is not a proven fix | Items 2 and 5 | This is a real safety gap, not a tuning detail |
+| 6 | ~~Recalibrate GRU probabilities~~ **Done 2026-12-04:** Platt, saved as `models/gru_calibration.json` and verified at service startup. On the fresh cohort, SpO₂ ECE fell from 0.080 to 0.014. Must be refitted whenever the model is retrained | Item 4 (refit) | Scores stay hidden; this is for monitoring |
+| 7 | ~~Fix feedback learning~~ **Fixed 2026-12-04** (logit space, cap 0.995, a test that no channel can be silenced). The silencing was confirmed on the fresh cohort (one person's HR channel went quiet under the old rule). **Still off in production:** it needs real caregiver answers to evaluate | Items 2 and 9 | It showed no benefit on simulated data |
+| 8 | **Close the known miss** (P088: a Scale-2 chronic-lung patient with a mid-80s drop). A confirmed Scale-2 "review today" tier (≤ 85 % for 30 min) now exists, with regression tests. **It is not a proven fix:** on the fresh cohort it fired 7 times, none during a real event; the two P088-type events there were caught by the personal path, not by this tier; drops that stay at 86–87 % are still not covered | Items 2 and 5 | A real safety gap, not a tuning detail |
 | 9 | **Shadow pilot, then alerts.** Compare `ml_detections` with what actually happened. Only then create `HEALTH_ANOMALY` alerts | Items 1-5 | The last step; deliberately not built |
-| 10 | **Monitoring and retraining**: the PIPELINE.md step 16 plan (drift checks weekly, retrain when false alerts exceed 0.15 per person-day over 4 weeks, recall under 85 %, PSI above 0.2, or any missed severe event) is a plan only. Nothing measures it yet | Items 2 and 9 | A live model with no drift monitoring degrades silently |
+| 10 | **Monitoring:** built 2026-12-04. Daily band data health, weekly PSI drift on inputs and outputs, and missed/unconfirmed findings once labels exist (Admin → Detector). **Retraining stays manual;** the triggers only report. It needs live data to mean anything | Items 2 and 9 | A live model with no drift monitoring degrades silently |
+| 10b | **Safety layer on the fresh cohort:** of 20 truly severe sudden drops, the raw NEWS2 rules caught 17, the confirmation stage 12, and after the simulated clinician review 11. The test set showed 6, 8 and 6 of 8. The confirmation design needs clinician review | Item 5 | Safety rules are the day-one protection |
+| 10c | **Production replay is noisy:** run as the live job runs it, the service gave 1.76 unconfirmed findings per person-day on the fresh cohort. Of these, 1.29 come from the unconfirmed SpO₂ caution tier and 0.44 from urgent findings without clinician review; the personal model gives 0.02. The step 14 figure (0.089) counted neither. Confirm or hide the caution tier before caregivers rely on the card | A decision (you and the clinician) | It is what caregivers would see |
 | 11 | **Daylight-saving handling** in the service (one UTC offset per request today) | Only matters outside India | Minor |
 | 12 | **Routine disruption** (late nights, many awakenings) is generated but scored only as a secondary check; there is no user-facing feature for it | A product decision | It is not physiological, so it was kept out of the alert path |
 
@@ -58,7 +60,7 @@ These are limits of the data, the sensor or the claim, not missing effort.
 9. **It cannot be equally good for everyone.** Chronic-lung patients are the weakest group. Validation had only 0-7 events per subgroup, so fairness across skin tone, beta-blocker use, low compliance and age is **unproven, not demonstrated**.
 10. **It cannot replace emergency response or a clinician.** The safety layer is a set of NEWS2-based rules with placeholder thresholds. GCA is a capstone project and not a medical device; the app does not contact emergency services.
 11. **It cannot run faster than its windows.** Decisions use 15-minute windows plus a 15-minute confirmation, so a sudden event is flagged tens of minutes to hours after it starts (median delay 1.8 h on validation, 3.6 h on test). The fixed safety rules are faster (median about 48 min) but noisier.
-12. **It cannot learn from caregivers safely yet.** Feedback learning is excluded (item 7 above). Until fixed, a wrong "false alarm" answer cannot be allowed to silence a person.
+12. **It cannot learn from caregivers yet.** Feedback learning is now bounded so it cannot silence a channel, but it stays off until real caregiver answers show it helps.
 
 ## 4. Weaknesses in the evidence
 
@@ -78,8 +80,8 @@ Be careful quoting the numbers.
 |---|---|
 | The shared Claude chat that describes the original design discussions | The link needs a signed-in browser; the extension was not connected. I worked from `ml/ml_pipeline/PIPELINE.md` instead |
 | Firmware 0.6.0 on a physical board | No prototype available. It compiles for both targets and its logic is unit-tested on the host |
-| The detector service running on Render | Not deployed yet; its Docker image builds and passes a health check in CI |
-| Memory use on a 512 MB host | Measured about 330 MB peak on a laptop; not measured on Render |
+| The detector service running on Render | Ready to deploy (render.yaml + runbook); waiting for the owner's approval and secrets. The image passes the smoke test in CI |
+| Memory use on a 512 MB host | Measured in CI: the Docker image capped at 512 MB peaked at 286 MB on a 57-day request. Not yet measured on Render itself |
 | The SQL roll-up against production-scale data | Verified by integration tests on a CI Postgres with synthetic rows only |
 
 ## 6. A fair one-line summary

@@ -137,3 +137,17 @@ def test_calibration_reload_check(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "CALIBRATION", bad)
     with pytest.raises(RuntimeError):
         service.check_calibration()
+
+
+def test_input_contract(client):
+    """Structure violations are refused; implausible values are nulled and counted, not fatal."""
+    h = {"Authorization": f"Bearer {TOKEN}"}
+    base = {"spo2Scale": 1, "utcOffsetMinutes": 0, "ts": [60, 120, 180], "receivedAt": [400, 400, 400],
+            "hr": [70, 0, 71], "spo2": [96, 97, 140], "accel": [0.01, 0.01, 0.01], "quality": [90, 90, 90], "offWrist": [False] * 3}
+    for bad in ({"ts": [61, 120, 180]}, {"receivedAt": [10, 400, 400]}):
+        assert client.post("/v1/assess", json={**base, **bad}, headers=h).status_code == 422
+    r = client.post("/v1/assess", json=base, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["inputNulled"] == {"hr": 1, "spo2": 1}
+    r = client.post("/v1/assess", json={**base, "ts": [120, 60, 120]}, headers=h)
+    assert r.status_code == 200 and r.json()["inputNulled"]["duplicates"] == 1

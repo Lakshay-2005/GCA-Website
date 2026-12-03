@@ -64,7 +64,16 @@ Everything is packed into the existing **field7**, so the ThingSpeak channel nee
 4. Only then create `HEALTH_ANOMALY` alerts through `AlertService` so consent and escalation rules apply.
 
 ## Deploying the service
-See [DEPLOYMENT.md](DEPLOYMENT.md#detector-service-optional-shadow-mode). Backend variables: `ML_SERVICE_URL`, `ML_SERVICE_TOKEN` ([ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md)). With them unset the detector is off and the page says so.
+See [DEPLOYMENT.md](DEPLOYMENT.md#detector-service-optional-shadow-mode). Backend variables: `ML_SERVICE_URL`, `ML_SERVICE_TOKEN` ([ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md)). With them unset the detector is off and the page says so. Step-by-step setup: [ML_SERVICE_RUNBOOK.md](ML_SERVICE_RUNBOOK.md).
+
+## Seeing how it was chosen and how it is doing
+**Admin → Detector** has four tabs:
+- the model card: the shared-threshold baseline vs the personal GRU, all nine options compared, test vs shifted with CIs, the fresh-cohort check, a day-by-day replay of the live service, the gates and the figures;
+- data health per band;
+- weekly drift;
+- pilot labels.
+
+Pilot: [PILOT_PROTOCOL.md](PILOT_PROTOCOL.md). Thresholds to sign off: [CLINICIAN_SIGNOFF.md](CLINICIAN_SIGNOFF.md).
 
 ## What is in `ml/`
 The research pipeline (synthetic data, 100 people × 42 days, 1-minute sampling): start with `ml/README.md` and `ml/ml_pipeline/PIPELINE.md`. `ml/data/` is generated and git-ignored.

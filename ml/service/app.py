@@ -167,6 +167,38 @@ class AssessRequest(BaseModel):
     offWrist: list[bool]
 
 
+# Input contract (PIPELINE.md step 15). Refused (422): ts not on whole minutes, or receivedAt < ts. Repaired and
+# counted in inputNulled: rows out of order are sorted, a repeated minute keeps its last row ("duplicates"), and
+# values outside these physical ranges become missing, so one bad sample never blocks a person's assessment.
+RANGES = {"hr": (25, 230), "spo2": (50, 100), "accel_mag": (0, 16), "quality": (0, 100)}
+
+
+def check_contract(req: "AssessRequest") -> tuple[pd.DataFrame, dict]:
+    ts = np.asarray(req.ts, dtype=np.int64)
+    if len(ts) and np.any(ts % 60):
+        raise HTTPException(422, "ts must be whole minutes (epoch seconds)")
+    recv = np.asarray(req.receivedAt, dtype=np.int64)
+    if np.any(recv < ts):
+        raise HTTPException(422, "receivedAt must be >= ts")
+    cols = {"hr": req.hr, "spo2": req.spo2, "accel_mag": req.accel, "quality": req.quality}
+    dev = pd.DataFrame({"ts": pd.to_datetime(ts, unit="s"), "received_at": pd.to_datetime(recv, unit="s"),
+                        **{k: pd.array(v, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan) for k, v in cols.items()},
+                        "off_wrist_flag": req.offWrist})
+    nulled = {}
+    dev = dev.sort_values("ts", kind="stable")
+    dup = dev.ts.duplicated(keep="last")
+    if dup.any():
+        nulled["duplicates"] = int(dup.sum())
+        dev = dev[~dup]
+    dev = dev.reset_index(drop=True)
+    for k, (lo, hi) in RANGES.items():
+        bad = dev[k].notna() & ((dev[k] < lo) | (dev[k] > hi))
+        if bad.any():
+            nulled[k] = int(bad.sum())
+            dev.loc[bad, k] = np.nan
+    return dev, nulled
+
+
 @app.get("/health")
 @app.get("/healthz")
 def health():
@@ -213,14 +245,7 @@ async def assess(req: AssessRequest):
         raise HTTPException(413, f"at most {MAX_ROWS} rows")
     if not all(len(c) == n for c in (req.receivedAt, req.hr, req.spo2, req.accel, req.quality, req.offWrist)):
         raise HTTPException(422, "all columns must have the same length")
-    dev = pd.DataFrame({
-        "ts": pd.to_datetime(req.ts, unit="s"), "received_at": pd.to_datetime(req.receivedAt, unit="s"),
-        "hr": pd.array(req.hr, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan),
-        "spo2": pd.array(req.spo2, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan),
-        "accel_mag": pd.array(req.accel, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan),
-        "quality": pd.array(req.quality, dtype="Float32").to_numpy(dtype="float32", na_value=np.nan),
-        "off_wrist_flag": req.offWrist,
-    }).sort_values("ts").reset_index(drop=True)
+    dev, nulled = check_contract(req)
     t0 = time.perf_counter()
     try:
         out = await asyncio.wait_for(asyncio.to_thread(_run_locked, dev, req.spo2Scale, req.utcOffsetMinutes), ASSESS_TIMEOUT_S)
@@ -229,7 +254,9 @@ async def assess(req: AssessRequest):
     except asyncio.TimeoutError:
         log.warning("assess timeout", extra={"fields": {"rows": n, "timeoutS": ASSESS_TIMEOUT_S}})
         raise HTTPException(504, "assessment timed out") from None
-    info("assess", rows=n, state=out.get("state"), days=out.get("daysOfData"),
+    if nulled:
+        out["inputNulled"] = nulled
+    info("assess", rows=n, nulled=sum(nulled.values()), state=out.get("state"), days=out.get("daysOfData"),
          flags=len((out.get("personal") or {}).get("flags", [])), safety=len(out.get("safety", [])),
          ms=round((time.perf_counter() - t0) * 1000))
     return out
