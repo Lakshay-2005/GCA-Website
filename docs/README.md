@@ -8,6 +8,7 @@ Start with the [root README](../README.md), then:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System design, roles and data access, realtime, scaling path |
 | [ML_BASELINE.md](ML_BASELINE.md) | Personal baseline: what is live, what is research-only in `ml/`, and the path to deploying the deep-learning detector |
 | [ML_OPEN_ITEMS.md](ML_OPEN_ITEMS.md) | What is not done, what waits on the hardware, and known problems of the ML detector |
+| [ML_PIPELINE_LIMITS.md](ML_PIPELINE_LIMITS.md) | What is left in the ML pipeline, what cannot be done even in principle, and weaknesses in the evidence |
 | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) | Running everything locally; demo accounts; reseeding |
 | [ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md) | Every environment variable |
 | [THINGSPEAK_SETUP.md](THINGSPEAK_SETUP.md) | Channel, keys, device assignment, validation, troubleshooting |
