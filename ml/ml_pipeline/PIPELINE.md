@@ -93,6 +93,21 @@ Leaderboard of the personal path only (safety layer excluded):
 ### Step 15 — Deployment
 - 2026-12-04 (phase 1): `ml/service` gained `/health`, `/version`, JSON logs, a 75 s assessment timeout and a busy guard. `render.yaml` + `docs/ML_SERVICE_RUNBOOK.md` describe the Render deploy. Peak memory measured with `ml/tools/memprobe.py` (laptop): 260 MB after model load, **359 MB** peak for a 42-day backfill plus the 15-minute job and a 56-day assessment, 0.5–0.6 s each. CI on Linux: the Docker image capped at 512 MB peaked at **286 MB** on a 57-day request (80,640 rows, 508 ms) and passed the smoke test; the runner's own Python process reached 560 MB because it also holds the test tooling and simulator. Backend: if `/health` fails, the job logs, skips, and marks elders "unavailable"; the website shows "Detector unavailable", never "normal".
 
+- 2026-12-04 (phase 4, fixes from step 14):
+  - **Feedback learning fixed** (`simulate_ops.adjusted_threshold`): adjustments are now in logit space (+0.35 per 3 consecutive "false" answers, at most +1.0), never above 0.995. Worst case thresholds: HR 0.878 → 0.951, SpO₂ 0.976 → 0.991 (the old ×1.5 cap gave 1.317 and 1.463, i.e. a silenced channel). Test `ml_pipeline/tests/test_phase4.py` drives 150 false-alarm episodes with a 0.999 score and requires every one to alert. `FEEDBACK_LEARNING_IN_PRODUCTION = False`; ml/service never applies it.
+  - **Scale-2 "review today" tier** (`safety.review_today_alerts`): for people a clinician has put on Scale 2, NEWS2 Scale-2 score-2 band (≤ 85 %) sustained 30 min, same quality confirmation (q ≥ 80, 15 min), at most one per 6 h, never urgent. Regression tests on a synthetic P088-type person (not the test patient): a 3-h drop to 85 % fires review-today within 45 min and no urgent alert; stable Scale-2 and Scale-1 people stay quiet; a band with poor quality stays quiet; **a drop that stays at 86–87 % is still not caught** (kept as a test so the gap stays visible).
+  - **GRU recalibration** (`tools/recalibrate_gru.py` → `models/gru_calibration.json`): Platt chosen for both channels by person-grouped 5-fold CV on the 20 validation people. The frozen thresholds map to calibrated 0.713 (HR) and 0.497 (SpO₂): the raw SpO₂ score is strongly overconfident. Out of sample on the fresh cohort: HR ECE 0.019 → 0.010, Brier 0.0331 → 0.0313; SpO₂ ECE 0.080 → 0.014, Brier 0.0369 → 0.0077. Maps are monotonic, so alert decisions are unchanged. The service verifies the file's hash and probe outputs at startup (`/health` fails otherwise) and reports the method on `/version`; calibrated values are never returned.
+  - **Fresh cohort** (Override 2026-12-04; 40 people, seed 3141, 1117.0 person-days; frozen weights, thresholds and safety config; no retuning):
+    - before (as frozen at Gate C): 46/49 (recall 0.939, 95% CI 0.84–1.00); 143 false = 0.128/person-day (CI 0.072–0.201); precision 0.428
+    - after (logit feedback + review-today): 46/49 (recall 0.939, 95% CI 0.84–1.00); 153 false = 0.137/person-day (CI 0.083–0.213); precision 0.412
+    - production config (no feedback learning, review-today included): 46/49 (recall 0.939, 95% CI 0.84–1.00); 152 false = 0.136/person-day (CI 0.082–0.212); precision 0.413
+    - production, urgent paths only: 46/49 (recall 0.939, 95% CI 0.84–1.00); 145 false = 0.130/person-day (CI 0.073–0.204); precision 0.425
+    - Review-today notifications: 7 (0.0063/person-day), **0 during a real event**. On this cohort the tier added only false notifications.
+    - Silencing confirmed: under the old rule F013's HR channel produced 0 alerts after its threshold was raised; with the fix it produced 3 (all counted in the false alerts above, which is why "after" has more false alerts than "before").
+    - Safety layer, truly NEWS2-severe sudden drops: raw rules 17/20 (1.113 false/pd), confirmed 12/20 (0.407), after simulated clinician review 11/20 (0.142). **Here confirmation catches 5 fewer severe drops than the raw rules and review 1 fewer again (test set: raw 6/8, confirmed 8/8, after review 6/8).** The personal path catches most of them (system recall above), but the safety layer alone is weaker than the test set suggested. This needs clinician review before any alerting.
+    - P088-type events (SpO₂ events in Scale-2 people, true 5-min minimum above 83 %): F018-E0 (min 88.2 %, caught before=True, after=True, review-today fired=False), F018-E1 (min 84.8 %, caught before=True, after=True, review-today fired=False). Both were already caught by the personal path; review-today did not fire on either.
+  - Figures: `15_fresh_cohort.png`, `15_gru_recalibration.png`.
+
 Originally: not requested. Ready-to-package pieces: `prep.py` (streaming preprocessing), `safety.py`, `models/gru.pt` plus `dl.py`, and `final_system.py`. A deployment must add a reload-and-reproduce check and an input contract (1-min HR, SpO₂, movement, quality, off-wrist flag, ts, received_at, plus the clinician-set SpO₂ scale).
 
 ### Step 16 — Monitoring and retraining plan
@@ -132,6 +147,9 @@ Originally: not requested. Ready-to-package pieces: `prep.py` (streaming preproc
 - Gate C: approved 2026-12-03
   - User: "yes u run". Final system frozen as in step 12; safety confirmation 15 min (default, not overridden).
 - Gate D: pending — not yet approved
+
+## Overrides
+- **Override 2026-12-04 (fresh cohort, step 15 re-evaluation).** Requested by the user in the phase-4 plan ("a fresh 40-person cohort (new seed) … no retuning"). The final test set (touch 1) is NOT re-run and `guard.final_test` is not called. A new, untouched cohort was generated for this run only: `wristsim.py --n 40 --seed 3141 --prefix F --out data/fresh` (seed never used before: main 7, shifted 1001, train-extra 2024, service tests 5, memprobe 99). Frozen GRU weights, thresholds (HR 0.878103, SpO₂ 0.975535) and safety configuration (q ≥ 80, 15 min) are used unchanged; nothing is tuned on these people. Script: `ml_pipeline/fresh_cohort_eval.py`. Results under step 15.
 
 ## Step notes
 

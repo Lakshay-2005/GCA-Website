@@ -123,3 +123,17 @@ def test_response_never_contains_raw_scores(client, cohort):
     dev = cohort[0][cohort[0].person_id == "P000"]
     out = client.post("/v1/assess", json=body(dev), headers=AUTH).json()
     assert "score" not in json.dumps(out).lower().replace("latestabovethreshold", "")
+
+
+def test_calibration_reload_check(tmp_path, monkeypatch):
+    """The saved Platt/isotonic map must reproduce its probe outputs; a tampered file is refused."""
+    import app as service
+    got = service.check_calibration()
+    assert set(got) >= {"hr", "spo2", "sha256"}
+    doc = json.loads(service.CALIBRATION.read_text())
+    doc["channels"]["hr"]["expected"][0] += 0.01
+    bad = tmp_path / "cal.json"
+    bad.write_text(json.dumps(doc))
+    monkeypatch.setattr(service, "CALIBRATION", bad)
+    with pytest.raises(RuntimeError):
+        service.check_calibration()

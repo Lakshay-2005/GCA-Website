@@ -80,11 +80,36 @@ def reference_logits() -> list[list[float]]:
         return inference.load_model()(cal, rec).tolist()
 
 
+CALIBRATION = Path(__file__).resolve().parent.parent / "models" / "gru_calibration.json"
+
+
+def apply_calibration(cal: dict, p) -> np.ndarray:
+    """Platt / isotonic map saved with the model (tools/recalibrate_gru.py). Monotonic, so alert decisions at
+    the frozen thresholds are unchanged. Used for monitoring only; calibrated values are never returned."""
+    p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    if cal["method"] == "platt":
+        return 1 / (1 + np.exp(-(cal["a"] * np.log(p / (1 - p)) + cal["b"])))
+    return np.interp(p, cal["x"], cal["y"])
+
+
+def check_calibration() -> dict:
+    """Reload check: the saved calibration must hash to its recorded sha256 and reproduce its probe outputs."""
+    doc = json.loads(CALIBRATION.read_text())
+    if hashlib.sha256(json.dumps(doc["channels"], sort_keys=True).encode()).hexdigest() != doc["sha256"]:
+        raise RuntimeError("calibration file does not match its recorded hash")
+    for ch, cal in doc["channels"].items():
+        if not np.allclose(apply_calibration(cal, cal["probe"]), cal["expected"], atol=1e-6):
+            raise RuntimeError(f"calibration for {ch} does not reproduce its probe outputs")
+    return {ch: cal["method"] for ch, cal in doc["channels"].items()} | {"sha256": doc["sha256"][:16]}
+
+
 def check_reproduces() -> None:
-    """Reload-and-reproduce check (PIPELINE.md step 15): the saved weights must give the logits recorded at release."""
+    """Reload-and-reproduce check (PIPELINE.md step 15): the saved weights must give the logits recorded at release,
+    and the saved calibration must reproduce its probe outputs."""
     got, want = np.array(reference_logits()), np.array(json.loads(REFERENCE.read_text())["logits"])
     if not np.allclose(got, want, atol=1e-4):
         raise RuntimeError(f"weights do not reproduce the recorded outputs (max diff {np.abs(got - want).max():.2e})")
+    _state["calibration"] = check_calibration()
 
 
 def lifespan_check():
@@ -156,6 +181,7 @@ def version():
     return {
         "model": inference.MODEL_VERSION,
         "weightsSha256": weights_sha256(),
+        "calibration": _state.get("calibration"),
         "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:12] or None,
         "thresholds": inference.FROZEN["thr"],
         "safety": inference.FROZEN["safety"],

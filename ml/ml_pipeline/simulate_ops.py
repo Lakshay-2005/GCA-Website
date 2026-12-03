@@ -53,14 +53,37 @@ def simulate_clinician(reviews: pd.DataFrame, truth: pd.DataFrame, minutes: pd.D
     return pd.DataFrame(out)
 
 
+# Feedback learning is an evaluation-harness feature. It is OFF in production (ml/service never
+# applies it); turning it on needs real caregiver feedback data and a clinician decision.
+FEEDBACK_LEARNING_IN_PRODUCTION = False
+THR_CAP = 0.995          # no feedback can push a probability threshold above this
+LOGIT_STEP = 0.35        # per n_false consecutive "false alarm" answers
+LOGIT_MAX = 1.0          # total loosening allowed, in logit units
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return float(np.log(p / (1 - p)))
+
+
+def adjusted_threshold(thr: float, shift: float, mode: str = "logit", mult: float = 1.0) -> float:
+    """Personal threshold after feedback. 'logit' (current): sigmoid(logit(thr) + shift), never above
+    THR_CAP, so a score close to 1 always still alerts. 'multiplicative' (pre-2026-12-04, kept only
+    to reproduce the old numbers): thr * mult, which exceeds 1.0 for thr > 0.87 and silences the channel."""
+    if mode == "multiplicative":
+        return thr * mult
+    return min(THR_CAP, float(1 / (1 + np.exp(-(_logit(thr) + shift)))))
+
+
 def feedback_episodes(m: pd.DataFrame, score: np.ndarray, thr: float, channel: str, events: pd.DataFrame,
                       learn: bool = True, p_respond: float = 0.7, p_wrong: float = 0.1,
                       n_false: int = 3, step: float = 1.15, max_mult: float = 1.5,
-                      refractory_h: float = 6.0, seed: int = 0) -> pd.DataFrame:
+                      refractory_h: float = 6.0, seed: int = 0, mode: str = "logit") -> pd.DataFrame:
     """Personal-path alerting with feedback learning. A caregiver answers 70% of alerts and is
     wrong 10% of the time. After `n_false` consecutive 'false alarm' answers, that person's
-    threshold on this channel rises x`step` (cap x`max_mult`). Any 'real' answer resets it.
-    Safety rules are never touched by feedback."""
+    threshold on this channel loosens by LOGIT_STEP in logit space (at most LOGIT_MAX, never above
+    THR_CAP). Any 'real' answer resets it. Safety rules are never touched by feedback.
+    mode='multiplicative' reproduces the old, flawed rule (x`step`, cap x`max_mult`)."""
     rng = np.random.default_rng(seed)
     s = np.nan_to_num(np.asarray(score, float), nan=-np.inf)
     pid, win, avail = m.person_id.to_numpy(), m.win_end.to_numpy(), m.available_at.to_numpy()
@@ -71,9 +94,9 @@ def feedback_episodes(m: pd.DataFrame, score: np.ndarray, thr: float, channel: s
     for a, b in zip(starts[:-1], starts[1:]):
         p = pid[a]
         e = ev[ev.person_id == p]
-        mult, nf, armed, last_above = 1.0, 0, True, None
+        mult, shift, nf, armed, last_above = 1.0, 0.0, 0, True, None
         for i in range(a, b):
-            above = s[i] >= thr * mult
+            above = s[i] >= adjusted_threshold(thr, shift, mode, mult)
             if not above:
                 if not armed and last_above is not None and (win[i] - win[last_above]) >= ref:
                     armed = True
@@ -86,13 +109,14 @@ def feedback_episodes(m: pd.DataFrame, score: np.ndarray, thr: float, channel: s
             issued = max(win[i], avail[i]) if not pd.isna(avail[i]) else win[i]
             rows.append({"person_id": p, "win_end": win[i], "issued_at": issued,
                          "historical": (issued - win[i]) > np.timedelta64(30, "m"),
-                         "channel": channel, "score": s[i], "mult": mult})
+                         "channel": channel, "score": s[i], "mult": mult,
+                         "thr_eff": adjusted_threshold(thr, shift, mode, mult)})
             if learn and rng.random() < p_respond:
                 said_true = truth if rng.random() >= p_wrong else not truth
                 if said_true:
-                    mult, nf = 1.0, 0
+                    mult, shift, nf = 1.0, 0.0, 0
                 else:
                     nf += 1
                     if nf >= n_false:
-                        mult, nf = min(max_mult, mult * step), 0
-    return pd.DataFrame(rows, columns=["person_id", "win_end", "issued_at", "historical", "channel", "score", "mult"])
+                        mult, shift, nf = min(max_mult, mult * step), min(LOGIT_MAX, shift + LOGIT_STEP), 0
+    return pd.DataFrame(rows, columns=["person_id", "win_end", "issued_at", "historical", "channel", "score", "mult", "thr_eff"])
