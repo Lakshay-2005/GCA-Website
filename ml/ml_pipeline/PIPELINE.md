@@ -23,8 +23,8 @@ safely. Data: synthetic cohorts from `generator/wristsim.py` v0.2.0 (main: 100 p
 | 12 | Model evaluation | approved-gate | selected: GRU + tuned safety layer, 22/23 at 0.060 FA/pd (val) |
 | 13 | Error analysis | done | missed events, false-alert causes, calibration, slices |
 | 14 | Final test | done | test 27/29 events at 0.089 FA/pd; shifted 43/54 at 0.241 |
-| 15 | Deployment | in progress (shadow) | ml/service + render.yaml + runbook; peak 359 MB for a 56-day assessment; awaiting deploy approval |
-| 16 | Monitoring + retraining | done (plan) | see notes |
+| 15 | Deployment | ready, shadow mode (awaiting approval) | input contract + reload checks (weights, calibration); 286 MB peak in a 512 MB container; fresh cohort 46/49 at 0.136 FA/pd (Override 2026-12-04) |
+| 16 | Monitoring + retraining | monitoring built; retraining manual | daily band health, weekly PSI drift, label scoring (Admin → Detector); no auto-retrain |
 
 ### Step 9 — Baselines (validation people, contract operating point ≤0.10 false alerts per person-day, thresholds chosen on validation)
 Leaderboard of the personal path only (safety layer excluded):
@@ -91,6 +91,9 @@ Leaderboard of the personal path only (safety layer excluded):
 - **Latent design flaw found during analysis (did not trigger in the test):** feedback learning multiplies the threshold by 1.15. On a probability score with threshold 0.976, that exceeds 1.0 and would silence the channel for that person until a confirmed event. No test or shifted person had a threshold raised, so results are unaffected, but this also means feedback learning delivered **no** benefit at this false-alert level.
 
 ### Step 15 — Deployment
+**Input contract (enforced in `ml/service/app.py`, tested):** one person per request, at most 120,000 rows (~83 days). Fields: `spo2Scale` 1 or 2 (the backend always sends 1; only a clinician changes it); `utcOffsetMinutes` −840 to 840; `ts` epoch seconds, each the start of a whole minute (UTC); `receivedAt` ≥ `ts`; and `hr`, `spo2`, `accel`, `quality` (nullable) plus `offWrist`, all the same length. **Refused with 422:** mismatched lengths, `ts` not on a minute boundary, `receivedAt` < `ts`. **Repaired and counted in `inputNulled`:** unsorted rows are sorted, a repeated minute keeps its last row, and values outside HR 25–230, SpO₂ 50–100, movement 0–16 g or quality 0–100 become missing. Output: state, days of data, personal flags (window end, issue time, historical), safety findings (rule, tier, time, NEWS2 value) and sensor notices, plus a score histogram the backend keeps apart from the caregiver view. **No raw scores.**
+**Reload checks (startup; `/health` returns 503 if either fails):** (1) `models/gru.pt` must reproduce the logits recorded at release (`service/reference.json`, tolerance 1e-4); (2) `models/gru_calibration.json` must match its recorded SHA-256 and reproduce its probe outputs (1e-6). Both are tested, including a tampered calibration file.
+
 - 2026-12-04 (phase 1): `ml/service` gained `/health`, `/version`, JSON logs, a 75 s assessment timeout and a busy guard. `render.yaml` + `docs/ML_SERVICE_RUNBOOK.md` describe the Render deploy. Peak memory measured with `ml/tools/memprobe.py` (laptop): 260 MB after model load, **359 MB** peak for a 42-day backfill plus the 15-minute job and a 56-day assessment, 0.5–0.6 s each. CI on Linux: the Docker image capped at 512 MB peaked at **286 MB** on a 57-day request (80,640 rows, 508 ms) and passed the smoke test; the runner's own Python process reached 560 MB because it also holds the test tooling and simulator. Backend: if `/health` fails, the job logs, skips, and marks elders "unavailable"; the website shows "Detector unavailable", never "normal".
 
 - 2026-12-04 (phase 4, fixes from step 14):
@@ -114,6 +117,15 @@ Leaderboard of the personal path only (safety layer excluded):
 Originally: not requested. Ready-to-package pieces: `prep.py` (streaming preprocessing), `safety.py`, `models/gru.pt` plus `dl.py`, and `final_system.py`. A deployment must add a reload-and-reproduce check and an input contract (1-min HR, SpO₂, movement, quality, off-wrist flag, ts, received_at, plus the clinician-set SpO₂ scale).
 
 ### Step 16 — Monitoring and retraining plan
+**Live (built 2026-12-04, admin only, reports only):**
+| Check | How often | Warning when | Where |
+|---|---|---|---|
+| Band data health: coverage, quality p10/p50/p90, off-wrist share, share rejected by the quality cutoff, usable still windows, findings by kind | hourly (today and yesterday, local day) | > 50 % of windows rejected over 7 days; < 120 usable still windows after 14 days | `device_daily_summaries`, Admin → Detector → Data health |
+| Input drift: PSI of HR, SpO₂, movement, quality vs the 60 train people | daily, stored per ISO week | PSI > 0.10 notes a moderate shift; > 0.25 is a review trigger | `ml_drift_reports` |
+| Output drift: PSI of GRU scores vs the 20 validation people | daily | same | `ml_drift_reports` (histograms from `ml_assessments.outputDrift`) |
+| Findings per person-day by path; missed labelled events; unconfirmed findings per person-day | daily | any missed labelled event | needs pilot labels (`ml_event_labels`) |
+Retraining stays manual and goes through the gates (RERUN_ON_REAL.md). No job retrains, retunes or switches anything on.
+
 - **Required fixes before any real use:**
   1. Apply feedback adjustments in logit space, capped so a threshold can never exceed 0.995.
   2. Add the NEWS2 score-2 "caution" tier as a "review today" notification. This applies especially after a Scale-2 change, so mid-80s drops in lung patients surface (P088).
