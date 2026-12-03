@@ -1,43 +1,70 @@
-# Personal baseline and the ML pipeline
+# Personal baseline and the ML detector
 
-Two things share this name. Only the first is live.
+Three layers. Each is labelled with what it can and cannot do.
 
-| | What it is | Where | Status |
+| Layer | What it does | Where | Status |
 |---|---|---|---|
-| **Usual range** | A robust per-elder baseline of heart rate and SpO₂ by time of day, compared with the last hour | `backend/src/integrations/baseline/baseline.engine.ts`, `GET /api/v1/elders/:id/baseline`, caregiver **Monitoring** page | **Live** (informational) |
-| **Detector** | GRU on 15-minute windows, plus a fixed NEWS2-based safety layer and feedback learning | `ml/` | **Research only**, not deployed |
+| **Usual range** | Robust per-elder HR/SpO₂ range by time of day, compared with the last hour | `backend/src/integrations/baseline/baseline.engine.ts`, Monitoring page | **Live**, informational |
+| **Detector** | The trained GRU plus NEWS2-based fixed rules, on movement + quality + vitals from the band | `ml/service` (Python), `backend/src/services/detector.service.ts`, Monitoring page | **Built; shadow mode only.** Needs a service deploy, firmware ≥ 0.6.0 and a pilot |
+| **Alerts from either** | `HEALTH_ANOMALY` alerts to caregivers | not built, on purpose | **Off** |
 
-## The live usual range
+## Usual range (live)
+- Real (non-simulated) readings, aggregated in the database to 15-minute windows.
+- A local day counts when at least 80 % of its 96 windows have data. Today never counts.
+- Median and scaled MAD of the newest `BASELINE_REQUIRED_DAYS` (default 14) qualifying days, per block: night 00–06, morning 06–12, afternoon 12–18, evening 18–24. Older days drop off.
+- The last hour is scored as a robust z: `watch` at |z| ≥ 2, `unusual` at |z| ≥ 3 (HR either way, SpO₂ only a drop).
+- Works with **any** firmware, because it needs only HR and SpO₂.
 
-- Reads real (non-simulated) readings, aggregated in the database into 15-minute windows. Nothing loads raw 20-second rows.
-- A local day counts when at least 80 % of its 96 windows have data. Today never counts, because it is incomplete.
-- The baseline is the median and scaled MAD of the newest `BASELINE_REQUIRED_DAYS` (default 14) qualifying days, per block: night 00–06, morning 06–12, afternoon 12–18, evening 18–24 (the elder's timezone). Older days drop off, so it keeps following the person.
-- The last hour is scored as a robust z against that block. `watch` is |z| ≥ 2 and `unusual` is |z| ≥ 3 (heart rate in either direction, SpO₂ only for a drop).
-- Access follows the vitals rules: the elder, linked caregivers, and trusted contacts with HEART_RATE consent.
-- It is **informational**. It does not create `HEALTH_ANOMALY` alerts, and the fixed rules are not part of it.
-- In the demo (mock telemetry) every reading is `simulated`, so the card honestly shows "Learning: 0 of 14 days". To demo it, run the real band for a while with `BASELINE_REQUIRED_DAYS=1`.
+## Detector (shadow mode)
+
+### Data path
+```
+band (firmware ≥ 0.6.0)  → ThingSpeak field7 (health bits + movement + quality proxy + off-wrist)
+  → backend mapper.ts decodes → telemetry_readings (accelDynG, signalQuality, offWrist)
+  → detector job (every 15 min, per elder with real extended readings)
+      rolls readings up to 1-minute rows, last 56 days, in the elder's local time
+  → POST ml/service /v1/assess   (Bearer ML_SERVICE_TOKEN)
+      prep.py: clean → context → 15-min windows → 14-day personal baseline
+      dl.py:   GRU over the last 24 h + the 14 calibration days
+      safety.py: NEWS2 rules with streaming confirmation (15 min, quality ≥ 80) + the "review today" tier
+  → ml_assessments (latest) + ml_detections (append-only shadow log)
+  → caregiver Monitoring page: "Personal detector (testing)"
+```
+The service runs the same research code that was trained and evaluated (`prep.py`, `dl.py`, `safety.py`, `evaluate.py`). It checks at startup that `gru.pt` reproduces recorded outputs (`service/reference.json`) and refuses to serve otherwise.
+
+### Decisions that follow PIPELINE.md step 16 ("required before any real use")
+| Required fix | What was done |
+|---|---|
+| Feedback learning can push a threshold above 1.0 | **Left out entirely** (it delivered no benefit in the test either) |
+| Add the NEWS2 score-2 "review today" tier | **Done**: `caution` findings from `safety_alerts` |
+| Scale 2 is a clinician decision, never automatic | Scale **1** always; no UI or code path sets 2 |
+| Recalibrate GRU probabilities before showing scores | **Raw scores are never returned or shown**, only "above the frozen threshold" flags |
+| Clinician signs off every threshold | **Not done and cannot be by software.** Hence shadow mode: no alert is created, no one is notified, and only caregivers see findings |
+
+### The signals the band now reports (firmware 0.6.0)
+| Signal | How it is measured | Honest limits |
+|---|---|---|
+| Movement | Mean of \|(\|a\| − 1 g)\| over each ~20 s upload interval, from the MPU6500 sampled every 50 ms | ±2 g range, so hard impacts saturate; fine for the model's 0.003–0.3 g band |
+| Quality | Share of 1 Hz ticks with a valid HR **and** SpO₂ | **A proxy.** The MAX30100 driver exposes no quality score. The training data's quality had its own scale, so safety confirmation (quality ≥ 80) will be stricter or looser than simulated until calibrated in the pilot |
+| Off-wrist | No valid pulse for 60 s | The MAX30100 has no proximity sensor, so a badly fitted band also reads "off wrist" |
+
+Everything is packed into the existing **field7**, so the ThingSpeak channel needs no change.
+
+### Why it is still not "live" in the sense of alerting
+1. **Never validated on real people.** All results are from a simulator (27 of 29 events at 0.089 false alerts per person-day on held-out simulated people; 80 % at 0.24 on the noisier stress cohort). Real MAX30100 data is noisier than either. Expect worse.
+2. **The quality proxy and the simulator disagree** (above), which shifts the safety layer's behaviour in ways only real data can quantify.
+3. **Thresholds are placeholders** until a clinician signs off.
+4. **The MAX30100 is a weak SpO₂ sensor** (motion- and fit-sensitive, no skin-tone correction); the model cannot fix bad input.
+5. Not tested on a physical board by me: the firmware compiles and its logic is unit-tested on the host, but flashing and verifying on the wristband is yours (`pio run -t upload`, then watch `/api/v1/elders/:id/detector`).
+
+### Moving from shadow to alerts (not implemented)
+1. A 2–4 week pilot on a real band with clinician-labelled events and reference oximeter spot checks. Compare `ml_detections` with what happened.
+2. Recalibrate the simulator's noise/quality/missingness to the pilot; retrain; rerun steps 1–14 (`ml/ml_pipeline/PIPELINE.md`).
+3. Clinician signs off thresholds and the SpO₂ scale policy.
+4. Only then create `HEALTH_ANOMALY` alerts through `AlertService` so consent and escalation rules apply.
+
+## Deploying the service
+See [DEPLOYMENT.md](DEPLOYMENT.md#detector-service-optional-shadow-mode). Backend variables: `ML_SERVICE_URL`, `ML_SERVICE_TOKEN` ([ENVIRONMENT_CONFIGURATION.md](ENVIRONMENT_CONFIGURATION.md)). With them unset the detector is off and the page says so.
 
 ## What is in `ml/`
-
-The pipeline built on synthetic data (100 people × 42 days, 1-minute sampling). Start with `ml/README.md` and `ml/ml_pipeline/PIPELINE.md` (problem contract, every step and gate decision, figures). Results on 20 unseen people: 27 of 29 events detected (93 %) at 0.089 false alerts per person-day, against 45 % for shared thresholds. On the noisier stress cohort: 80 % at 0.24. **Expect real data to look like the stress cohort.** `ml/data/` is generated and git-ignored.
-
-CI compiles the Python so the pipeline cannot rot unnoticed. It does not retrain.
-
-## Why the detector is not live yet
-
-1. **Input gap.** The model needs, per minute: HR, SpO₂, movement magnitude, a signal-quality score, an off-wrist flag, and the upload time. The band currently sends HR, SpO₂, a fall flag, Wi-Fi RSSI and a sensor bitmask. The firmware reads the IMU but only uses it for fall detection. Without movement and quality the cleaning, context and sensor-health stages cannot run, and the model's features would be silently wrong.
-2. **Required fixes** from PIPELINE.md step 16, none of which are optional before real use:
-   1. Apply feedback adjustments in logit space and cap thresholds at 0.995 (a 1.15× multiplier can currently push a threshold above 1.0 and silence a channel).
-   2. Add the NEWS2 score-2 "review today" tier, so mid-80s drops in lung patients surface (a test patient was missed by the whole system).
-   3. A Scale-2 SpO₂ prescription is a clinician decision, never automatic.
-   4. Recalibrate the GRU probabilities before showing any score.
-   5. A clinician signs off every safety threshold. Current ones are placeholders.
-3. **No real validation.** All results are from a simulator. PIPELINE.md recommends a 2–4 week shadow pilot (alerts logged, not sent) with clinician-labelled events before anything reaches a caregiver.
-
-## Path to deploying it
-
-1. **Firmware:** upload per-minute movement magnitude, a quality score and an off-wrist flag (extra ThingSpeak fields, mapped in `mapper.ts`) and store them on `telemetry_readings`.
-2. **Hosting:** the GRU is about 100 KB, so CPU is enough. Wrap `ml/ml_pipeline/prep.py`, `safety.py`, `dl.py` and `models/gru.pt` in a small FastAPI service as a second Render web service (Python, torch CPU, about 1 GB of RAM). The backend calls it through the existing `BaselineProvider` interface, which is already the seam. Vercel cannot host it: torch exceeds its function limits. Keep this service private to the backend.
-3. **Reload-and-reproduce check** at service start: re-score a bundled sample and compare with stored scores (PIPELINE.md step 15).
-4. **Shadow mode** first (see above), then enable `HEALTH_ANOMALY` creation through `AlertService` so consent and escalation apply.
-5. Then the monitoring and retraining plan in PIPELINE.md step 16.
+The research pipeline (synthetic data, 100 people × 42 days, 1-minute sampling): start with `ml/README.md` and `ml/ml_pipeline/PIPELINE.md`. `ml/data/` is generated and git-ignored.

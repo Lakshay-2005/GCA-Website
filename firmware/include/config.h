@@ -39,6 +39,9 @@
 // driver; build with -D GCA_PULSE_SENSOR_NONE to report vitals as unavailable.
 #define POX_IR_LED_CURRENT MAX30100_LED_CURR_7_6MA
 
+// No valid pulse for this long is reported as "off wrist" (the MAX30100 has no proximity sensor).
+#define OFFWRIST_NO_PULSE_MS 60000UL
+
 // ── Buzzer / button ──────────────────────────────────────────────────────
 #define BUZZER_DURATION_MS 10000UL  // 10 seconds (the original 100000 was 100 s)
 #define BUTTON_DEBOUNCE_MS 50

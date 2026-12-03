@@ -35,6 +35,7 @@
 #include "FallDetector.h"
 #include "FallEvent.h"
 #include "Sim900Sms.h"
+#include "BandSignals.h"
 
 using namespace gca;
 
@@ -61,6 +62,7 @@ PulseOximeter pox;
 
 FallDetector detector({FALL_THRESHOLD_G, FALL_MIN_REARM_MS, FALL_SETTLE_BAND_G, FALL_SETTLE_MS, FALL_MIN_ABOVE_MS});
 FallEvent event;
+BandSignals band(OFFWRIST_NO_PULSE_MS);
 SmsPolicy smsPolicy{CAREGIVER_WINDOW_DEFAULT_MS, FALLBACK_MAX_SMS_ATTEMPTS, sizeof(FALLBACK_SMS_NUMBER) > 1, false};
 
 // ── State ────────────────────────────────────────────────────────────────
@@ -377,8 +379,9 @@ long uploadThingSpeak() {
   if (event.active) url += "&field5=" + String(event.seq);
   // field6: caregiver SMS status. "Sending" is reported as 0 so the website never shows it as failed.
   url += "&field6=" + String(event.fallback == FALLBACK_SENDING ? 0 : (int)event.fallback);
-  // field7: sensor health bitmask (bit0 IMU, bit1 pulse oximeter) — diagnostics only.
-  url += "&field7=" + String((imuOk ? 1 : 0) | (poxOk ? 2 : 0));
+  // field7: sensor health bits plus movement, a quality proxy and an off-wrist flag for the
+  // personal-baseline model (packing documented in lib/gca_core/BandSignals.h).
+  url += "&field7=" + String((unsigned long)packBandField(imuOk, poxOk, band.take(millis())));
 
   WiFiClient client;
   HTTPClient http;
@@ -753,12 +756,17 @@ void loop() {
 #ifndef GCA_PULSE_SENSOR_NONE
   if (poxOk) pox.update();
 #endif
+  {
+    const float hr = currentHeartRate(), spo2 = currentSpo2();
+    band.tick(hr >= 25 && hr <= 250 && spo2 >= 50 && spo2 <= 100, now);
+  }
 
   if (imuOk && now - lastImuSampleMs >= IMU_SAMPLE_INTERVAL_MS) {
     lastImuSampleMs = now;
     int16_t ax, ay, az;
     if (readAccel(ax, ay, az)) {
       lastMagnitudeG = magnitudeG(ax, ay, az, IMU_LSB_PER_G);
+      band.addMotion(lastMagnitudeG);
       if (detector.update(lastMagnitudeG, now)) {
         if (event.active) Serial.printf("[fall] new event while seq %lu still pending; superseding\n", (unsigned long)event.seq);
         startFallEvent(now);

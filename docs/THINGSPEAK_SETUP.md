@@ -33,7 +33,7 @@ Never put the write key in the backend or the frontend. Never put the read key i
 | Field 4 | `WiFi RSSI` | dBm | yes |
 | Field 5 | `Fall Event Seq` | Sequence number of the pending fall event | yes (GCA firmware ≥ 0.2.0) |
 | Field 6 | `Fallback SMS Status` | 0 none, 1 modem accepted, 2 failed, 3 sending | yes (≥ 0.2.0) |
-| Field 7 | `Sensor Health` | Bitmask: 1 = IMU ok, 2 = pulse oximeter ok | yes (≥ 0.2.0) |
+| Field 7 | `Sensor Health` | Packed number. Bit 0 IMU ok, bit 1 pulse oximeter ok (≥ 0.2.0). From **≥ 0.6.0** also: bit 2 off-wrist, bit 3 always 1, bits 4–10 signal-quality proxy 0–100, bits 11–18 movement (0.002 g per step). Decoded in `mapper.ts`; layout in `firmware/lib/gca_core/BandSignals.h` | yes |
 
 Fields 1–4 keep the original prototype's meaning. Fields 5–7 are additions. ThingSpeak **silently drops values for fields that are not enabled**. If field 5 is not enabled, the backend falls back to rising-edge fall detection on field 3, which still works but is less precise.
 

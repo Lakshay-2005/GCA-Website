@@ -54,3 +54,27 @@ describe("mapFeedEntryToTelemetry", () => {
     expect(mapFeedEntryToTelemetry({ created_at: "2026-08-20T10:00:00Z", entry_id: 6, field1: "72.4", field2: "97.0" })).toMatchObject({ heartRate: 72, spo2: 97 });
   });
 });
+
+import { decodeBandField } from "../src/integrations/thingspeak/mapper";
+
+describe("decodeBandField (field7)", () => {
+  it("decodes the shared firmware test vector: IMU ok, pox ok, quality 87, movement 0.1 g", () => {
+    expect(decodeBandField("103803")).toEqual({ accelDynG: 0.1, signalQuality: 87, offWrist: false });
+  });
+  it("reads off-wrist, and reports movement as unknown when the IMU is not working", () => {
+    expect(decodeBandField(String(1 | 4 | 8))).toEqual({ accelDynG: 0, signalQuality: 0, offWrist: true });
+    expect(decodeBandField(String(2 | 8 | (50 << 4) | (20 << 11)))).toEqual({ accelDynG: null, signalQuality: 50, offWrist: false });
+  });
+  it("saturates movement at code 255", () => {
+    expect(decodeBandField(String(3 | 8 | (100 << 4) | (255 << 11))).accelDynG).toBe(0.51);
+  });
+  it("returns nulls for legacy firmware (health bits only), blanks and junk", () => {
+    for (const raw of ["3", "0", "1", "", null, undefined, "abc", "-1", "1.5", String(1 << 19)]) {
+      expect(decodeBandField(raw as string)).toEqual({ accelDynG: null, signalQuality: null, offWrist: null });
+    }
+  });
+  it("is wired into the feed mapper", () => {
+    const t = mapFeedEntryToTelemetry({ created_at: "2026-12-03T10:00:00Z", entry_id: 9, field1: "72", field2: "97", field7: "103803" } as never);
+    expect(t).toMatchObject({ accelDynG: 0.1, signalQuality: 87, offWrist: false });
+  });
+});

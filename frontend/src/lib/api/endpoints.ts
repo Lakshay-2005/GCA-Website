@@ -17,6 +17,7 @@ import type {
   ElderSummary,
   LatestVitals,
   PersonalBaseline,
+  DetectorStatus,
   Medication,
   MedicationDose,
   MedicationHistory,
@@ -73,6 +74,7 @@ export const TelemetryApi = {
   history: (elderId: string, params: { from?: string; to?: string; page?: number; limit?: number }) =>
     apiClient.get(`/elders/${elderId}/vitals/history`, params),
   status: (elderId: string) => apiClient.get(`/elders/${elderId}/telemetry/status`),
+  detector: (elderId: string) => apiClient.get<DetectorStatus>(`/elders/${elderId}/detector`),
   baseline: (elderId: string) => apiClient.get<PersonalBaseline>(`/elders/${elderId}/baseline`),
 };
 

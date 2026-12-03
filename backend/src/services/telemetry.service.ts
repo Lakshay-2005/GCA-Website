@@ -168,6 +168,9 @@ export const TelemetryService = {
           sourceEntryId: telemetry.entryId ?? null,
           fallEventSeq: telemetry.fallEventSeq ?? null,
           simulated,
+          accelDynG: telemetry.accelDynG ?? null,
+          signalQuality: telemetry.signalQuality ?? null,
+          offWrist: telemetry.offWrist ?? null,
         },
       });
     } catch (err) {

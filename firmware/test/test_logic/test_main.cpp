@@ -4,6 +4,7 @@
 #include "FallDetector.h"
 #include "FallEvent.h"
 #include "Sim900Sms.h"
+#include "BandSignals.h"
 
 using namespace gca;
 
@@ -198,6 +199,44 @@ void test_sms_error_fails_fast() {
   TEST_ASSERT_EQUAL(Sim900Sms::FAILED, sms.state());
 }
 
+
+// ── Band signals for the personal-baseline model ─────────────────────────
+void test_band_motion_quality_and_offwrist() {
+  BandSignals b(60000);
+  uint32_t t = 1000;
+  b.tick(true, t);  // first tick only starts the clock
+  for (int i = 0; i < 20; ++i) {
+    t += 1000;
+    b.addMotion(i % 2 ? 1.1f : 0.9f);   // dynamic magnitude 0.1 g
+    b.tick(i < 15, t);                   // 15 valid, 5 invalid ticks
+  }
+  BandSnapshot s = b.take(t);
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 0.1f, s.accelDynG);
+  TEST_ASSERT_EQUAL_UINT8(75, s.qualityPct);
+  TEST_ASSERT_FALSE(s.offWrist);
+  // No pulse for a minute: off wrist. A single valid tick clears it.
+  for (int i = 0; i < 61; ++i) { t += 1000; b.tick(false, t); }
+  TEST_ASSERT_TRUE(b.take(t).offWrist);
+  t += 1000; b.tick(true, t);
+  TEST_ASSERT_FALSE(b.take(t).offWrist);
+}
+
+void test_band_not_offwrist_right_after_boot() {
+  BandSignals b(60000);
+  b.tick(false, 5000);
+  TEST_ASSERT_FALSE(b.take(30000).offWrist);
+}
+
+void test_band_field_packing_matches_backend_vector() {
+  // Shared with backend/tests/thingspeakMapper.test.ts: IMU ok, pox ok, quality 87, movement 0.1 g.
+  BandSnapshot s{0.1f, 87, false};
+  TEST_ASSERT_EQUAL_UINT32(103803u, packBandField(true, true, s));
+  BandSnapshot off{0.0f, 0, true};
+  TEST_ASSERT_EQUAL_UINT32(1u | 4u | 8u, packBandField(true, false, off));
+  BandSnapshot hi{9.0f, 100, false};  // movement saturates at code 255
+  TEST_ASSERT_EQUAL_UINT32((255u << 11) | (100u << 4) | 8u | 3u, packBandField(true, true, hi));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_resting_never_triggers);
@@ -213,5 +252,8 @@ int main(int, char**) {
   RUN_TEST(test_sms_success_requires_cmgs_then_ok);
   RUN_TEST(test_sms_times_out_without_modem);
   RUN_TEST(test_sms_error_fails_fast);
+  RUN_TEST(test_band_motion_quality_and_offwrist);
+  RUN_TEST(test_band_not_offwrist_right_after_boot);
+  RUN_TEST(test_band_field_packing_matches_backend_vector);
   return UNITY_END();
 }

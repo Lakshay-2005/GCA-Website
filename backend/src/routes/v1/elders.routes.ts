@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { ElderController } from "../../controllers/elder.controller";
 import { TelemetryController } from "../../controllers/telemetry.controller";
+import { DetectorController } from "../../controllers/detector.controller";
 import { BaselineController } from "../../controllers/baseline.controller";
 import { EmergencyController } from "../../controllers/alert.controller";
 import { MedicationController } from "../../controllers/medication.controller";
@@ -28,6 +29,7 @@ router.get("/:elderId/dashboard", validate({ params: elderIdParamSchema }), Elde
 router.get("/:elderId/vitals/latest", validate({ params: elderIdParamSchema }), TelemetryController.latest);
 router.get("/:elderId/vitals/history", validate({ params: elderIdParamSchema, query: historyQuerySchema }), TelemetryController.history);
 router.get("/:elderId/baseline", validate({ params: elderIdParamSchema }), BaselineController.get);
+router.get("/:elderId/detector", validate({ params: elderIdParamSchema }), DetectorController.get);
 router.get("/:elderId/telemetry/status", validate({ params: elderIdParamSchema }), TelemetryController.status);
 
 router.get("/:elderId/trusted-contacts", validate({ params: elderIdParamSchema }), ElderController.listTrustedContacts);

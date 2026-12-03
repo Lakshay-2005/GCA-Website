@@ -14,6 +14,8 @@ export const FIELD_MAP = {
   wifiRssi: "field4",
   fallEventSeq: "field5",
   fallbackSmsStatus: "field6",
+  /** Sensor health bits, plus movement, quality proxy and off-wrist from firmware >= 0.6.0 (see decodeBandField). */
+  bandSignals: "field7",
 } as const;
 
 /**
@@ -38,6 +40,31 @@ function inRange(value: number | null, range: { min: number; max: number }): boo
   return value !== null && value >= range.min && value <= range.max;
 }
 
+export interface BandSignals {
+  accelDynG: number | null;
+  signalQuality: number | null;
+  offWrist: boolean | null;
+}
+
+/**
+ * field7 from firmware >= 0.6.0 (layout in firmware/lib/gca_core/BandSignals.h):
+ *   bit0 IMU ok | bit1 pulse oximeter ok | bit2 off-wrist | bit3 always 1 (extended format)
+ *   bits 4-10 quality 0-100 | bits 11-18 movement code (0.002 g per step).
+ * Older firmware sends only bits 0-1 (bit3 clear): nothing is invented, all three come back null.
+ * Movement is null when the IMU was not working, so a dead IMU never looks like "perfectly still".
+ */
+export function decodeBandField(raw: string | null | undefined): BandSignals {
+  const none: BandSignals = { accelDynG: null, signalQuality: null, offWrist: null };
+  const n = toNumberOrNull(raw);
+  if (n === null || !Number.isInteger(n) || n < 0 || n >= 1 << 19 || (n & 8) === 0) return none;
+  const quality = (n >> 4) & 0x7f;
+  return {
+    accelDynG: n & 1 ? Math.round(((n >> 11) & 0xff) * 2) / 1000 : null,
+    signalQuality: quality <= 100 ? quality : null,
+    offWrist: (n & 4) !== 0,
+  };
+}
+
 /** Converts a raw ThingSpeak feed entry into normalized, validated GCA telemetry. */
 export function mapFeedEntryToTelemetry(entry: ThingSpeakFeedEntry): NormalizedTelemetry {
   const rejected: string[] = [];
@@ -55,6 +82,7 @@ export function mapFeedEntryToTelemetry(entry: ThingSpeakFeedEntry): NormalizedT
   const seqRaw = toNumberOrNull(entry[FIELD_MAP.fallEventSeq]);
   const fbRaw = toNumberOrNull(entry[FIELD_MAP.fallbackSmsStatus]);
 
+  const band = decodeBandField(entry[FIELD_MAP.bandSignals]);
   return {
     heartRate: pick("heartRate"),
     spo2: pick("spo2"),
@@ -65,6 +93,7 @@ export function mapFeedEntryToTelemetry(entry: ThingSpeakFeedEntry): NormalizedT
     fallEventSeq: seqRaw !== null && Number.isInteger(seqRaw) && seqRaw >= 0 ? seqRaw : null,
     fallbackSmsStatus: fbRaw !== null && Number.isInteger(fbRaw) ? fbRaw : null,
     rejectedFields: rejected,
+    ...band,
     simulated: false,
   };
 }

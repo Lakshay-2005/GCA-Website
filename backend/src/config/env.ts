@@ -47,6 +47,13 @@ const envSchema = z.object({
   // Complete days of wearable data needed before the personal baseline is shown (14 by default; lower only to demo).
   BASELINE_REQUIRED_DAYS: z.coerce.number().int().min(1).max(60).default(14),
 
+  // Personal-baseline detector (shadow mode). Unset ML_SERVICE_URL = feature off. The service is private:
+  // only this backend calls it, with the shared token.
+  ML_SERVICE_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  ML_SERVICE_TOKEN: z.string().trim().min(16).optional().or(z.literal("").transform(() => undefined)),
+  ML_JOB_INTERVAL_MS: z.coerce.number().int().min(60000).default(900000),
+  ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(90000),
+
   DEVICE_STALE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(60000),
   DEVICE_OFFLINE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(180000),
   // Shared key the wearable sends (X-Device-Key) to read its config from GET /device-config/:id. Unset = endpoint disabled.

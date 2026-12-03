@@ -262,30 +262,30 @@ model PasswordResetToken {
 // ─────────────────────────────────────────────────────────────────────────
 
 model Elder {
-  id             String        @id @default(uuid())
-  userId         String        @unique
-  user           User          @relation("UserElderProfile", fields: [userId], references: [id], onDelete: Cascade)
-  dateOfBirth    DateTime?
-  gender         String?
-  address        String?
-  medicalHistory String?
-  careNotes      String?
-  interfaceMode  InterfaceMode @default(SIMPLE)
+  id                        String        @id @default(uuid())
+  userId                    String        @unique
+  user                      User          @relation("UserElderProfile", fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth               DateTime?
+  gender                    String?
+  address                   String?
+  medicalHistory            String?
+  careNotes                 String?
+  interfaceMode             InterfaceMode @default(SIMPLE)
   /// IANA timezone used to interpret medication schedule times ("08:00").
-  timezone       String        @default("Asia/Kolkata")
+  timezone                  String        @default("Asia/Kolkata")
   /// Emergency settings editable by caregivers/admins (null = use the server default from env).
-  caregiverAckTimeoutSec   Int?
-  trustedContactTimeoutSec Int?
+  caregiverAckTimeoutSec    Int?
+  trustedContactTimeoutSec  Int?
   /// Custom SMS text for caregiver / trusted-contact messages. Placeholders: {elder} {event} {ref}.
-  caregiverSmsTemplate     String?
+  caregiverSmsTemplate      String?
   trustedContactSmsTemplate String?
   /// Wearable local GSM fallback (pulled by the device from GET /device-config).
-  deviceFallbackSmsNumber  String?
-  deviceFallbackSmsMessage String?
+  deviceFallbackSmsNumber   String?
+  deviceFallbackSmsMessage  String?
   /// Bumped on every change so the wearable only rewrites flash when something changed.
-  deviceConfigVersion      Int           @default(1)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  deviceConfigVersion       Int           @default(1)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
 
   sagePreference         SagePreference?
   sageSessions           SageSession[]
@@ -296,6 +296,8 @@ model Elder {
   trustedContacts        TrustedContactRelationship[]
   devices                Device[]
   telemetryReadings      TelemetryReading[]
+  mlAssessment           MlAssessment?
+  mlDetections           MlDetection[]
   alerts                 Alert[]
   medications            Medication[]
   consents               Consent[]
@@ -414,6 +416,12 @@ model TelemetryReading {
   sourceEntryId Int?
   fallEventSeq  Int?
   simulated     Boolean  @default(false)
+  /// Mean dynamic acceleration |(|a| - 1 g)| over the upload interval, in g (firmware >= 0.6.0; null for older firmware).
+  accelDynG     Float?
+  /// Share (0-100) of 1 Hz ticks with a valid heart rate and SpO2: a proxy, the pulse oximeter reports no quality score.
+  signalQuality Int?
+  /// No valid pulse for about a minute (the oximeter has no proximity sensor). Null for older firmware.
+  offWrist      Boolean?
 
   @@unique([deviceId, sourceEntryId])
   @@index([deviceId, recordedAt])
@@ -720,34 +728,35 @@ model Reminder {
   @@map("reminders")
 }
 
-
 /// Elder-only voice settings. Companion memories are opt-in and separate from care dashboards.
 model SagePreference {
-  elderId       String @id
-  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  elderId       String        @id
+  elder         Elder         @relation(fields: [elderId], references: [id], onDelete: Cascade)
   language      VoiceLanguage @default(EN)
-  mode          String @default("ON_DEMAND")
-  speechRate    Float @default(0.9)
-  checkInTimes  String[] @default([])
-  quietStart    String @default("22:00")
-  quietEnd      String @default("07:00")
-  memoryEnabled Boolean @default(false)
-  memories      String[] @default([])
-  updatedAt     DateTime @updatedAt
+  mode          String        @default("ON_DEMAND")
+  speechRate    Float         @default(0.9)
+  checkInTimes  String[]      @default([])
+  quietStart    String        @default("22:00")
+  quietEnd      String        @default("07:00")
+  memoryEnabled Boolean       @default(false)
+  memories      String[]      @default([])
+  updatedAt     DateTime      @updatedAt
+
   @@map("sage_preferences")
 }
 
 /// Short-lived conversation; deletion cascades its turns. Never stores audio.
 model SageSession {
-  id            String @id @default(uuid())
+  id            String     @id @default(uuid())
   elderId       String
-  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  history       Json @default("[]")
+  elder         Elder      @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  history       Json       @default("[]")
   pendingAction Json?
   busyUntil     DateTime?
   expiresAt     DateTime
-  createdAt     DateTime @default(now())
+  createdAt     DateTime   @default(now())
   turns         SageTurn[]
+
   @@index([elderId, expiresAt])
   @@index([expiresAt])
   @@map("sage_sessions")
@@ -755,30 +764,32 @@ model SageSession {
 
 /// Request IDs prevent accidental resubmission. Minimal responses expire with the session.
 model SageTurn {
-  id            String @id @default(uuid())
+  id            String      @id @default(uuid())
   sessionId     String
   session       SageSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   requestId     String
-  status        String @default("PROCESSING")
+  status        String      @default("PROCESSING")
   result        Json?
-  audioRequests Int @default(0)
-  createdAt     DateTime @default(now())
+  audioRequests Int         @default(0)
+  createdAt     DateTime    @default(now())
+
   @@unique([sessionId, requestId])
   @@map("sage_turns")
 }
 
 /// Recurring personal reminders. Prescription schedules remain in Medication.
 model SageRoutine {
-  id          String @id @default(uuid())
-  elderId     String
-  elder       Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  text        String
-  time        String
-  daysOfWeek  Int[] @default([])
-  timezone    String
-  nextDueAt   DateTime
-  enabled     Boolean @default(true)
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  elderId    String
+  elder      Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  text       String
+  time       String
+  daysOfWeek Int[]    @default([])
+  timezone   String
+  nextDueAt  DateTime
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
   @@index([enabled, nextDueAt])
   @@index([elderId])
   @@map("sage_routines")
@@ -788,10 +799,51 @@ model SageRoutine {
 model SageUsage {
   id            String @id
   elderId       String
-  elder         Elder @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  elder         Elder  @relation(fields: [elderId], references: [id], onDelete: Cascade)
   day           String
-  turnCount     Int @default(0)
-  sttSeconds    Int @default(0)
-  ttsCharacters Int @default(0)
+  turnCount     Int    @default(0)
+  sttSeconds    Int    @default(0)
+  ttsCharacters Int    @default(0)
+
   @@map("sage_usage")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Personal-baseline detector (shadow mode: findings are stored, never sent to anyone)
+// ─────────────────────────────────────────────────────────────────────────
+
+/// Latest run of the detector for an elder.
+model MlAssessment {
+  elderId    String   @id
+  elder      Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  /// collecting | ready | error
+  state      String
+  computedAt DateTime
+  daysOfData Int?
+  /// The service response, as returned.
+  result     Json?
+  error      String?
+
+  @@map("ml_assessments")
+}
+
+/// Append-only shadow log: what the detector would have flagged. For the pilot review; no alert is raised.
+model MlDetection {
+  id        String   @id @default(uuid())
+  elderId   String
+  elder     Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
+  /// personal | safety | sensor
+  kind      String
+  /// hr | spo2 | band
+  channel   String
+  /// flag | urgent | caution | notice
+  tier      String
+  rule      String
+  firedAt   DateTime
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@unique([elderId, kind, channel, rule, firedAt])
+  @@index([elderId, firedAt])
+  @@map("ml_detections")
 }

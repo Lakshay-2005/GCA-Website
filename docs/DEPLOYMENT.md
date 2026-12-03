@@ -29,6 +29,14 @@ The backend needs a **long-running Node process**: Socket.IO plus the 5–20 s b
 - Health check path: `/api/v1/health/ready`.
 - Run one instance until a shared Socket.IO adapter and a shared rate-limit store are added (see [ARCHITECTURE.md](ARCHITECTURE.md#scaling-path-not-yet-load-tested-beyond-one-local-instance)).
 
+## Detector service (optional, shadow mode)
+A small private Python service that runs the personal-baseline model ([ML_BASELINE.md](ML_BASELINE.md)). The backend works without it.
+- Source: `ml/` (Dockerfile at `ml/Dockerfile`, build context `ml/`). CI builds the image and checks `/healthz`.
+- **Render:** New → Web Service → Docker. Root directory `ml`, Dockerfile path `./Dockerfile`. Environment: `ML_SERVICE_TOKEN` (16+ characters). It needs about 350 MB at peak (measured on a 42-day assessment, ~4 s), so a 512 MB instance is tight: watch memory after the first runs. First request after sleep takes ~15 s; the backend timeout allows for it. Health check path `/healthz`.
+- **Google Cloud Run** also fits (scales to zero): `gcloud run deploy gca-detector --source ml --memory 1Gi --set-env-vars ML_SERVICE_TOKEN=...`.
+- On the **backend**, set `ML_SERVICE_URL=https://<detector-host>` and the same `ML_SERVICE_TOKEN`. The detector job starts on the next deploy. The service refuses every request without the token, but it is not designed to be public.
+- Nothing is sent to anyone: findings are stored (`ml_detections`) and shown to caregivers on the Monitoring page.
+
 ## Migrations
 Run them as a **release step, once per deploy, from one place**, not from every app instance:
 ```bash
@@ -49,4 +57,5 @@ On Render, a "Pre-Deploy Command" running in the backend directory works. See [D
 - [ ] Demo seed **not** run
 - [ ] `TELEMETRY_MODE=thingspeak` with real channels assigned ([THINGSPEAK_SETUP.md](THINGSPEAK_SETUP.md))
 - [ ] SMS provider configured with DLT templates, or deliberately `none` (shown as NOT CONFIGURED); webhook secret set
+- [ ] (optional) Detector service healthy and `ML_SERVICE_URL`/`ML_SERVICE_TOKEN` set; wearable flashed with firmware ≥ 0.6.0
 - [ ] Admin → System health shows the database OK, telemetry OK and the expected SMS state
