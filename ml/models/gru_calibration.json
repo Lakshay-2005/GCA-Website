@@ -1,0 +1,157 @@
+{
+ "model": "gru-frozen-2026-12-03",
+ "fitOn": "20 validation people (main cohort)",
+ "channels": {
+  "hr": {
+   "method": "platt",
+   "a": 0.8262978196144104,
+   "b": -0.7240872979164124,
+   "thresholdMapsTo": 0.7125,
+   "probe": [
+    0.01,
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.85,
+    0.878103,
+    0.9,
+    0.95,
+    0.975535,
+    0.99,
+    0.999
+   ],
+   "expected": [
+    0.010761,
+    0.073125,
+    0.194003,
+    0.326494,
+    0.494009,
+    0.670227,
+    0.71249,
+    0.748659,
+    0.846693,
+    0.910637,
+    0.955759,
+    0.993193
+   ]
+  },
+  "spo2": {
+   "method": "platt",
+   "a": 0.6439189910888672,
+   "b": -2.3839876651763916,
+   "thresholdMapsTo": 0.4973,
+   "probe": [
+    0.01,
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.85,
+    0.878103,
+    0.9,
+    0.95,
+    0.975535,
+    0.99,
+    0.999
+   ],
+   "expected": [
+    0.004759,
+    0.021906,
+    0.050711,
+    0.084402,
+    0.137241,
+    0.219764,
+    0.247403,
+    0.275049,
+    0.380363,
+    0.497333,
+    0.639892,
+    0.887295
+   ]
+  }
+ },
+ "report": {
+  "hr": {
+   "validation_raw": {
+    "ece": 0.0174,
+    "brier": 0.03678,
+    "logloss": 0.14558,
+    "n": 47539,
+    "positives": 5324
+   },
+   "validation_cv": {
+    "platt": {
+     "ece": 0.0061,
+     "brier": 0.03927,
+     "logloss": 0.17159,
+     "n": 47539,
+     "positives": 5324
+    },
+    "isotonic": {
+     "ece": 0.01,
+     "brier": 0.0404,
+     "logloss": 0.18871,
+     "n": 47539,
+     "positives": 5324
+    }
+   },
+   "chosen": "platt",
+   "fresh_raw": {
+    "ece": 0.0191,
+    "brier": 0.03311,
+    "logloss": 0.15077,
+    "n": 100563,
+    "positives": 8037
+   },
+   "fresh_calibrated": {
+    "ece": 0.0099,
+    "brier": 0.03126,
+    "logloss": 0.14295,
+    "n": 100563,
+    "positives": 8037
+   }
+  },
+  "spo2": {
+   "validation_raw": {
+    "ece": 0.0784,
+    "brier": 0.06068,
+    "logloss": 0.1861,
+    "n": 47539,
+    "positives": 2801
+   },
+   "validation_cv": {
+    "platt": {
+     "ece": 0.0138,
+     "brier": 0.02545,
+     "logloss": 0.09525,
+     "n": 47539,
+     "positives": 2801
+    },
+    "isotonic": {
+     "ece": 0.0174,
+     "brier": 0.02699,
+     "logloss": 0.10888,
+     "n": 47539,
+     "positives": 2801
+    }
+   },
+   "chosen": "platt",
+   "fresh_raw": {
+    "ece": 0.0796,
+    "brier": 0.03688,
+    "logloss": 0.1325,
+    "n": 100563,
+    "positives": 3495
+   },
+   "fresh_calibrated": {
+    "ece": 0.0143,
+    "brier": 0.0077,
+    "logloss": 0.04247,
+    "n": 100563,
+    "positives": 3495
+   }
+  }
+ },
+ "sha256": "cb60c76f6b857eea7772ed474f296f156b4e70e02a1000ae9d42bb093bfa8e10"
+}

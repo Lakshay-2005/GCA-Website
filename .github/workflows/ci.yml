@@ -132,6 +132,9 @@ jobs:
       - name: Detector service tests (weights reproduce, auth, calibration gate, event detection, time zones)
         working-directory: ml
         run: python -m pytest service/tests -q
+      - name: Pipeline regression tests (feedback cannot silence a channel, Scale-2 review-today tier)
+        working-directory: ml
+        run: python -m pytest ml_pipeline/tests -q
       - name: Peak memory, 42- and 56-day assessments (host)
         working-directory: ml
         run: pip install psutil && python tools/memprobe.py --days 42 --days 56

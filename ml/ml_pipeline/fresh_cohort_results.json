@@ -1,0 +1,158 @@
+{
+ "cohort": "fresh",
+ "seed": 3141,
+ "people": 40,
+ "personDays": 1117.0,
+ "frozen": {
+  "thr": {
+   "hr": 0.878103,
+   "spo2": 0.975535
+  },
+  "persist": 1,
+  "model": "gru",
+  "safety": {
+   "q_min": 80.0,
+   "confirm_min": 15,
+   "scale2_policy": true
+  }
+ },
+ "configs": {
+  "before": {
+   "events": 49,
+   "detected": 46,
+   "recall": 0.9387755102040817,
+   "falseAlerts": 143,
+   "faPerPersonDay": 0.12802148612354522,
+   "precision": 0.428,
+   "medianDelayH": 1.5416666666666665,
+   "recall_ci": [
+    0.8446264367816092,
+    1.0
+   ],
+   "fa_pd_ci": [
+    0.07203770197486535,
+    0.2011750270596089
+   ]
+  },
+  "after": {
+   "events": 49,
+   "detected": 46,
+   "recall": 0.9387755102040817,
+   "falseAlerts": 153,
+   "faPerPersonDay": 0.1369740376007162,
+   "precision": 0.4115384615384615,
+   "medianDelayH": 1.5416666666666665,
+   "recall_ci": [
+    0.8446264367816092,
+    1.0
+   ],
+   "fa_pd_ci": [
+    0.08279923538086689,
+    0.21323984444941807
+   ]
+  },
+  "production": {
+   "events": 49,
+   "detected": 46,
+   "recall": 0.9387755102040817,
+   "falseAlerts": 152,
+   "faPerPersonDay": 0.1360787824529991,
+   "precision": 0.41312741312741313,
+   "medianDelayH": 1.5416666666666665,
+   "recall_ci": [
+    0.8446264367816092,
+    1.0
+   ],
+   "fa_pd_ci": [
+    0.08200864636457297,
+    0.21234584825425246
+   ]
+  },
+  "production_urgent_only": {
+   "events": 49,
+   "detected": 46,
+   "recall": 0.9387755102040817,
+   "falseAlerts": 145,
+   "faPerPersonDay": 0.12981199641897942,
+   "precision": 0.4246031746031746,
+   "medianDelayH": 1.5416666666666665,
+   "recall_ci": [
+    0.8446264367816092,
+    1.0
+   ],
+   "fa_pd_ci": [
+    0.07250645197486535,
+    0.20385846975316535
+   ]
+  }
+ },
+ "reviewToday": {
+  "notifications": 7,
+  "perPersonDay": 0.006266786034019696,
+  "true": 0
+ },
+ "feedback": {
+  "before": {
+   "maxThreshold": {
+    "hr": 0.878103,
+    "spo2": 0.975535
+   }
+  },
+  "after": {
+   "maxThreshold": {
+    "hr": 0.9108929943806788,
+    "spo2": 0.975535
+   }
+  },
+  "production": {
+   "maxThreshold": {
+    "hr": 0.878103,
+    "spo2": 0.975535
+   }
+  }
+ },
+ "safety": {
+  "v1": {
+   "false_per_pd": 1.1125,
+   "severe_caught": 17,
+   "n_severe": 20,
+   "median_delay_min": 36.0
+  },
+  "v2": {
+   "false_per_pd": 0.40714285714285714,
+   "severe_caught": 12,
+   "n_severe": 20,
+   "median_delay_min": 29.5
+  },
+  "v3": {
+   "false_per_pd": 0.14226190476190476,
+   "severe_caught": 11,
+   "n_severe": 20,
+   "median_delay_min": 29.0
+  },
+  "reviews": 15,
+  "reviews_changed": 7
+ },
+ "p088Type": [
+  {
+   "event": "F018-E0",
+   "type": "hypoxemia_sustained",
+   "trueMin5": 88.2,
+   "scale2Urgent": false,
+   "before": true,
+   "after": true,
+   "production": true,
+   "reviewToday": false
+  },
+  {
+   "event": "F018-E1",
+   "type": "gradual_spo2_decline",
+   "trueMin5": 84.8,
+   "scale2Urgent": false,
+   "before": true,
+   "after": true,
+   "production": true,
+   "reviewToday": false
+  }
+ ]
+}

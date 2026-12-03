@@ -248,23 +248,62 @@ function CohortCard({ title, note, c }: { title: string; note: string; c: Cohort
   );
 }
 
+type Fresh = {
+  seed: number;
+  people: number;
+  personDays: number;
+  note: string;
+  rows: { label: string; detected: string; recall: number; recallCi: number[]; faPerPersonDay: number; faCi: number[]; precision: number | null }[];
+  reviewToday: { notifications: number; perPersonDay: number; true: number };
+  safetySevere: Record<string, string>;
+  p088Type: { event: string; trueMin5: number; before: boolean; after: boolean; reviewToday: boolean }[];
+};
+
 function FreshCohort() {
-  const f = (card as unknown as { fresh: { seed: number; people: number; note: string; rows: { label: string; detected: string; recall: number; faPerPersonDay: number; precision: number | null }[] } }).fresh;
+  const f = (card as unknown as { fresh: Fresh }).fresh;
   return (
     <Card>
-      <CardHeader title="Fresh cohort, frozen thresholds" subtitle={`${f.people} new simulated people (seed ${f.seed}), no retuning. ${f.note}`} icon={FlaskConical} />
-      <table className="w-full text-secondary">
-        <tbody className="divide-y divide-neutral-200/70">
-          {f.rows.map((r) => (
-            <tr key={r.label}>
-              <td className="py-2 text-neutral-700">{r.label}</td>
-              <td className="py-2 text-right tabular-nums">{r.detected}</td>
-              <td className="py-2 text-right tabular-nums">{num(r.faPerPersonDay)} false/pd</td>
-              <td className="py-2 text-right tabular-nums">{pct(r.precision)}</td>
+      <CardHeader title="Fresh cohort, frozen thresholds" subtitle={`${f.people} new simulated people (seed ${f.seed}, ${f.personDays} person-days), no retuning. ${f.note}`} icon={FlaskConical} />
+      <div className="-mx-2 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-secondary">
+          <thead>
+            <tr className="text-left text-caption uppercase tracking-wide text-neutral-500">
+              <th className="px-2 py-1.5 font-semibold">Configuration</th>
+              <th className="px-2 py-1.5 text-right font-semibold">Caught (95% CI)</th>
+              <th className="px-2 py-1.5 text-right font-semibold">False / person-day (95% CI)</th>
+              <th className="px-2 py-1.5 text-right font-semibold">Precision</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-neutral-200/70">
+            {f.rows.map((r) => (
+              <tr key={r.label}>
+                <td className="px-2 py-2 text-neutral-700">{r.label}</td>
+                <td className="px-2 py-2 text-right tabular-nums">
+                  {r.detected} <span className="text-neutral-500">({pct(r.recallCi[0])}–{pct(r.recallCi[1])})</span>
+                </td>
+                <td className="px-2 py-2 text-right tabular-nums">
+                  {num(r.faPerPersonDay)} <span className="text-neutral-500">({num(r.faCi[0], 2)}–{num(r.faCi[1], 2)})</span>
+                </td>
+                <td className="px-2 py-2 text-right tabular-nums">{pct(r.precision)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="mt-4 grid gap-2 text-secondary text-neutral-700 md:grid-cols-3">
+        <li className="rounded-xl bg-neutral-50/80 px-3.5 py-2.5 dark:bg-neutral-900/40">
+          <span className="font-semibold">Review-today tier:</span> {f.reviewToday.notifications} notifications ({num(f.reviewToday.perPersonDay)} per person-day), {f.reviewToday.true} during a real event.
+        </li>
+        <li className="rounded-xl bg-neutral-50/80 px-3.5 py-2.5 dark:bg-neutral-900/40">
+          <span className="font-semibold">Truly severe drops caught by the safety rules:</span> raw {f.safetySevere.v1}, confirmed {f.safetySevere.v2}, after clinician review {f.safetySevere.v3}.
+        </li>
+        <li className="rounded-xl bg-neutral-50/80 px-3.5 py-2.5 dark:bg-neutral-900/40">
+          <span className="font-semibold">P088-type events</span> (Scale 2, true low above 83%):{" "}
+          {f.p088Type.length === 0
+            ? "none in this cohort."
+            : f.p088Type.map((e) => `${e.event} (min ${e.trueMin5}%): ${e.after ? "caught" : "missed"}${e.reviewToday ? ", review-today fired" : ", review-today did not fire"}`).join("; ")}
+        </li>
+      </ul>
     </Card>
   );
 }

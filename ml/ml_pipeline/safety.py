@@ -152,7 +152,8 @@ def apply_review(confirmed: pd.DataFrame, decisions: pd.DataFrame) -> pd.DataFra
 
 
 def safety_alerts_v2(m: pd.DataFrame, person_id: str, spo2_scale: int, confirm_min: int = 10,
-                     q_min: float = 75.0, need: float = 0.7, refractory_min: int = 60) -> pd.DataFrame:
+                     q_min: float = 75.0, need: float = 0.7, refractory_min: int = 60,
+                     rule_filter=lambda r: r.tier == "urgent") -> pd.DataFrame:
     """Streaming confirmation (replaces confirm_alerts for evaluation). An urgent rule fires at
     minute t only if (a) the original NEWS2 rule tripped within the last confirm_min+5 minutes and
     (b) the last confirm_min minutes of high-quality (q >= q_min), not-active readings still meet
@@ -161,7 +162,7 @@ def safety_alerts_v2(m: pd.DataFrame, person_id: str, spo2_scale: int, confirm_m
     t = m.set_index("ts").sort_index()
     out = []
     for r in RULES:
-        if r.tier != "urgent" or (r.scale is not None and r.scale != spo2_scale):
+        if not rule_filter(r) or (r.scale is not None and r.scale != spo2_scale):
             continue
         x = t[r.channel]
         if r.not_active:
@@ -180,9 +181,9 @@ def safety_alerts_v2(m: pd.DataFrame, person_id: str, spo2_scale: int, confirm_m
         prev = None
         for j in idx:
             if prev is None or (ts[j] - ts[prev]) > np.timedelta64(refractory_min, "m"):
-                out.append({"person_id": person_id, "rule": r.name, "tier": "urgent", "channel": r.channel,
+                out.append({"person_id": person_id, "rule": r.name, "tier": r.tier, "channel": r.channel,
                             "fired_at": ts[j], "available_at": max(t.received_at.iloc[j], ts[j]),
-                            "confirm_value": float(med_hq.iloc[j]), "confirmed": True, "family": FAMILY[r.name]})
+                            "confirm_value": float(med_hq.iloc[j]), "confirmed": True, "family": FAMILY.get(r.name, r.name)})
             prev = j
     cols = ["person_id", "rule", "tier", "channel", "fired_at", "available_at", "confirm_value", "confirmed", "family"]
     return pd.DataFrame(out, columns=cols)
@@ -218,3 +219,26 @@ def safety_alerts_reviewed(m: pd.DataFrame, person_id: str, spo2_scale: int, dec
     finally:
         RULES = orig
     return base.sort_values("fired_at").reset_index(drop=True)
+
+
+# ----------------------------------------------------------------------------- review-today tier (2026-12-04)
+REVIEW_TODAY_RULE = "spo2_caution_scale2"
+
+
+def review_today_alerts(m: pd.DataFrame, person_id: str, spo2_scale: int, since: pd.Timestamp | None = None,
+                        q_min: float = 80.0, confirm_min: int = 15, refractory_min: int = 360) -> pd.DataFrame:
+    """'Review today' notifications for people a clinician has put on NEWS2 Scale 2 (chronic lung
+    disease). Scale 2 is urgent only at <= 83 %, so a sustained drop into the 84-85 % band (NEWS2
+    Scale-2 score 2) would otherwise produce nothing (the P088 miss on the test set). Same streaming
+    quality confirmation as the urgent rules; one notification per 6 h at most. Not urgent, never
+    escalates, and it does nothing for Scale-1 people. A drop that stays at 86-87 % (score 1) is
+    still not caught: that gap is documented, not fixed."""
+    cols = ["person_id", "rule", "tier", "channel", "fired_at", "available_at", "confirm_value", "confirmed", "family"]
+    if spo2_scale != 2:
+        return pd.DataFrame(columns=cols)
+    mm = m if since is None else m[m.ts >= since]
+    if not len(mm):
+        return pd.DataFrame(columns=cols)
+    a = safety_alerts_v2(mm, person_id, 2, confirm_min=confirm_min, q_min=q_min, refractory_min=refractory_min,
+                         rule_filter=lambda r: r.name == REVIEW_TODAY_RULE)
+    return a.assign(tier="review_today")

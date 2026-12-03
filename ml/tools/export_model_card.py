@@ -56,7 +56,19 @@ def main():
     }
     fresh = P / "fresh_cohort_results.json"
     if fresh.exists():
-        card["fresh"] = json.loads(fresh.read_text())
+        f = json.loads(fresh.read_text())
+        lab = {"before": "Before (as frozen at Gate C)", "after": "After: logit feedback + review-today tier",
+               "production": "Production config (no feedback learning)"}
+        card["fresh"] = {
+            "seed": f["seed"], "people": f["people"], "personDays": f["personDays"],
+            "note": "Override recorded in PIPELINE.md; the final test set was not re-run.",
+            "rows": [{"label": lab[k], "detected": f"{c['detected']}/{c['events']}", "recall": r(c["recall"]),
+                      "recallCi": [r(x) for x in c["recall_ci"]], "faPerPersonDay": r(c["faPerPersonDay"]),
+                      "faCi": [r(x) for x in c["fa_pd_ci"]], "precision": r(c["precision"])} for k, c in f["configs"].items() if k in lab],
+            "reviewToday": f["reviewToday"],
+            "safetySevere": {k: f"{v['severe_caught']}/{v['n_severe']}" for k, v in f["safety"].items() if k.startswith("v")},
+            "p088Type": f["p088Type"],
+        }
     for f, title in FIGS.items():
         shutil.copy(P / "figures" / f, FE / "public" / "ml" / f)
         card["figures"].append({"src": f"/ml/{f}", "title": title})

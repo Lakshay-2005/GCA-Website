@@ -251,6 +251,99 @@
   {
    "src": "/ml/12_by_event_type.png",
    "title": "Detection by event type (validation)"
+  },
+  {
+   "src": "/ml/15_fresh_cohort.png",
+   "title": "Fresh cohort"
+  },
+  {
+   "src": "/ml/15_gru_recalibration.png",
+   "title": "Gru recalibration"
   }
- ]
+ ],
+ "fresh": {
+  "seed": 3141,
+  "people": 40,
+  "personDays": 1117.0,
+  "note": "Override recorded in PIPELINE.md; the final test set was not re-run.",
+  "rows": [
+   {
+    "label": "Before (as frozen at Gate C)",
+    "detected": "46/49",
+    "recall": 0.939,
+    "recallCi": [
+     0.845,
+     1.0
+    ],
+    "faPerPersonDay": 0.128,
+    "faCi": [
+     0.072,
+     0.201
+    ],
+    "precision": 0.428
+   },
+   {
+    "label": "After: logit feedback + review-today tier",
+    "detected": "46/49",
+    "recall": 0.939,
+    "recallCi": [
+     0.845,
+     1.0
+    ],
+    "faPerPersonDay": 0.137,
+    "faCi": [
+     0.083,
+     0.213
+    ],
+    "precision": 0.412
+   },
+   {
+    "label": "Production config (no feedback learning)",
+    "detected": "46/49",
+    "recall": 0.939,
+    "recallCi": [
+     0.845,
+     1.0
+    ],
+    "faPerPersonDay": 0.136,
+    "faCi": [
+     0.082,
+     0.212
+    ],
+    "precision": 0.413
+   }
+  ],
+  "reviewToday": {
+   "notifications": 7,
+   "perPersonDay": 0.006266786034019696,
+   "true": 0
+  },
+  "safetySevere": {
+   "v1": "17/20",
+   "v2": "12/20",
+   "v3": "11/20"
+  },
+  "p088Type": [
+   {
+    "event": "F018-E0",
+    "type": "hypoxemia_sustained",
+    "trueMin5": 88.2,
+    "scale2Urgent": false,
+    "before": true,
+    "after": true,
+    "production": true,
+    "reviewToday": false
+   },
+   {
+    "event": "F018-E1",
+    "type": "gradual_spo2_decline",
+    "trueMin5": 84.8,
+    "scale2Urgent": false,
+    "before": true,
+    "after": true,
+    "production": true,
+    "reviewToday": false
+   }
+  ]
+ }
 }
