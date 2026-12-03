@@ -134,7 +134,7 @@ export default function LoginPage() {
           <div className="mb-8">
             <Logo className="mb-8 lg:hidden" />
             <h1 className="text-[40px] font-semibold leading-tight text-neutral-900">Welcome back</h1>
-            <p className="mt-1.5 text-[17px] text-neutral-500">Sign in to Sahaay to see how everyone is doing.</p>
+            <p className="mt-1.5 text-[17px] text-neutral-500">Sign in to Geriatric Care Assistant to see how everyone is doing.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">

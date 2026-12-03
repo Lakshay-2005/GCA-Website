@@ -1,7 +1,7 @@
 {
-  "name": "Sahaay · Geriatric Care Assistant",
-  "short_name": "Sahaay",
-  "description": "Sahaay helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
+  "name": "Geriatric Care Assistant",
+  "short_name": "GCA",
+  "description": "GCA helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
   "start_url": "/login",
   "display": "standalone",
   "background_color": "#FBF6EF",

@@ -24,11 +24,11 @@ const nunitoSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Sahaay · Geriatric Care Assistant",
-  description: "Sahaay helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
+  title: "GCA · Geriatric Care Assistant",
+  description: "GCA helps older parents live independently at home, with a gentle wristband, a voice companion and a trusted circle of people nearby.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/icon.svg" },
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "Sahaay" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "GCA" },
 };
 
 export const viewport: Viewport = {

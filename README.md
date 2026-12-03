@@ -1,12 +1,12 @@
-<p align="center"><img src="frontend/public/icons/icon.svg" alt="Sahaay mark" width="72"></p>
+<p align="center"><img src="frontend/public/icons/icon.svg" alt="GCA mark" width="72"></p>
 
-<h1 align="center">Sahaay · Geriatric Care Assistant (GCA)</h1>
+<h1 align="center">GCA · Geriatric Care Assistant</h1>
 
 <p align="center"><em>A warm watercolour afternoon with someone who cares.</em><br>Helping older parents live independently at home, with a gentle wristband, a voice companion that speaks their language, and a trusted circle of people nearby.</p>
 
-<p align="center"><img src="docs/screenshots/login-laptop.png" alt="Sahaay sign-in screen" width="820"></p>
+<p align="center"><img src="docs/screenshots/login-laptop.png" alt="GCA sign-in screen" width="820"></p>
 
-Sahaay (the product name of GCA) is a care-support platform. A wearable (ESP8266 with an accelerometer, a pulse oximeter and a GSM module) reports possible falls and vitals. A web app then alerts the elder's caregiver and, if nobody responds within 60 seconds, the elder's trusted contacts. Elders, caregivers, trusted contacts and administrators each have their own interface and their own data permissions.
+GCA is a care-support platform. A wearable (ESP8266 with an accelerometer, a pulse oximeter and a GSM module) reports possible falls and vitals. A web app then alerts the elder's caregiver and, if nobody responds within 60 seconds, the elder's trusted contacts. Elders, caregivers, trusted contacts and administrators each have their own interface and their own data permissions.
 
 > **GCA is a capstone project, not a medical device.** It does not diagnose. Its fall detection is a prototype threshold rule. Its alerts and notifications do not guarantee anyone's safety, and it does **not** contact emergency services.
 
@@ -16,7 +16,7 @@ Sahaay (the product name of GCA) is a care-support platform. A wearable (ESP8266
 
 ## Screens
 
-Every role has a laptop workspace and a phone layout that behaves like an app (top bar, floating tab bar). The look follows the **Sahaay brand kit**: cream paper, blush rose, soft sage, teal for care and a touch of peach, with red kept for real emergencies only. Headlines and big numbers are set in **Fraunces**, everything else in **Nunito Sans**. Hand-drawn gouache objects (chai, a pill organiser, the wristband, caring hands) appear in empty states, page headers and the sign-in screen, framed in the signature leaf shape. Light, Dark and Auto themes are available to everyone; dark mode is a warm night paper, not a cold grey.
+Every role has a laptop workspace and a phone layout that behaves like an app (top bar, floating tab bar). The look follows the **GCA brand kit**: cream paper, blush rose, soft sage, teal for care and a touch of peach, with red kept for real emergencies only. Headlines and big numbers are set in **Fraunces**, everything else in **Nunito Sans**. Hand-drawn gouache objects (chai, a pill organiser, the wristband, caring hands) appear in empty states, page headers and the sign-in screen, framed in the signature leaf shape. Light, Dark and Auto themes are available to everyone; dark mode is a warm night paper, not a cold grey.
 
 The screenshots below are from the live demo household. Its wearable data is **simulated**, and at the time of capture it had several open test fall alerts, so the emergency states are visible.
 
@@ -34,11 +34,11 @@ The screenshots below are from the live demo household. Its wearable data is **s
 | <img src="docs/screenshots/elder-medications-laptop.png" alt="Elder medicine on a laptop" width="640"> | <img src="docs/screenshots/elder-medications-mobile.png" alt="Elder medicine on a phone" width="220"> |
 | <img src="docs/screenshots/elder-emergency-laptop.png" alt="Elder help page on a laptop" width="640"> | <img src="docs/screenshots/elder-emergency-mobile.png" alt="Elder help page on a phone" width="220"> |
 
-### Elder: Sage, the voice companion
+### Elder: Voice Assistant
 
 | Laptop | Phone |
 |---|---|
-| <img src="docs/screenshots/elder-voice-laptop.png" alt="Sage voice companion on a laptop" width="640"> | <img src="docs/screenshots/elder-voice-mobile.png" alt="Sage voice companion on a phone" width="220"> |
+| <img src="docs/screenshots/elder-voice-laptop.png" alt="Voice assistant on a laptop" width="640"> | <img src="docs/screenshots/elder-voice-mobile.png" alt="Voice assistant on a phone" width="220"> |
 
 ### Caregiver: Now (triage) and Alerts
 
@@ -292,7 +292,7 @@ Realtime (Socket.IO): `alert.created/updated/acknowledged/escalated/resolved`, `
 
 | Part | Technology |
 |---|---|
-| `frontend/` | Next.js 14 (App Router), TypeScript, Tailwind CSS, `motion` (animation), `sonner` (toasts), Socket.IO client, PWA; self-hosted Fraunces and Nunito Sans (Sahaay brand kit) |
+| `frontend/` | Next.js 14 (App Router), TypeScript, Tailwind CSS, `motion` (animation), `sonner` (toasts), Socket.IO client, PWA; self-hosted Fraunces and Nunito Sans (GCA brand kit) |
 | `backend/` | Node.js 22, Express, TypeScript, Prisma, PostgreSQL, Socket.IO, zod, pino |
 | `firmware/` | PlatformIO, Arduino framework, ESP8266 (LoLin NodeMCU V3), MPU6500, MAX30100, SIM900A |
 | Telemetry | ThingSpeak (device writes; backend polls) |

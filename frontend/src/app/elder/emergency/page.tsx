@@ -127,7 +127,7 @@ function ElderEmergencyContent({ elderId }: { elderId: string }) {
               ))}
             </div>
           )}
-          <p className="mt-5 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">Sahaay does not call an ambulance or emergency services.</p>
+          <p className="mt-5 rounded-2xl bg-neutral-100 px-4 py-3 text-[15px] text-neutral-600">GCA does not call an ambulance or emergency services.</p>
         </section>
         <p className="flex items-start gap-3 px-2 text-[16px] text-neutral-500">
           <Watch className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
