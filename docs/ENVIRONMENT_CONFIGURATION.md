@@ -26,6 +26,7 @@ Configuration is validated at startup in `backend/src/config/env.ts`. In `NODE_E
 | `THINGSPEAK_POLL_INTERVAL_MS` | 20000 | | minimum 5000 |
 | `THINGSPEAK_FETCH_RESULTS` | 100 | | entries per poll (1–8000) |
 | `THINGSPEAK_TIMEOUT_MS` | 10000 | | |
+| `BASELINE_REQUIRED_DAYS` | 14 | | complete days of real (non-simulated) readings before the personal usual range is shown; 1–60 |
 | `DEVICE_STALE_THRESHOLD_MS` / `DEVICE_OFFLINE_THRESHOLD_MS` | 60000 / 180000 | | |
 | `CAREGIVER_ACK_TIMEOUT_MS` | **60000** | | Caregiver acknowledgement window |
 | `TRUSTED_CONTACT_ESCALATION_TIMEOUT_MS` | 300000 | | Window before the "emergency services due" marker |

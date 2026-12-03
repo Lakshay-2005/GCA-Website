@@ -24,6 +24,7 @@
 |---|---|
 | `frontend/` | Next.js app: `src/app/<role>/…` pages, `src/components`, `src/lib/api` (typed REST client), `src/lib/realtime` |
 | `backend/` | `src/routes/v1` → `controllers` → `services`; `src/domain/alertStateMachine.ts`; `src/jobs`; `src/realtime/socket.ts`; `src/integrations/{thingspeak,sms,voice}`; `prisma/` schema, migrations, demo seed |
+| `ml/` | Personal-baseline research pipeline (synthetic-data generator, notebooks, trained GRU, safety rules, results). Not deployed as a service; see [ML_BASELINE.md](ML_BASELINE.md) |
 | `firmware/` | PlatformIO ESP8266 project, with pure logic in `lib/gca_core` |
 | `docs/` | This documentation. `docs/archive/` holds the original design specifications; `docs/reference/` holds the redacted hardware document. |
 | `loadtest/` | k6 script for staging load tests |

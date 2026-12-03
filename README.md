@@ -301,6 +301,7 @@ Website-GCA/
 │   ├── src/                   routes, controllers, services, domain (alert state machine), jobs, integrations
 │   ├── prisma/                schema, migrations, demo seed
 │   └── tests/                 unit + integration tests (real PostgreSQL)
+├── ml/                        Personal-baseline ML research pipeline (synthetic data)
 ├── firmware/                  PlatformIO ESP8266 project
 ├── loadtest/                  k6 script for staging
 └── docs/                      Guides (start at docs/README.md); screenshots/ for this README
@@ -344,7 +345,7 @@ Details are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Protot
 | SMS | 🟡 Simulated by default; Exotel adapter built but not live-tested (provider and India DLT approval pending) |
 | Firmware | 🟡 Flashed to the prototype; Wi-Fi, ThingSpeak and remote config verified. **Sensor wiring currently not detected**, and the fall and SIM900A tests are pending |
 | Voice assistant | 🟡 Keyword-based (EN / partial HI) with typed fallback; no ML speech model |
-| Health baseline / anomaly model | ❌ Not implemented (the app never invents outputs) |
+| Personal usual range (HR/SpO₂, 14 days) | ✅ Informational; no alerts raised. Deep-learning detector is research-only in `ml/` ([docs/ML_BASELINE.md](docs/ML_BASELINE.md)) |
 | Deployment / hosting | ❌ Not configured yet; see [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | Scale | ❌ One local load measurement only; no capacity guarantee |
 | Assistive-technology testing (screen readers, real phones, Safari/Firefox) | ❌ Not done yet |

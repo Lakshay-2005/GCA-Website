@@ -45,3 +45,8 @@ Thumbs.db
 local-only/
 frontend/test-results/
 frontend/playwright-report/
+
+# ML pipeline: generated cohorts and caches (regenerate with ml/README.md)
+ml/data/
+__pycache__/
+*.pyc

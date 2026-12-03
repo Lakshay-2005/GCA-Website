@@ -36,6 +36,31 @@ export interface LatestVitals {
   deviceStatus?: DeviceStatus;
 }
 
+export type BaselineState = "not_configured" | "collecting" | "ready" | "unavailable" | "error";
+export type BaselineBlock = "night" | "morning" | "afternoon" | "evening";
+export interface BaselineRange {
+  median: number;
+  spread: number;
+  windows: number;
+}
+export interface BaselineDeviation {
+  value: number;
+  z: number;
+}
+export interface PersonalBaseline {
+  state: BaselineState;
+  qualifiedDays: number;
+  requiredDays: number;
+  baseline?: Record<BaselineBlock, { heartRate: BaselineRange | null; spo2: BaselineRange | null }>;
+  current?: {
+    block: BaselineBlock;
+    heartRate: BaselineDeviation | null;
+    spo2: BaselineDeviation | null;
+    level: "usual" | "watch" | "unusual";
+  };
+  message: string;
+}
+
 export interface ElderSummary {
   id: string;
   name: string;

@@ -1,0 +1,546 @@
+{
+  "leaderboard": [
+    {
+      "detector": "D gradient boosting",
+      "events detected": "22/23",
+      "recall": 0.957,
+      "false alerts / person-day": 0.086,
+      "precision": 0.39,
+      "median delay (h)": 2.46,
+      "duplicates / detected": 0.36
+    },
+    {
+      "detector": "G GRU + calibration",
+      "events detected": "21/23",
+      "recall": 0.913,
+      "false alerts / person-day": 0.029,
+      "precision": 0.698,
+      "median delay (h)": 3.4,
+      "duplicates / detected": 0.67
+    },
+    {
+      "detector": "F Transformer (pretrained) + calibration",
+      "events detected": "20/23",
+      "recall": 0.87,
+      "false alerts / person-day": 0.075,
+      "precision": 0.423,
+      "median delay (h)": 2.82,
+      "duplicates / detected": 0.45
+    },
+    {
+      "detector": "C contextual + CUSUM",
+      "events detected": "18/23",
+      "recall": 0.783,
+      "false alerts / person-day": 0.024,
+      "precision": 0.629,
+      "median delay (h)": 2.95,
+      "duplicates / detected": 0.06
+    },
+    {
+      "detector": "Logistic regression",
+      "events detected": "18/23",
+      "recall": 0.783,
+      "false alerts / person-day": 0.057,
+      "precision": 0.466,
+      "median delay (h)": 6.96,
+      "duplicates / detected": 0.5
+    },
+    {
+      "detector": "E per-person IsolationForest",
+      "events detected": "14/23",
+      "recall": 0.609,
+      "false alerts / person-day": 0.095,
+      "precision": 0.527,
+      "median delay (h)": 6.17,
+      "duplicates / detected": 2.21
+    },
+    {
+      "detector": "B personal, no context",
+      "events detected": "11/23",
+      "recall": 0.478,
+      "false alerts / person-day": 0.09,
+      "precision": 0.41,
+      "median delay (h)": 34.42,
+      "duplicates / detected": 1.27
+    },
+    {
+      "detector": "A shared thresholds",
+      "events detected": "6/23",
+      "recall": 0.261,
+      "false alerts / person-day": 0.088,
+      "precision": 0.25,
+      "median delay (h)": 109.24,
+      "duplicates / detected": 0.33
+    },
+    {
+      "detector": "dummy (never alert)",
+      "events detected": "0/23",
+      "recall": 0.0,
+      "false alerts / person-day": 0.0,
+      "precision": NaN,
+      "median delay (h)": NaN,
+      "duplicates / detected": NaN
+    }
+  ],
+  "best_c": "src=anchor,k=1.5,drift_w=0.0",
+  "best_d": "lr=0.05,leaves=31,persist=2",
+  "curves": {
+    "A shared thresholds": [
+      0.043478260869565216,
+      0.17391304347826086,
+      0.2608695652173913,
+      0.34782608695652173,
+      0.4782608695652174,
+      0.6521739130434783
+    ],
+    "B personal, no context": [
+      0.043478260869565216,
+      0.17391304347826086,
+      0.4782608695652174,
+      0.5652173913043478,
+      0.6086956521739131,
+      0.782608695652174
+    ],
+    "Logistic regression": [
+      0.5652173913043478,
+      0.6521739130434783,
+      0.782608695652174,
+      0.782608695652174,
+      0.782608695652174,
+      0.782608695652174
+    ],
+    "C contextual + CUSUM": [
+      0.7391304347826086,
+      0.782608695652174,
+      0.782608695652174,
+      0.8260869565217391,
+      0.8260869565217391,
+      0.8695652173913043
+    ],
+    "E per-person IsolationForest": [
+      0.34782608695652173,
+      0.4782608695652174,
+      0.6086956521739131,
+      0.6521739130434783,
+      0.782608695652174,
+      0.8260869565217391
+    ],
+    "D gradient boosting": [
+      0.8260869565217391,
+      0.8695652173913043,
+      0.9565217391304348,
+      0.9565217391304348,
+      0.9565217391304348,
+      0.9565217391304348
+    ],
+    "G GRU + calibration": [
+      0.7391304347826086,
+      0.9130434782608695,
+      0.9130434782608695,
+      0.9130434782608695,
+      0.9130434782608695,
+      0.9130434782608695
+    ],
+    "F Transformer (pretrained) + calibration": [
+      0.6956521739130435,
+      0.782608695652174,
+      0.8695652173913043,
+      0.9130434782608695,
+      0.9565217391304348,
+      0.9565217391304348
+    ]
+  },
+  "by_type": {
+    "A shared thresholds": {
+      "recall": {
+        "hypoxemia_sustained": 0.25,
+        "gradual_spo2_decline": 0.5,
+        "resting_tachycardia": 0.2,
+        "bradycardia": 0.0,
+        "gradual_hr_drift": 0.5
+      },
+      "delay_h": {
+        "hypoxemia_sustained": 4.099117481122223,
+        "gradual_spo2_decline": 211.68333333333334,
+        "resting_tachycardia": 6.65,
+        "bradycardia": NaN,
+        "gradual_hr_drift": 243.196032483115
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    },
+    "B personal, no context": {
+      "recall": {
+        "hypoxemia_sustained": 0.0,
+        "gradual_spo2_decline": 1.0,
+        "resting_tachycardia": 1.0,
+        "bradycardia": 0.25,
+        "gradual_hr_drift": 0.75
+      },
+      "delay_h": {
+        "hypoxemia_sustained": NaN,
+        "gradual_spo2_decline": 123.05035370036778,
+        "resting_tachycardia": 7.4,
+        "bradycardia": 1.0089648708027779,
+        "gradual_hr_drift": 184.28333333333333
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    },
+    "C contextual + CUSUM": {
+      "recall": {
+        "hypoxemia_sustained": 0.625,
+        "gradual_spo2_decline": 1.0,
+        "resting_tachycardia": 0.8,
+        "bradycardia": 0.75,
+        "gradual_hr_drift": 1.0
+      },
+      "delay_h": {
+        "hypoxemia_sustained": 2.3159659505183336,
+        "gradual_spo2_decline": 170.425,
+        "resting_tachycardia": 4.77967861263125,
+        "bradycardia": 2.816666666666667,
+        "gradual_hr_drift": 180.36455252701154
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    },
+    "D gradient boosting": {
+      "recall": {
+        "hypoxemia_sustained": 1.0,
+        "gradual_spo2_decline": 1.0,
+        "resting_tachycardia": 1.0,
+        "bradycardia": 0.75,
+        "gradual_hr_drift": 1.0
+      },
+      "delay_h": {
+        "hypoxemia_sustained": 1.4662659625013887,
+        "gradual_spo2_decline": 50.05,
+        "resting_tachycardia": 3.6641919677527777,
+        "bradycardia": 1.5139650965622222,
+        "gradual_hr_drift": 153.76666666666665
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    },
+    "G GRU + calibration": {
+      "recall": {
+        "hypoxemia_sustained": 0.875,
+        "gradual_spo2_decline": 1.0,
+        "resting_tachycardia": 1.0,
+        "bradycardia": 0.75,
+        "gradual_hr_drift": 1.0
+      },
+      "delay_h": {
+        "hypoxemia_sustained": 1.4806500611594444,
+        "gradual_spo2_decline": 104.43197215285376,
+        "resting_tachycardia": 3.433333333333333,
+        "bradycardia": 0.75,
+        "gradual_hr_drift": 105.19166666666666
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    },
+    "F Transformer (pretrained) + calibration": {
+      "recall": {
+        "hypoxemia_sustained": 1.0,
+        "gradual_spo2_decline": 1.0,
+        "resting_tachycardia": 1.0,
+        "bradycardia": 0.25,
+        "gradual_hr_drift": 1.0
+      },
+      "delay_h": {
+        "hypoxemia_sustained": 1.203790520099861,
+        "gradual_spo2_decline": 97.17763007043375,
+        "resting_tachycardia": 3.309344831243889,
+        "bradycardia": 0.5771990695455556,
+        "gradual_hr_drift": 106.44166666666666
+      },
+      "n": {
+        "hypoxemia_sustained": 8,
+        "gradual_spo2_decline": 2,
+        "resting_tachycardia": 5,
+        "bradycardia": 4,
+        "gradual_hr_drift": 4
+      }
+    }
+  },
+  "safety": {
+    "config": {
+      "q_min": 80.0,
+      "confirm_min": 15,
+      "scale2_policy": true
+    },
+    "v1": {
+      "false_per_pd": 1.0764880952380953,
+      "severe_caught": 30,
+      "n_severe": 36,
+      "median_delay_min": 37.5
+    },
+    "v2": {
+      "false_per_pd": 0.49642857142857144,
+      "severe_caught": 30,
+      "n_severe": 36,
+      "median_delay_min": 56.5
+    },
+    "v3": {
+      "false_per_pd": 0.15892857142857142,
+      "severe_caught": 30,
+      "n_severe": 36,
+      "median_delay_min": 56.5
+    },
+    "reviews": 32,
+    "reviews_changed": 19,
+    "grid": [
+      {
+        "q_min": 75,
+        "confirm_min": 10,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.6461309523809524,
+        "v2_severe_caught": 31,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 40.0,
+        "v3_false_per_pd": 0.3553571428571428,
+        "v3_severe_caught": 31,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 40.0,
+        "reviews": 72,
+        "reviews_changed": 27
+      },
+      {
+        "q_min": 75,
+        "confirm_min": 15,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.549404761904762,
+        "v2_severe_caught": 29,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 50.0,
+        "v3_false_per_pd": 0.2571428571428571,
+        "v3_severe_caught": 29,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 50.0,
+        "reviews": 60,
+        "reviews_changed": 22
+      },
+      {
+        "q_min": 80,
+        "confirm_min": 10,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.5598214285714286,
+        "v2_severe_caught": 30,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 39.5,
+        "v3_false_per_pd": 0.2258928571428571,
+        "v3_severe_caught": 30,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 39.5,
+        "reviews": 42,
+        "reviews_changed": 21
+      },
+      {
+        "q_min": 80,
+        "confirm_min": 15,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.4964285714285714,
+        "v2_severe_caught": 30,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 56.5,
+        "v3_false_per_pd": 0.1589285714285714,
+        "v3_severe_caught": 30,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 56.5,
+        "reviews": 32,
+        "reviews_changed": 19
+      },
+      {
+        "q_min": 85,
+        "confirm_min": 10,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.5800595238095239,
+        "v2_severe_caught": 27,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 64.0,
+        "v3_false_per_pd": 0.156547619047619,
+        "v3_severe_caught": 26,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 56.5,
+        "reviews": 31,
+        "reviews_changed": 17
+      },
+      {
+        "q_min": 85,
+        "confirm_min": 15,
+        "v1_false_per_pd": 1.0764880952380953,
+        "v1_severe_caught": 30,
+        "v1_n_severe": 36,
+        "v1_median_delay_min": 37.5,
+        "v2_false_per_pd": 0.4636904761904762,
+        "v2_severe_caught": 21,
+        "v2_n_severe": 36,
+        "v2_median_delay_min": 76.0,
+        "v3_false_per_pd": 0.1026785714285714,
+        "v3_severe_caught": 21,
+        "v3_n_severe": 36,
+        "v3_median_delay_min": 76.0,
+        "reviews": 24,
+        "reviews_changed": 15
+      }
+    ]
+  },
+  "safety_cfg": {
+    "q_min": 80.0,
+    "confirm_min": 15,
+    "scale2_policy": true
+  },
+  "system": {
+    "C contextual + CUSUM": {
+      "n_events": 23,
+      "detected": 21,
+      "recall": 0.9130434782608695,
+      "n_alerts": 73,
+      "false_alerts": 30,
+      "fa_per_person_day": 0.054945054945054944,
+      "precision": 0.589041095890411,
+      "median_delay_h": 1.5809107180555555,
+      "dup_alerts_per_detected": 0.8571428571428571,
+      "historical_alerts": 0,
+      "personal_only_fa": 0.023809523809523808
+    },
+    "D gradient boosting": {
+      "n_events": 23,
+      "detected": 22,
+      "recall": 0.9565217391304348,
+      "n_alerts": 115,
+      "false_alerts": 64,
+      "fa_per_person_day": 0.11721611721611722,
+      "precision": 0.4434782608695652,
+      "median_delay_h": 2.245133971659028,
+      "dup_alerts_per_detected": 1.2727272727272727,
+      "historical_alerts": 4,
+      "personal_only_fa": 0.08608058608058608
+    },
+    "G GRU + calibration": {
+      "n_events": 23,
+      "detected": 22,
+      "recall": 0.9565217391304348,
+      "n_alerts": 91,
+      "false_alerts": 33,
+      "fa_per_person_day": 0.06043956043956044,
+      "precision": 0.6373626373626373,
+      "median_delay_h": 1.7754745797047222,
+      "dup_alerts_per_detected": 1.5,
+      "historical_alerts": 5,
+      "personal_only_fa": 0.029304029304029304
+    },
+    "F Transformer (pretrained) + calibration": {
+      "n_events": 23,
+      "detected": 21,
+      "recall": 0.9130434782608695,
+      "n_alerts": 109,
+      "false_alerts": 58,
+      "fa_per_person_day": 0.10622710622710622,
+      "precision": 0.46788990825688076,
+      "median_delay_h": 2.662901866753889,
+      "dup_alerts_per_detected": 1.3333333333333333,
+      "historical_alerts": 9,
+      "personal_only_fa": 0.07509157509157509
+    }
+  },
+  "feedback": {
+    "model": "D gradient boosting",
+    "start_budget": 0.25,
+    "no feedback": {
+      "fa_by_period": {
+        "first 2 weeks after calibration": 0.09642857142857143,
+        "next 2 weeks": 0.12030075187969924
+      },
+      "recall": 0.9565217391304348,
+      "fa_pd": 0.10805860805860806
+    },
+    "with feedback": {
+      "fa_by_period": {
+        "first 2 weeks after calibration": 0.09642857142857143,
+        "next 2 weeks": 0.09774436090225563
+      },
+      "recall": 0.9565217391304348,
+      "fa_pd": 0.09706959706959707
+    }
+  },
+  "slices": {
+    "chronic lung": {
+      "people": 4,
+      "events_in": 4,
+      "recall_in": 0.75,
+      "recall_out": 1.0,
+      "false_alerts_in": 9
+    },
+    "beta-blocker": {
+      "people": 3,
+      "events_in": 3,
+      "recall_in": 1.0,
+      "recall_out": 0.95,
+      "false_alerts_in": 14
+    },
+    "low compliance": {
+      "people": 5,
+      "events_in": 3,
+      "recall_in": 1.0,
+      "recall_out": 0.95,
+      "false_alerts_in": 8
+    },
+    "darker skin (V-VI)": {
+      "people": 5,
+      "events_in": 6,
+      "recall_in": 1.0,
+      "recall_out": 0.9411764705882353,
+      "false_alerts_in": 15
+    },
+    "contaminated calibration": {
+      "people": 3,
+      "events_in": 7,
+      "recall_in": 1.0,
+      "recall_out": 0.9375,
+      "false_alerts_in": 0
+    }
+  }
+}

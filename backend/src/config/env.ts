@@ -44,6 +44,9 @@ const envSchema = z.object({
   THINGSPEAK_FETCH_RESULTS: z.coerce.number().int().min(1).max(8000).default(100),
   THINGSPEAK_TIMEOUT_MS: z.coerce.number().int().min(1000).default(10000),
 
+  // Complete days of wearable data needed before the personal baseline is shown (14 by default; lower only to demo).
+  BASELINE_REQUIRED_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+
   DEVICE_STALE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(60000),
   DEVICE_OFFLINE_THRESHOLD_MS: z.coerce.number().int().min(1000).default(180000),
   // Shared key the wearable sends (X-Device-Key) to read its config from GET /device-config/:id. Unset = endpoint disabled.

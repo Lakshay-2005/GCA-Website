@@ -1,0 +1,206 @@
+{
+  "schema_version": "1",
+  "created": "2026-11-25",
+  "shape": {
+    "n_rows": 100580,
+    "n_cols": 14,
+    "memory_mb": 8.86,
+    "sampled": false,
+    "sample_rows": null
+  },
+  "target": {
+    "name": "event_active",
+    "task": "binary",
+    "n_classes": 2,
+    "class_balance": {
+      "0": 0.8712,
+      "1": 0.1288
+    },
+    "minority_frac": 0.1288
+  },
+  "columns": {
+    "person_id": {
+      "kind": "categorical",
+      "missing_frac": 0.0,
+      "n_unique": 100,
+      "unique_frac": 0.001,
+      "n_levels": 100,
+      "top": {
+        "P000": 0.01,
+        "P002": 0.01,
+        "P003": 0.01,
+        "P005": 0.01,
+        "P006": 0.01
+      }
+    },
+    "hour": {
+      "kind": "datetime",
+      "missing_frac": 0.0,
+      "n_unique": 1704,
+      "unique_frac": 0.0169,
+      "start": "2026-09-01",
+      "end": "2026-11-10"
+    },
+    "n_rows": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 12,
+      "unique_frac": 0.0001,
+      "min": 5.0,
+      "median": 60.0,
+      "max": 60.0,
+      "skew": -5.4797,
+      "outlier_frac": 0.0
+    },
+    "hr_median": {
+      "kind": "numeric",
+      "missing_frac": 0.0531,
+      "n_unique": 159,
+      "unique_frac": 0.0016,
+      "min": 35.0,
+      "median": 69.0,
+      "max": 122.0,
+      "skew": 0.0062,
+      "outlier_frac": 0.0039
+    },
+    "hr_p90": {
+      "kind": "numeric",
+      "missing_frac": 0.0531,
+      "n_unique": 894,
+      "unique_frac": 0.0089,
+      "min": 37.0,
+      "median": 75.0,
+      "max": 138.0,
+      "skew": 0.5394,
+      "outlier_frac": 0.0145
+    },
+    "spo2_median": {
+      "kind": "numeric",
+      "missing_frac": 0.0532,
+      "n_unique": 50,
+      "unique_frac": 0.0005,
+      "min": 75.0,
+      "median": 95.0,
+      "max": 100.0,
+      "skew": -0.8622,
+      "outlier_frac": 0.0335
+    },
+    "spo2_min": {
+      "kind": "numeric",
+      "missing_frac": 0.0532,
+      "n_unique": 31,
+      "unique_frac": 0.0003,
+      "min": 70.0,
+      "median": 90.0,
+      "max": 100.0,
+      "skew": -0.8902,
+      "outlier_frac": 0.0209
+    },
+    "accel_mean": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 55444,
+      "unique_frac": 0.5512,
+      "min": 0.0014,
+      "median": 0.0285,
+      "max": 0.4096,
+      "skew": 1.8658,
+      "outlier_frac": 0.0391
+    },
+    "quality_mean": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 6642,
+      "unique_frac": 0.066,
+      "min": 0.0,
+      "median": 83.35,
+      "max": 88.8,
+      "skew": -2.7105,
+      "outlier_frac": 0.1562
+    },
+    "offwrist_frac": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 149,
+      "unique_frac": 0.0015,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 2.9557,
+      "outlier_frac": 0.0
+    },
+    "hr_missing": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 156,
+      "unique_frac": 0.0016,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 2.8859,
+      "outlier_frac": 0.0
+    },
+    "late_frac": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 111,
+      "unique_frac": 0.0011,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 3.2193,
+      "outlier_frac": 0.0
+    },
+    "event_active": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 2,
+      "unique_frac": 0.0,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 1.0,
+      "skew": 2.2164,
+      "outlier_frac": 0.0
+    },
+    "day_index": {
+      "kind": "numeric",
+      "missing_frac": 0.0,
+      "n_unique": 42,
+      "unique_frac": 0.0004,
+      "min": 0.0,
+      "median": 21.0,
+      "max": 41.0,
+      "skew": 0.0,
+      "outlier_frac": 0.0
+    }
+  },
+  "duplicates": {
+    "exact_row_frac": 0.0
+  },
+  "constant_columns": [],
+  "high_cardinality_categoricals": [
+    "person_id"
+  ],
+  "datetime_columns": [
+    "hour"
+  ],
+  "time_col": "hour",
+  "group_col": "person_id",
+  "entity_candidates": [
+    "person_id"
+  ],
+  "leakage_suspects": [],
+  "traits": {
+    "n_rows": 100580,
+    "n_features": 13,
+    "task": "binary",
+    "minority_frac": 0.1288,
+    "has_datetime": true,
+    "has_groups": true,
+    "small_data": false,
+    "imbalanced": false,
+    "high_card_categoricals": [
+      "person_id"
+    ]
+  }
+}
