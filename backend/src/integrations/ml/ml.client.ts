@@ -11,6 +11,8 @@ export interface MlAssessResponse {
   personal?: { flags: { channel: "hr" | "spo2"; windowEnd: string; issuedAt: string; historical: boolean }[]; latestAboveThreshold: Record<string, boolean> };
   safety: { rule: string; tier: "urgent" | "caution"; channel: string; firedAt: string; value: number }[];
   sensor: { latestStatus: string; notifications: { kind: string; notifiedAt: string }[] };
+  /** Score histogram (fixed bins) for the admin drift job. Stripped before the result is stored or shown. */
+  outputDrift?: { edges: number[]; windows: number; hr: number[]; spo2: number[] };
 }
 
 export interface MlAssessRequest {
@@ -50,4 +52,15 @@ export async function assessRemote(body: MlAssessRequest): Promise<MlAssessRespo
   });
   if (!res.ok) throw new Error(`ML service responded ${res.status}`);
   return (await res.json()) as MlAssessResponse;
+}
+
+/** Public model/policy metadata from the service (/version). Null when off or unreachable. */
+export async function mlVersion(timeoutMs = 15_000): Promise<Record<string, unknown> | null> {
+  if (!mlConfigured()) return null;
+  try {
+    const res = await fetch(`${env.ML_SERVICE_URL!.replace(/\/$/, "")}/version`, { signal: AbortSignal.timeout(timeoutMs) });
+    return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }

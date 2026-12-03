@@ -45,6 +45,7 @@ export const NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { href: "/admin/users", label: "Users", icon: Users },
     { href: "/admin/relationships", label: "Links", icon: Link2 },
     { href: "/admin/devices", label: "Devices", icon: Cpu },
+    { href: "/admin/detector", label: "Detector", icon: Activity },
     { href: "/admin/audit-logs", label: "Audit", icon: Fingerprint },
   ],
 };

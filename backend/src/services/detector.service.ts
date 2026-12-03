@@ -56,7 +56,7 @@ export async function buildRequest(elderId: string, timeZone: string, now = new 
 
 type DetectionInput = { kind: string; channel: string; tier: string; rule: string; firedAt: Date; detail?: object };
 
-export function detectionsFrom(r: MlAssessResponse): DetectionInput[] {
+export function detectionsFrom(r: Omit<MlAssessResponse, "outputDrift">): DetectionInput[] {
   return [
     ...(r.personal?.flags ?? []).map((f) => ({ kind: "personal", channel: f.channel, tier: "flag", rule: "gru", firedAt: new Date(f.windowEnd), detail: { issuedAt: f.issuedAt, historical: f.historical } })),
     ...r.safety.map((s) => ({ kind: "safety", channel: s.channel, tier: s.tier, rule: s.rule, firedAt: new Date(s.firedAt), detail: { value: s.value } })),
@@ -72,11 +72,13 @@ export const DetectorService = {
     if (!body) return "skipped";
     const computedAt = new Date();
     try {
-      const result = await assessRemote(body);
+      const { outputDrift, ...result } = await assessRemote(body);
+      // Score histograms go to a separate column read only by the admin drift job: never to caregivers.
+      const drift = outputDrift ? (outputDrift as object) : undefined;
       await prisma.mlAssessment.upsert({
         where: { elderId },
-        create: { elderId, state: result.state, computedAt, daysOfData: result.daysOfData, result: result as object, error: null },
-        update: { state: result.state, computedAt, daysOfData: result.daysOfData, result: result as object, error: null },
+        create: { elderId, state: result.state, computedAt, daysOfData: result.daysOfData, result: result as object, error: null, outputDrift: drift },
+        update: { state: result.state, computedAt, daysOfData: result.daysOfData, result: result as object, error: null, outputDrift: drift },
       });
       const found = detectionsFrom(result);
       if (found.length) {

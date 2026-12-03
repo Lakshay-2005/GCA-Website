@@ -103,6 +103,7 @@ Originally: not requested. Ready-to-package pieces: `prep.py` (streaming preproc
   4. Recalibrate GRU probabilities (Platt/isotonic on validation) before showing scores.
   5. A clinician signs off every safety threshold.
 - **Input drift to watch, per person and fleet-wide, weekly:** usable-minute coverage, quality-score distribution, off-wrist and suspected-removal rates, upload delays, share of people needing extended calibration, HR/SpO₂ distributions vs the training cohort (PSI > 0.2 = drift), and safety trip-to-confirm ratio.
+- **Built 2026-12-04 (phase 2, reports only):** hourly per-band daily summaries (coverage, quality p10/p50/p90, off-wrist share, share of 15-min windows the safety quality cutoff rejects, usable still windows, findings by kind); warnings when > 50 % of the last 7 days' windows are rejected or < 120 usable still windows after 14 days; a daily-refreshed weekly drift report (PSI of hr / SpO₂ / movement / quality against the 60 train people, PSI of GRU outputs against the 20 validation people via `tools/export_reference.py`, findings per person-day, missed labelled events and unconfirmed findings per person-day once pilot labels exist). Admin → Detector shows it. No automatic retraining or retuning.
 - **Output drift:** alerts per person-day by channel and path, GRU score distribution, check-fit and wear-reminder rates, clinician-review rate and outcomes, and caregiver feedback ratios.
 - **Retraining triggers:**
   - false alerts > 0.15 per person-day over a rolling 4 weeks;

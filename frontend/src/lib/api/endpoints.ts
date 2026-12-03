@@ -32,6 +32,7 @@ import type {
   TrustedContactDashboardEntry,
   TrustedContactView,
   VoiceProcessResult,
+  MlMonitoringOverview,
 } from "@/types/api";
 
 /** Thin, typed wrappers around every GCA REST endpoint the frontend uses (docs/09 API Specification). */
@@ -153,6 +154,10 @@ export const VoiceApi = {
 
 export const AdminApi = {
   systemHealth: () => apiClient.get<SystemHealth>("/admin/system-health"),
+  mlMonitoring: () => apiClient.get<MlMonitoringOverview>("/admin/ml-monitoring"),
+  mlRefresh: () => apiClient.post<{ summaries: number; weekStart: string }>("/admin/ml-monitoring/refresh", {}),
+  mlLabel: (input: { elderId: string; type: string; channel: "hr" | "spo2"; start: string; end: string; source: string; notes?: string }) =>
+    apiClient.post("/admin/ml-monitoring/labels", input),
   listUsers: (params: { page?: number; limit?: number; role?: string; includeDeleted?: boolean }) =>
     apiClient.get<AdminUserView[]>("/admin/users", params),
   createUser: (input: { name: string; email: string; password: string; role: "CAREGIVER" | "TRUSTED_CONTACT" | "ADMIN"; phone?: string }) =>

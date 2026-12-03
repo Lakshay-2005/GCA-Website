@@ -510,3 +510,51 @@ export interface EmergencySettings {
   deviceConfigVersion: number;
   defaults: { caregiverAckTimeoutSec: number; trustedContactTimeoutSec: number };
 }
+
+/** Admin detector monitoring (backend mlMonitoring.service). Shadow mode: nothing here alerts anyone. */
+export interface MlDaySummary {
+  day: string;
+  minutesWithData: number;
+  coverage: number;
+  qualityP10: number | null;
+  qualityP50: number | null;
+  qualityP90: number | null;
+  offWristShare: number | null;
+  windows: number;
+  qualityRejectedShare: number | null;
+  usableStillWindows: number;
+  sensorNotices: number;
+  personalFlags: number;
+  safetyFindings: number;
+  computedAt: string;
+}
+export interface MlDriftReport {
+  weekStart: string;
+  computedAt: string;
+  elders: number;
+  personDays: number;
+  inputPsi: Record<"hr" | "spo2" | "accel" | "quality", { psi: number | null; n: number }>;
+  outputPsi: { hr: number | null; spo2: number | null; windows: number };
+  flagsPerPersonDay: { personal: number | null; safety: number | null; sensor: number | null };
+  labelledEvents: number;
+  missedEvents: number | null;
+  falseAlertsPerPersonDay: number | null;
+  triggers: { level: "info" | "warning"; message: string }[];
+}
+export interface MlMonitoringOverview {
+  configured: boolean;
+  service: { model?: string; weightsSha256?: string; commit?: string | null; policy?: Record<string, unknown> } | null;
+  thresholds: { quality: number; qualityCoverage: number; rejectWarn: number; minStillWindows: number; calibrationDays: number };
+  reference: { source: string };
+  bands: {
+    deviceId: string;
+    deviceIdentifier: string;
+    firmwareVersion: string | null;
+    elder: { id: string; name: string } | null;
+    detector: { state: string; computedAt: string; daysOfData: number | null } | null;
+    days: MlDaySummary[];
+    warnings: { level: "warning"; code: string; message: string }[];
+  }[];
+  driftReports: MlDriftReport[];
+  labels: number;
+}

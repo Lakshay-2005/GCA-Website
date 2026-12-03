@@ -1,0 +1,256 @@
+{
+ "model": "gru-frozen-2026-12-03",
+ "source": "ml/ml_pipeline (synthetic wristsim cohorts; no real patient data)",
+ "frozen": {
+  "thresholds": {
+   "hr": 0.878103,
+   "spo2": 0.975535
+  },
+  "safety": {
+   "qualityMin": 80,
+   "confirmMin": 15
+  },
+  "spo2Scale": 1,
+  "status": "placeholder until clinician sign-off"
+ },
+ "leaderboard": [
+  {
+   "detector": "D gradient boosting",
+   "detected": "22/23",
+   "recall": 0.957,
+   "faPerPersonDay": 0.086,
+   "precision": 0.39,
+   "medianDelayH": 2.5
+  },
+  {
+   "detector": "G GRU + calibration",
+   "detected": "21/23",
+   "recall": 0.913,
+   "faPerPersonDay": 0.029,
+   "precision": 0.698,
+   "medianDelayH": 3.4
+  },
+  {
+   "detector": "F Transformer (pretrained) + calibration",
+   "detected": "20/23",
+   "recall": 0.87,
+   "faPerPersonDay": 0.075,
+   "precision": 0.423,
+   "medianDelayH": 2.8
+  },
+  {
+   "detector": "C contextual + CUSUM",
+   "detected": "18/23",
+   "recall": 0.783,
+   "faPerPersonDay": 0.024,
+   "precision": 0.629,
+   "medianDelayH": 3.0
+  },
+  {
+   "detector": "Logistic regression",
+   "detected": "18/23",
+   "recall": 0.783,
+   "faPerPersonDay": 0.057,
+   "precision": 0.466,
+   "medianDelayH": 7.0
+  },
+  {
+   "detector": "E per-person IsolationForest",
+   "detected": "14/23",
+   "recall": 0.609,
+   "faPerPersonDay": 0.095,
+   "precision": 0.527,
+   "medianDelayH": 6.2
+  },
+  {
+   "detector": "B personal, no context",
+   "detected": "11/23",
+   "recall": 0.478,
+   "faPerPersonDay": 0.09,
+   "precision": 0.41,
+   "medianDelayH": 34.4
+  },
+  {
+   "detector": "A shared thresholds",
+   "detected": "6/23",
+   "recall": 0.261,
+   "faPerPersonDay": 0.088,
+   "precision": 0.25,
+   "medianDelayH": 109.2
+  },
+  {
+   "detector": "dummy (never alert)",
+   "detected": "0/23",
+   "recall": 0.0,
+   "faPerPersonDay": 0.0,
+   "precision": null,
+   "medianDelayH": null
+  }
+ ],
+ "validation": {
+  "events": 23,
+  "detected": 22,
+  "recall": 0.957,
+  "faPerPersonDay": 0.059,
+  "precision": 0.644,
+  "medianDelayH": 1.8
+ },
+ "test": {
+  "people": 20,
+  "system": {
+   "events": 29,
+   "detected": 27,
+   "recall": 0.931,
+   "faPerPersonDay": 0.089,
+   "precision": 0.5,
+   "medianDelayH": 3.6
+  },
+  "systemCi": {
+   "recall_ci": [
+    0.815,
+    1.0
+   ],
+   "fa_pd_ci": [
+    0.029,
+    0.19
+   ]
+  },
+  "personalOnly": {
+   "events": 29,
+   "detected": 27,
+   "recall": 0.931,
+   "faPerPersonDay": 0.02,
+   "precision": 0.788,
+   "medianDelayH": 3.8
+  },
+  "sharedBaseline": {
+   "events": 29,
+   "detected": 13,
+   "recall": 0.448,
+   "faPerPersonDay": 0.125,
+   "precision": 0.355,
+   "medianDelayH": 6.7
+  },
+  "safety": {
+   "v1": {
+    "faPerPersonDay": 1.239,
+    "severeCaught": 6,
+    "severe": 8,
+    "medianDelayMin": 40.0
+   },
+   "v2": {
+    "faPerPersonDay": 0.756,
+    "severeCaught": 8,
+    "severe": 8,
+    "medianDelayMin": 48.5
+   },
+   "v3": {
+    "faPerPersonDay": 0.15,
+    "severeCaught": 6,
+    "severe": 8,
+    "medianDelayMin": 48.5
+   }
+  }
+ },
+ "shifted": {
+  "people": 40,
+  "system": {
+   "events": 54,
+   "detected": 43,
+   "recall": 0.796,
+   "faPerPersonDay": 0.241,
+   "precision": 0.382,
+   "medianDelayH": 3.6
+  },
+  "systemCi": {
+   "recall_ci": [
+    0.697,
+    0.9
+   ],
+   "fa_pd_ci": [
+    0.124,
+    0.397
+   ]
+  },
+  "personalOnly": {
+   "events": 54,
+   "detected": 38,
+   "recall": 0.704,
+   "faPerPersonDay": 0.047,
+   "precision": 0.514,
+   "medianDelayH": 4.2
+  },
+  "sharedBaseline": {
+   "events": 54,
+   "detected": 14,
+   "recall": 0.259,
+   "faPerPersonDay": 0.219,
+   "precision": 0.217,
+   "medianDelayH": 41.4
+  },
+  "safety": {
+   "v1": {
+    "faPerPersonDay": 1.589,
+    "severeCaught": 14,
+    "severe": 15,
+    "medianDelayMin": 17.5
+   },
+   "v2": {
+    "faPerPersonDay": 0.488,
+    "severeCaught": 13,
+    "severe": 15,
+    "medianDelayMin": 22.0
+   },
+   "v3": {
+    "faPerPersonDay": 0.229,
+    "severeCaught": 13,
+    "severe": 15,
+    "medianDelayMin": 22.0
+   }
+  }
+ },
+ "gates": [
+  {
+   "gate": "A",
+   "status": "approved 2026-11-25"
+  },
+  {
+   "gate": "B",
+   "status": "approved 2026-12-03"
+  },
+  {
+   "gate": "C",
+   "status": "approved 2026-12-03"
+  },
+  {
+   "gate": "D",
+   "status": "pending — not yet approved"
+  }
+ ],
+ "figures": [
+  {
+   "src": "/ml/14_final_test.png",
+   "title": "Final test vs. shifted population"
+  },
+  {
+   "src": "/ml/12_system_level.png",
+   "title": "Whole system on validation people"
+  },
+  {
+   "src": "/ml/12_recall_vs_budget.png",
+   "title": "Recall at each false-alert budget (validation)"
+  },
+  {
+   "src": "/ml/13_gru_calibration.png",
+   "title": "GRU score calibration (validation)"
+  },
+  {
+   "src": "/ml/07_calibration_length.png",
+   "title": "How many calibration days are enough"
+  },
+  {
+   "src": "/ml/12_by_event_type.png",
+   "title": "Detection by event type (validation)"
+  }
+ ]
+}
