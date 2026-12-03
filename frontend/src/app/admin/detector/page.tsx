@@ -153,6 +153,7 @@ function ModelCard() {
       </div>
 
       {"fresh" in card && <FreshCohort />}
+      {"replay" in card && <Replay />}
 
       <Card>
         <CardHeader title="Approval gates" subtitle="The pipeline stops at each gate until a person approves it." icon={CheckCircle2} />
@@ -304,6 +305,69 @@ function FreshCohort() {
             : f.p088Type.map((e) => `${e.event} (min ${e.trueMin5}%): ${e.after ? "caught" : "missed"}${e.reviewToday ? ", review-today fired" : ", review-today did not fire"}`).join("; ")}
         </li>
       </ul>
+    </Card>
+  );
+}
+
+type ReplayT = {
+  people: number;
+  personDays: number;
+  detected: string;
+  recallCi: number[];
+  medianDelayH: number;
+  unconfirmedPerPersonDay: number;
+  precision: number;
+  personal: number;
+  safetyCaution: number;
+  safetyUrgent: number;
+  bandNotices: number;
+};
+
+/** What caregivers would actually see: the service replayed day by day, every finding kept, as the live job does. */
+function Replay() {
+  const r = (card as unknown as { replay: ReplayT }).replay;
+  const parts = [
+    { k: "Personal model", v: r.personal, tone: "bg-primary" },
+    { k: "Safety, urgent (confirmed)", v: r.safetyUrgent, tone: "bg-warning" },
+    { k: "Safety, caution (unconfirmed)", v: r.safetyCaution, tone: "bg-emergency" },
+  ];
+  const max = Math.max(...parts.map((p) => p.v));
+  return (
+    <Card className="border-warning/50">
+      <CardHeader
+        title="Replayed the way production runs it"
+        subtitle={`Same ${r.people} fresh people, the live service run once per day on the data received so far, every finding kept (${r.personDays} worn person-days).`}
+        icon={AlertTriangle}
+      />
+      <div className="grid gap-5 md:grid-cols-[1fr_1.4fr]">
+        <div>
+          <p className="text-stat tabular-nums text-neutral-900">{r.detected}</p>
+          <p className="text-caption text-neutral-600">
+            events had a finding (95% CI {pct(r.recallCi[0])}–{pct(r.recallCi[1])}), median {r.medianDelayH} h after onset
+          </p>
+          <p className="mt-3 text-stat-sm tabular-nums text-emergency">{r.unconfirmedPerPersonDay.toFixed(2)}</p>
+          <p className="text-caption text-neutral-600">unconfirmed findings per person-day · precision {pct(r.precision)}</p>
+        </div>
+        <div className="flex flex-col gap-3">
+          {parts.map((p) => (
+            <div key={p.k}>
+              <div className="mb-1 flex justify-between text-secondary">
+                <span className="text-neutral-800">{p.k}</span>
+                <span className="tabular-nums text-neutral-600">{p.v.toFixed(3)} / person-day</span>
+              </div>
+              <div className="h-2.5 rounded-full bg-neutral-200/70">
+                <div className={cn("h-full rounded-full", p.tone)} style={{ width: `${Math.max(1.5, (p.v / max) * 100)}%` }} />
+              </div>
+            </div>
+          ))}
+          <p className="text-caption text-neutral-500">Band notices: {r.bandNotices.toFixed(2)} per person-day.</p>
+        </div>
+      </div>
+      <p className="mt-4 rounded-xl bg-warning-light/60 px-3.5 py-2.5 text-secondary text-neutral-800">
+        The personal model is quiet. Most of the noise comes from the SpO₂ caution tier, which the service reports straight from the raw NEWS2 rules and which the pipeline
+        evaluation never counted. The urgent figure has no clinician review step behind it. Nothing reaches anyone in shadow mode, but this is what the card would show. Whether to
+        confirm or hide the caution tier is a decision for you and the clinician.
+      </p>
     </Card>
   );
 }

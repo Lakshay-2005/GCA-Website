@@ -55,3 +55,4 @@ __pycache__/
 /Brand Kit/
 /Objects (transparent PNG)/
 ml/.venv/
+ml/reports/*/inputs/

@@ -1,0 +1,4 @@
+parameter,estimate,config,rel_error,criterion,pass
+outages_per_week,1.1667,1.0,0.167,rel err <= 0.3,True
+stuck_per_day,0.1336,0.15,0.11,rel err <= 0.4,True
+packet_loss_mean,0.0172,0.017499999999999998,0.014,rel err <= 0.25,True

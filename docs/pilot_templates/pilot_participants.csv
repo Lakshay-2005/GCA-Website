@@ -1,0 +1,2 @@
+elder_id,enrolled_on,timezone,spo2_scale,chronic_lung,beta_blocker,age_band,sex,consent_version
+<elder uuid from Admin>,2027-01-10,Asia/Kolkata,1,false,false,75-79,F,v1

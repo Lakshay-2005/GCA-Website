@@ -8,6 +8,8 @@ frontend/public/ml/.  python tools/export_model_card.py
 import json
 import re
 import shutil
+
+import pandas as pd
 from pathlib import Path
 
 ML = Path(__file__).resolve().parent.parent
@@ -69,6 +71,21 @@ def main():
             "safetySevere": {k: f"{v['severe_caught']}/{v['n_severe']}" for k, v in f["safety"].items() if k.startswith("v")},
             "p088Type": f["p088Type"],
         }
+    rep = ML / "reports" / "shadow_sim_fresh"
+    if (rep / "metrics.json").exists():
+        sm = json.loads((rep / "metrics.json").read_text())
+        fnd = pd.read_csv(rep / "findings.csv")
+        s = fnd[fnd.kind == "safety"]
+        unc = lambda q: r(float((q & ~fnd.matched).sum()) / sm["personDays"])  # noqa: E731
+        card["replay"] = {"people": sm["people"], "personDays": sm["personDays"], "detected": f"{sm['detected']}/{sm['events']}",
+                          "recall": r(sm["recall"]), "recallCi": sm["recallCi"], "medianDelayH": r(sm["medianDelayH"], 1),
+                          "unconfirmedPerPersonDay": r(sm["unconfirmedPerPersonDay"]), "precision": r(sm["precision"]),
+                          "personal": r(sm["byKind"]["personal"]["unconfirmedPerPersonDay"]),
+                          "safetyCaution": unc((fnd.kind == "safety") & (fnd.tier == "caution")),
+                          "safetyUrgent": unc((fnd.kind == "safety") & (fnd.tier == "urgent")),
+                          "bandNotices": r(sm["sensorNoticesPerPersonDay"])}
+        shutil.copy(rep / "shadow_report.png", FE / "public" / "ml" / "15_shadow_replay.png")
+        card["figures"].append({"src": "/ml/15_shadow_replay.png", "title": "Production replay on the fresh cohort (shadow log vs truth)"})
     for f, title in FIGS.items():
         shutil.copy(P / "figures" / f, FE / "public" / "ml" / f)
         card["figures"].append({"src": f"/ml/{f}", "title": title})

@@ -1,0 +1,2 @@
+elder_id,checked_at,posture,ref_device,ref_spo2,ref_hr,band_spo2,band_hr,band_quality,checked_by_role
+<elder uuid>,2027-01-12 10:05,seated rest,finger oximeter (model),96,68,94,70,88,caregiver
