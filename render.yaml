@@ -1,0 +1,30 @@
+# Render Blueprint for the private detector service (shadow mode).
+# The backend web service was created by hand in the Render dashboard and is not managed here.
+# Create with: Render dashboard -> New -> Blueprint -> this repository. Secrets are never stored here:
+# Render asks for every `sync: false` value when the Blueprint is applied.
+services:
+  - type: web
+    name: gca-detector
+    runtime: docker
+    dockerfilePath: ./ml/Dockerfile
+    dockerContext: ./ml
+    plan: free            # 512 MB. Measured peak for a 56-day assessment: see docs/ML_SERVICE_RUNBOOK.md
+    region: singapore     # same region as the backend
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - ml/service/**
+        - ml/ml_pipeline/prep.py
+        - ml/ml_pipeline/dl.py
+        - ml/ml_pipeline/safety.py
+        - ml/ml_pipeline/evaluate.py
+        - ml/models/gru.pt
+        - ml/Dockerfile
+    envVars:
+      - key: ML_SERVICE_TOKEN
+        sync: false       # same value as ML_SERVICE_TOKEN on the backend; at least 16 characters
+      - key: ML_ASSESS_TIMEOUT_S
+        value: "75"       # below the backend's ML_REQUEST_TIMEOUT_MS (90 s)
+      - key: OMP_NUM_THREADS
+        value: "1"        # keeps torch's thread pool (and memory) small on a shared CPU

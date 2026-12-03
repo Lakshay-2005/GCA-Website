@@ -816,7 +816,7 @@ model SageUsage {
 model MlAssessment {
   elderId    String   @id
   elder      Elder    @relation(fields: [elderId], references: [id], onDelete: Cascade)
-  /// collecting | ready | error
+  /// collecting | ready | error | unavailable
   state      String
   computedAt DateTime
   daysOfData Int?

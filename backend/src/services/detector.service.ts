@@ -2,7 +2,7 @@ import { prisma } from "../db/prisma";
 import { logger } from "../utils/logger";
 import { utcOffsetMinutes } from "../utils/time";
 import { assertElderAccess } from "./access.service";
-import { assessRemote, mlConfigured, type MlAssessRequest, type MlAssessResponse } from "../integrations/ml/ml.client";
+import { assessRemote, mlConfigured, mlHealthy, type MlAssessRequest, type MlAssessResponse } from "../integrations/ml/ml.client";
 import type { AuthContext } from "../types/domain";
 
 /**
@@ -125,8 +125,26 @@ export const DetectorService = {
   },
 };
 
+/** Shown to caregivers when the service cannot be reached. Never "normal": no data is not a good result. */
+export const UNAVAILABLE = "Detector service unavailable";
+
 export async function runDetectorOnce() {
   if (!mlConfigured()) return;
-  for (const elderId of await DetectorService.eligibleElders()) await DetectorService.runForElder(elderId);
+  const elders = await DetectorService.eligibleElders();
+  if (!elders.length) return;
+  if (!(await mlHealthy())) {
+    // Safe failure path: log, mark every eligible elder "unavailable", and skip this round.
+    logger.warn({ elders: elders.length }, "Detector service unavailable; skipping this run");
+    const computedAt = new Date();
+    for (const elderId of elders) {
+      await prisma.mlAssessment.upsert({
+        where: { elderId },
+        create: { elderId, state: "unavailable", computedAt, error: UNAVAILABLE },
+        update: { state: "unavailable", computedAt, error: UNAVAILABLE },
+      });
+    }
+    return;
+  }
+  for (const elderId of elders) await DetectorService.runForElder(elderId);
 }
 

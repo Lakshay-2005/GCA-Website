@@ -23,7 +23,7 @@ safely. Data: synthetic cohorts from `generator/wristsim.py` v0.2.0 (main: 100 p
 | 12 | Model evaluation | approved-gate | selected: GRU + tuned safety layer, 22/23 at 0.060 FA/pd (val) |
 | 13 | Error analysis | done | missed events, false-alert causes, calibration, slices |
 | 14 | Final test | done | test 27/29 events at 0.089 FA/pd; shifted 43/54 at 0.241 |
-| 15 | Deployment | not requested | artefacts saved: models/gru.pt, final_system.py, prep.py, safety.py |
+| 15 | Deployment | in progress (shadow) | ml/service + render.yaml + runbook; peak 359 MB for a 56-day assessment; awaiting deploy approval |
 | 16 | Monitoring + retraining | done (plan) | see notes |
 
 ### Step 9 — Baselines (validation people, contract operating point ≤0.10 false alerts per person-day, thresholds chosen on validation)
@@ -91,7 +91,9 @@ Leaderboard of the personal path only (safety layer excluded):
 - **Latent design flaw found during analysis (did not trigger in the test):** feedback learning multiplies the threshold by 1.15. On a probability score with threshold 0.976, that exceeds 1.0 and would silence the channel for that person until a confirmed event. No test or shifted person had a threshold raised, so results are unaffected, but this also means feedback learning delivered **no** benefit at this false-alert level.
 
 ### Step 15 — Deployment
-Not requested. Ready-to-package pieces: `prep.py` (streaming preprocessing), `safety.py`, `models/gru.pt` plus `dl.py`, and `final_system.py`. A deployment must add a reload-and-reproduce check and an input contract (1-min HR, SpO₂, movement, quality, off-wrist flag, ts, received_at, plus the clinician-set SpO₂ scale).
+- 2026-12-04 (phase 1): `ml/service` gained `/health`, `/version`, JSON logs, a 75 s assessment timeout and a busy guard. `render.yaml` + `docs/ML_SERVICE_RUNBOOK.md` describe the Render deploy. Peak memory measured with `ml/tools/memprobe.py` (laptop): 260 MB after model load, **359 MB** peak for a 42-day backfill plus the 15-minute job and a 56-day assessment, 0.5–0.6 s each. CI on Linux: the Docker image capped at 512 MB peaked at **286 MB** on a 57-day request (80,640 rows, 508 ms) and passed the smoke test; the runner's own Python process reached 560 MB because it also holds the test tooling and simulator. Backend: if `/health` fails, the job logs, skips, and marks elders "unavailable"; the website shows "Detector unavailable", never "normal".
+
+Originally: not requested. Ready-to-package pieces: `prep.py` (streaming preprocessing), `safety.py`, `models/gru.pt` plus `dl.py`, and `final_system.py`. A deployment must add a reload-and-reproduce check and an input contract (1-min HR, SpO₂, movement, quality, off-wrist flag, ts, received_at, plus the clinician-set SpO₂ scale).
 
 ### Step 16 — Monitoring and retraining plan
 - **Required fixes before any real use:**

@@ -31,8 +31,8 @@ The backend needs a **long-running Node process**: Socket.IO plus the 5–20 s b
 
 ## Detector service (optional, shadow mode)
 A small private Python service that runs the personal-baseline model ([ML_BASELINE.md](ML_BASELINE.md)). The backend works without it.
-- Source: `ml/` (Dockerfile at `ml/Dockerfile`, build context `ml/`). CI builds the image and checks `/healthz`.
-- **Render:** New → Web Service → Docker. Root directory `ml`, Dockerfile path `./Dockerfile`. Environment: `ML_SERVICE_TOKEN` (16+ characters). It needs about 350 MB at peak (measured on a 42-day assessment, ~4 s), so a 512 MB instance is tight: watch memory after the first runs. First request after sleep takes ~15 s; the backend timeout allows for it. Health check path `/healthz`.
+- Source: `ml/` (Dockerfile at `ml/Dockerfile`, build context `ml/`). CI builds the image, runs it inside 512 MB and passes `scripts/smoke_ml_service.sh` against it.
+- **Render:** use the `render.yaml` Blueprint at the repository root. Step-by-step setup, the secrets, the smoke test, measured memory and failure modes are in [ML_SERVICE_RUNBOOK.md](ML_SERVICE_RUNBOOK.md). Health check path `/health`.
 - **Google Cloud Run** also fits (scales to zero): `gcloud run deploy gca-detector --source ml --memory 1Gi --set-env-vars ML_SERVICE_TOKEN=...`.
 - On the **backend**, set `ML_SERVICE_URL=https://<detector-host>` and the same `ML_SERVICE_TOKEN`. The detector job starts on the next deploy. The service refuses every request without the token, but it is not designed to be public.
 - Nothing is sent to anyone: findings are stored (`ml_detections`) and shown to caregivers on the Monitoring page.
