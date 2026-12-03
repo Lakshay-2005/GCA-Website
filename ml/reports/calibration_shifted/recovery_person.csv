@@ -1,0 +1,8 @@
+parameter,n,bias,mae,spearman,criterion,pass
+hr_rest,40,1.378,1.381,0.992,mae <= 3.0,True
+hr_sleep_drop,40,3.625,3.625,0.942,mae <= 3.0,False
+spo2_rest,40,-0.026,0.377,0.95,mae <= 1.0,True
+bedtime_h,40,-0.483,0.483,0.987,mae <= 0.75,True
+wake_h,40,0.395,0.395,0.979,mae <= 0.75,True
+packet_loss,40,-0.003,0.003,0.986,mae <= 0.005,True
+hr_noise,40,0.126,0.245,0.923,spearman >= 0.6,True

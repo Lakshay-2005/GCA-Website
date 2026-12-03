@@ -229,6 +229,10 @@
  ],
  "figures": [
   {
+   "src": "/ml/15_shadow_replay.png",
+   "title": "Production replay on the fresh cohort (shadow log vs truth)"
+  },
+  {
    "src": "/ml/14_final_test.png",
    "title": "Final test vs. shifted population"
   },
@@ -345,5 +349,22 @@
     "reviewToday": false
    }
   ]
+ },
+ "replay": {
+  "people": 40,
+  "personDays": 1546.7,
+  "detected": "47/51",
+  "recall": 0.922,
+  "recallCi": [
+   0.833,
+   1.0
+  ],
+  "medianDelayH": 1.2,
+  "unconfirmedPerPersonDay": 1.76,
+  "precision": 0.154,
+  "personal": 0.019,
+  "safetyCaution": 1.298,
+  "safetyUrgent": 0.442,
+  "bandNotices": 0.344
  }
 }

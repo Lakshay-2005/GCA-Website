@@ -1,0 +1,33 @@
+{
+ "people": 40,
+ "personDays": 1546.7,
+ "events": 51,
+ "detected": 47,
+ "recall": 0.9215686274509803,
+ "findings": 3217,
+ "unconfirmed": 2722,
+ "unconfirmedPerPersonDay": 1.7599137931034485,
+ "precision": 0.1538700652782095,
+ "medianDelayH": 1.1833333333333333,
+ "byKind": {
+  "personal": {
+   "findings": 152,
+   "unconfirmedPerPersonDay": 0.01939655172413793,
+   "firstToCatch": 27
+  },
+  "safety": {
+   "findings": 3065,
+   "unconfirmedPerPersonDay": 1.7405172413793104,
+   "firstToCatch": 20
+  }
+ },
+ "sensorNoticesPerPersonDay": 0.34396551724137936,
+ "recallCi": [
+  0.833,
+  1.0
+ ],
+ "unconfirmedCi": [
+  1.1471,
+  2.4542
+ ]
+}

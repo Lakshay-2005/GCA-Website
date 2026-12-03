@@ -1,0 +1,52 @@
+{
+ "_note": "Fitted by generator/calibrate.py from band data only. Person-level physiology is reported as a distribution; the generator's own draws are not overwritten automatically. Review before use.",
+ "packet_loss_range": [
+  0.0229,
+  0.0528
+ ],
+ "outages_per_week": 2.08,
+ "stuck_per_day": 0.261,
+ "duplicate_packet_prob": 0.0246,
+ "_person_distributions": {
+  "hr_rest": {
+   "median": 71.5,
+   "p10": 59.6,
+   "p90": 82.0
+  },
+  "hr_sleep_drop": {
+   "median": 11.0,
+   "p10": 9.0,
+   "p90": 14.0
+  },
+  "spo2_rest": {
+   "median": 95.0,
+   "p10": 93.0,
+   "p90": 98.0
+  },
+  "bedtime_h": {
+   "median": 21.68,
+   "p10": 20.76,
+   "p90": 22.59
+  },
+  "wake_h": {
+   "median": 6.48,
+   "p10": 5.93,
+   "p90": 7.29
+  },
+  "hr_noise": {
+   "median": 3.15,
+   "p10": 2.1,
+   "p90": 4.19
+  },
+  "offwrist_share": {
+   "median": 0.04,
+   "p10": 0.03,
+   "p90": 0.06
+  },
+  "quality_p50": {
+   "median": 83.5,
+   "p10": 83.0,
+   "p90": 84.0
+  }
+ }
+}

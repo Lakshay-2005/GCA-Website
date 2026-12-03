@@ -1,0 +1,2 @@
+elder_id,type,channel,start,end,source,confirmed_by_role
+<elder uuid>,hypoxemia_sustained,spo2,2027-01-20 02:10,2027-01-20 03:40,reference oximeter + clinic visit,clinician

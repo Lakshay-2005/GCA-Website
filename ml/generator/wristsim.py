@@ -504,8 +504,16 @@ def main():
     ap.add_argument("--interval", type=int); ap.add_argument("--seed", type=int)
     ap.add_argument("--out", required=True)
     ap.add_argument("--prefix", default="")
+    ap.add_argument("--config-json", help="overrides, e.g. calibrate.py's suggested_config.json (keys starting with _ are ignored)")
     a = ap.parse_args()
     cfg = Config() if a.profile == "default" else shifted_config()
+    if a.config_json:
+        for k, v in json.loads(Path(a.config_json).read_text()).items():
+            if k.startswith("_"):
+                continue
+            if not hasattr(cfg, k):
+                raise SystemExit(f"unknown Config field in {a.config_json}: {k}")
+            setattr(cfg, k, tuple(v) if isinstance(v, list) else v)
     cfg.id_prefix = a.prefix
     for k, v in {"n_persons": a.n, "n_days": a.days, "interval_s": a.interval, "seed": a.seed}.items():
         if v is not None: setattr(cfg, k, v)
