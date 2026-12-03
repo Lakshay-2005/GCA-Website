@@ -39,6 +39,14 @@
 // driver; build with -D GCA_PULSE_SENSOR_NONE to report vitals as unavailable.
 #define POX_IR_LED_CURRENT MAX30100_LED_CURR_7_6MA
 
+// Readings are median-filtered; values outside these ranges are treated as "no reading".
+#define POX_HR_MIN 40
+#define POX_HR_MAX 180
+#define POX_SPO2_MIN 70
+#define POX_SPO2_MAX 100
+#define POX_MIN_SAMPLES 3        // plausible readings (1 per second) needed before a value is reported
+#define POX_STALE_MS 10000UL     // no plausible reading for this long -> unavailable (finger removed)
+
 // No valid pulse for this long is reported as "off wrist" (the MAX30100 has no proximity sensor).
 #define OFFWRIST_NO_PULSE_MS 60000UL
 

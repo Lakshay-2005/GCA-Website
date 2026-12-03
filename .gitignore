@@ -50,3 +50,7 @@ frontend/playwright-report/
 ml/data/
 __pycache__/
 *.pyc
+
+# Local design assets, never pushed
+/Brand Kit/
+/Objects (transparent PNG)/
