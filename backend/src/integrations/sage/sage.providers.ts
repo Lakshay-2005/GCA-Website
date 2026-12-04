@@ -74,7 +74,7 @@ export async function planTurn(history: ChatEntry[], context: Record<string, unk
     }),
   });
   if (!res.ok) {
-    const reason = await res.json().then((b: { error?: { status?: string; message?: string } }) => `${b.error?.status ?? ""} ${b.error?.message ?? ""}`.trim().slice(0, 200), () => "");
+    const reason = await (res.json() as Promise<{ error?: { status?: string; message?: string } }>).then(b => `${b.error?.status ?? ""} ${b.error?.message ?? ""}`.trim().slice(0, 200), () => "");
     logger.warn({ status: res.status, reason }, "Gemini request rejected");
     throw AppError.serviceUnavailable(`Conversation provider unavailable (${res.status}${reason ? `: ${reason}` : ""}). Please try later.`);
   }
