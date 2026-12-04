@@ -300,7 +300,7 @@ bool initImu() {
             && imuWrite(0x1A, IMU_DLPF_BITS);     // low-pass (MPU6050: accel + gyro; MPU6500: gyro)
   // The MPU6500 family has a separate accelerometer low-pass (ACCEL_CONFIG2). It smooths away sharp taps.
   if (ok && who != 0x68) ok = imuWrite(0x1D, IMU_DLPF_BITS);
-  Serial.printf("[imu] WHO_AM_I 0x%02X, init %s, range +-2g\n", who, ok ? "ok" : "FAILED");
+  Serial.printf("[imu] WHO_AM_I 0x%02X, init %s, range +-8g\n", who, ok ? "ok" : "FAILED");
   return ok;
 }
 
@@ -816,6 +816,7 @@ void loop() {
     int16_t ax, ay, az;
     if (readAccel(ax, ay, az)) {
       lastMagnitudeG = magnitudeG(ax, ay, az, IMU_LSB_PER_G);
+      if (lastMagnitudeG > 2.0f) Serial.printf("[imu] spike %.2f g (raw %d %d %d)\n", lastMagnitudeG, ax, ay, az);
       band.addMotion(lastMagnitudeG);
       if (detector.update(lastMagnitudeG, now)) {
         if (event.active) Serial.printf("[fall] new event while seq %lu still pending; superseding\n", (unsigned long)event.seq);
