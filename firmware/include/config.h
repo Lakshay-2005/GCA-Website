@@ -20,8 +20,8 @@
 #define IMU_I2C_ADDR 0x68
 // ±2 g full scale, exactly like the original prototype sketch. A tap along one axis tops out
 // near 2.24 g and stays under the 2.5 g threshold; a real shake or fall moving several axes does not.
-#define IMU_ACCEL_FS_BITS 0x00  // ACCEL_CONFIG[4:3] = 0 -> ±2 g (original sketch: taps clip below the threshold)
-#define IMU_LSB_PER_G 16384.0f
+#define IMU_ACCEL_FS_BITS 0x10  // ±8 g: at ±2 g a shake clipped at ~2.1 g (below 2.5) while a tap could reach 2.6 g
+#define IMU_LSB_PER_G 4096.0f
 #define IMU_SAMPLE_INTERVAL_MS 50  // the original loop sampled about every 50 ms
 // No extra low-pass (power-on default, as in the original sketch).
 #define IMU_DLPF_BITS 0x00
@@ -31,7 +31,7 @@
 #define FALL_MIN_REARM_MS 3000    // same impact for at least this long
 #define FALL_SETTLE_BAND_G 0.35f  // "at rest" = 1 g ± this
 #define FALL_SETTLE_MS 1500       // must be at rest this long before re-arming
-#define FALL_MIN_ABOVE_MS 100     // 2 samples in a row above the threshold: a tap or one garbled read is a single spike
+#define FALL_MIN_ABOVE_MS 150     // ~3 samples above the threshold within ~1 s (a shake); a tap is one spike
 
 // ── Pulse oximeter ───────────────────────────────────────────────────────
 // MAX30100 is supported via oxullo/MAX30100lib. A MAX30102 needs a different

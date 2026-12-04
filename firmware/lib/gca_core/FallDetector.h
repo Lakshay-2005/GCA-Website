@@ -8,7 +8,7 @@ namespace gca {
  *
  * Behaviour (edge-triggered, self-re-arming):
  *  - ARMED: |a| above `thresholdG` adds sample time to a leaky accumulator; time below drains
- *    it at half speed. A NEW event is reported once the accumulator reaches `minAboveMs`, so a
+ *    it at 1/8 speed. A NEW event is reported once the accumulator reaches `minAboveMs`, so a
  *    single sharp tap (one short spike) is ignored while a real shake or impact is not.
  *  - TRIGGERED: further spikes belong to the same impact and are ignored.
  *  - Re-arms only after BOTH `minRearmMs` have passed since the trigger AND
@@ -44,7 +44,9 @@ class FallDetector {
       if (magnitudeG > cfg_.thresholdG) {
         aboveMs_ += dt;
       } else {
-        aboveMs_ = aboveMs_ > dt / 2 ? aboveMs_ - dt / 2 : 0;
+        // Drain slowly: a shake swings above and below the threshold, so its peaks must add up
+        // over ~1 s. A tap is one isolated spike and never reaches minAboveMs.
+        aboveMs_ = aboveMs_ > dt / 8 ? aboveMs_ - dt / 8 : 0;
       }
       if (magnitudeG > cfg_.thresholdG && aboveMs_ >= cfg_.minAboveMs) {
         triggered_ = true;
