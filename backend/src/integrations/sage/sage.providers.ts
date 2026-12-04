@@ -46,7 +46,11 @@ async function gemini(init: RequestInit): Promise<Response> {
       if (settled || started >= models.length) return;
       const model = models[started++]!; const controller = new AbortController(); controllers.push(controller); running++;
       const timeout = setTimeout(() => controller.abort(), 15000);
-      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { ...init, signal: controller.signal })
+      const url = sageConfig.GEMINI_PROXY_URL
+        ? `${sageConfig.GEMINI_PROXY_URL}?model=${model}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const headers = sageConfig.GEMINI_PROXY_URL ? { ...(init.headers as Record<string, string>), "x-proxy-secret": sageConfig.GEMINI_PROXY_SECRET } : init.headers;
+      fetch(url, { ...init, headers, signal: controller.signal })
         .then(res => {
           if (res.ok) return finish(res, controller);
           lastBad = res;
