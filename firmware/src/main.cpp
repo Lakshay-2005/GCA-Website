@@ -207,19 +207,23 @@ void i2cRecover() {
     delay(2);
   }
   if (digitalRead(PIN_I2C_SDA) == LOW) {
-    Serial.printf("[i2c] lines: SDA=%d SCL=%d\n", digitalRead(PIN_I2C_SDA), digitalRead(PIN_I2C_SCL));
-    // A slave reset mid-byte is holding SDA: clock it out (max 9 pulses), then send a STOP.
+    // A sensor stuck mid-byte is holding SDA. On this board one needed far more than the textbook
+    // 9 clocks (tested: ~60 clocks over a few rounds), so keep clocking in rounds, with a STOP after
+    // each, until SDA is released (max ~100 ms).
     Serial.println(F("[i2c] SDA held low - recovering bus"));
-    for (int i = 0; i < 9 && digitalRead(PIN_I2C_SDA) == LOW; ++i) {
-      lineLow(PIN_I2C_SCL);
-      delayMicroseconds(5);
-      lineRelease(PIN_I2C_SCL);
-      delayMicroseconds(5);
+    for (int round = 0; round < 20 && digitalRead(PIN_I2C_SDA) == LOW; ++round) {
+      for (int i = 0; i < 16 && digitalRead(PIN_I2C_SDA) == LOW; ++i) {
+        lineLow(PIN_I2C_SCL);
+        delayMicroseconds(10);
+        lineRelease(PIN_I2C_SCL);
+        delayMicroseconds(10);
+      }
+      lineLow(PIN_I2C_SDA);
+      delayMicroseconds(10);
+      lineRelease(PIN_I2C_SDA);  // SDA rises while SCL is high = STOP
+      delay(5);
     }
-    lineLow(PIN_I2C_SDA);
-    delayMicroseconds(5);
-    lineRelease(PIN_I2C_SDA);  // SDA rises while SCL is high = STOP
-    delayMicroseconds(5);
+    Serial.printf("[i2c] after recovery: SDA=%d SCL=%d\n", digitalRead(PIN_I2C_SDA), digitalRead(PIN_I2C_SCL));
   }
   // REQUIRED: the core I2C driver pulls a line low by enabling its output (GPES) and assumes the
   // output latch is already 0. If a latch is left HIGH, SCL/SDA can never go low, every address
@@ -796,7 +800,7 @@ void loop() {
 
 #ifndef GCA_PULSE_SENSOR_NONE
   static uint32_t lastPoxUpdateMs = 0;
-  if (poxOk && now - lastPoxUpdateMs >= 10) {  // FIFO holds 160 ms; polling every loop flooded the I2C bus
+  if (poxOk && now - lastPoxUpdateMs >= 10) {  // the MAX30100 locks the bus under heavy polling; 10 ms keeps fall detection solid
     lastPoxUpdateMs = now;
     pox.update();
   }
@@ -861,9 +865,14 @@ void loop() {
 
   if (now - lastStatusMs >= STATUS_PRINT_INTERVAL_MS) {
     lastStatusMs = now;
-    Serial.printf("[status] wifi %s rssi %d | gsm %s sig %d | hr %.0f spo2 %.0f | |a| %.2fg | event %s\n", WiFi.status() == WL_CONNECTED ? "up" : "down",
+    Serial.printf("[status] wifi %s rssi %d | gsm %s sig %d | hr %.0f spo2 %.0f (raw %.0f/%d) | |a| %.2fg | event %s\n", WiFi.status() == WL_CONNECTED ? "up" : "down",
                   WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0,
                   simNet == SIMNET_REGISTERED ? "ok" : simNet == SIMNET_SEARCHING ? "NO-NETWORK" : "?", simCsq, currentHeartRate(), currentSpo2(),
+#ifndef GCA_PULSE_SENSOR_NONE
+                  poxOk ? pox.getHeartRate() : -1.0f, poxOk ? (int)pox.getSpO2() : -1,
+#else
+                  -1.0f, -1,
+#endif
                   lastMagnitudeG, event.active ? "pending" : "none");
   }
   yield();
