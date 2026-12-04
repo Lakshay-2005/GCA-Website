@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AppError } from "../../errors/AppError";
+import { logger } from "../../utils/logger";
 import { sageConfig } from "./sage.config";
 import { SAGE_SYSTEM_PROMPT } from "./sage.prompt";
 
@@ -72,7 +73,11 @@ export async function planTurn(history: ChatEntry[], context: Record<string, unk
       generationConfig: { temperature: 0.3, maxOutputTokens: 1400, thinkingConfig: { thinkingLevel: "minimal" }, responseMimeType: "application/json", responseJsonSchema: responseSchema },
     }),
   });
-  if (!res.ok) throw AppError.serviceUnavailable(`Conversation provider unavailable (${res.status}). Please try later.`);
+  if (!res.ok) {
+    const reason = await res.json().then((b: { error?: { status?: string; message?: string } }) => `${b.error?.status ?? ""} ${b.error?.message ?? ""}`.trim().slice(0, 200), () => "");
+    logger.warn({ status: res.status, reason }, "Gemini request rejected");
+    throw AppError.serviceUnavailable(`Conversation provider unavailable (${res.status}${reason ? `: ${reason}` : ""}). Please try later.`);
+  }
   const body = await res.json() as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = body.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text ?? "").join("") ?? "";
   try { return planSchema.parse(JSON.parse(text)); }
