@@ -31,7 +31,7 @@
 #define FALL_MIN_REARM_MS 3000    // same impact for at least this long
 #define FALL_SETTLE_BAND_G 0.35f  // "at rest" = 1 g ± this
 #define FALL_SETTLE_MS 1500       // must be at rest this long before re-arming
-#define FALL_MIN_ABOVE_MS 0       // one sample above the threshold is a fall (original behaviour)
+#define FALL_MIN_ABOVE_MS 100     // 2 samples in a row above the threshold: a tap or one garbled read is a single spike
 
 // ── Pulse oximeter ───────────────────────────────────────────────────────
 // MAX30100 is supported via oxullo/MAX30100lib. A MAX30102 needs a different
