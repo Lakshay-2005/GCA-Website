@@ -18,10 +18,9 @@
 
 // ── IMU (MPU6500; MPU6050 also accepted) ─────────────────────────────────
 #define IMU_I2C_ADDR 0x68
-// ±2 g full scale, exactly like the original prototype sketch (the behaviour in the demo video).
-// Each axis saturates at 2 g, so a sharp tap along one axis tops out near sqrt(2^2 + 1^2) = 2.24 g
-// and never reaches the 2.5 g threshold, while a real shake or fall moving several axes does.
-#define IMU_ACCEL_FS_BITS 0x00  // ACCEL_CONFIG[4:3] = 0 -> ±2 g
+// ±2 g full scale, exactly like the original prototype sketch. A tap along one axis tops out
+// near 2.24 g and stays under the 2.5 g threshold; a real shake or fall moving several axes does not.
+#define IMU_ACCEL_FS_BITS 0x00  // ACCEL_CONFIG[4:3] = 0 -> ±2 g (original sketch: taps clip below the threshold)
 #define IMU_LSB_PER_G 16384.0f
 #define IMU_SAMPLE_INTERVAL_MS 50  // the original loop sampled about every 50 ms
 // No extra low-pass (power-on default, as in the original sketch).

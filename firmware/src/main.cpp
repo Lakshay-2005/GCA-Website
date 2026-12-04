@@ -74,6 +74,7 @@ bool imuOk = false;
 bool poxOk = false;
 uint32_t lastImuSampleMs = 0;
 uint32_t lastImuInitAttemptMs = 0;
+uint32_t lastPoxInitAttemptMs = 0;
 float lastMagnitudeG = 0;
 
 uint32_t lastUploadMs = 0;
@@ -197,6 +198,16 @@ void i2cRecover() {
   lineRelease(PIN_I2C_SCL);
   delayMicroseconds(10);
   if (digitalRead(PIN_I2C_SDA) == LOW) {
+    // SDA can sit low after a reset with only the weak internal pull-up to lift it. Briefly drive it
+    // HIGH (what the hardware-check sketch does, which reliably frees the bus), then release.
+    pinMode(PIN_I2C_SDA, OUTPUT);
+    digitalWrite(PIN_I2C_SDA, HIGH);
+    delayMicroseconds(200);
+    lineRelease(PIN_I2C_SDA);
+    delay(2);
+  }
+  if (digitalRead(PIN_I2C_SDA) == LOW) {
+    Serial.printf("[i2c] lines: SDA=%d SCL=%d\n", digitalRead(PIN_I2C_SDA), digitalRead(PIN_I2C_SCL));
     // A slave reset mid-byte is holding SDA: clock it out (max 9 pulses), then send a STOP.
     Serial.println(F("[i2c] SDA held low - recovering bus"));
     for (int i = 0; i < 9 && digitalRead(PIN_I2C_SDA) == LOW; ++i) {
@@ -217,7 +228,23 @@ void i2cRecover() {
   digitalWrite(PIN_I2C_SCL, LOW);
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   Wire.setClock(100000);
+  Wire.setClockStretchLimit(2000);  // Wi-Fi interrupts can stretch a transfer; don't abort it early
   delay(5);
+}
+
+bool initImu();
+void slowI2c() {
+  Wire.setClock(100000);
+  Wire.setClockStretchLimit(2000);
+}
+// Recover the bus and re-init the IMU, retrying a few times (one attempt was not always enough).
+bool recoverImu() {
+  for (int i = 0; i < 5; ++i) {
+    i2cRecover();
+    delay(10 + 20 * i);
+    if (initImu()) return true;
+  }
+  return false;
 }
 
 void i2cScan() {
@@ -244,7 +271,7 @@ bool imuWrite(uint8_t reg, uint8_t value) {
 int imuRead(uint8_t reg, uint8_t* buf, uint8_t len) {
   Wire.beginTransmission(imuAddr);
   Wire.write(reg);
-  if (Wire.endTransmission(false) != 0) return -1;
+  if (Wire.endTransmission() != 0) return -1;  // STOP, not repeated start: the MAX30100 on the bus misreads it
   if (Wire.requestFrom((int)imuAddr, (int)len) != len) return -1;
   for (uint8_t i = 0; i < len; ++i) buf[i] = Wire.read();
   return len;
@@ -732,19 +759,20 @@ void setup() {
 
   loadSeq();
   loadCfg();
+  i2cRecover();
+  i2cScan();
+  imuOk = initImu();
+  lastImuInitAttemptMs = millis();
   simHealthCheck();
   applySmsPolicy();
   Serial.printf("[gca] last event seq %lu, caregiver SMS %s, trusted-contact SMS %s\n", (unsigned long)lastSeq,
                 smsPolicy.caregiverConfigured ? "on" : "OFF", smsPolicy.contactConfigured ? "on" : "OFF");
 
-  i2cRecover();
-  i2cScan();
-  imuOk = initImu();
-  lastImuInitAttemptMs = millis();
   if (!imuOk) Serial.println(F("[imu] FALL DETECTION UNAVAILABLE - will retry every 30 s"));
 
 #ifndef GCA_PULSE_SENSOR_NONE
   poxOk = pox.begin();
+  slowI2c();  // the MAX30100 library forces 400 kHz, which this wiring cannot carry reliably
   if (poxOk) pox.setIRLedCurrent(POX_IR_LED_CURRENT);
   Serial.println(poxOk ? F("[pox] MAX30100 ok") : F("[pox] MAX30100 not found - vitals unavailable"));
 #else
@@ -767,7 +795,11 @@ void loop() {
   const uint32_t now = millis();
 
 #ifndef GCA_PULSE_SENSOR_NONE
-  if (poxOk) pox.update();
+  static uint32_t lastPoxUpdateMs = 0;
+  if (poxOk && now - lastPoxUpdateMs >= 10) {  // FIFO holds 160 ms; polling every loop flooded the I2C bus
+    lastPoxUpdateMs = now;
+    pox.update();
+  }
 #endif
   sampleVitals(now);
   {
@@ -788,20 +820,30 @@ void loop() {
     } else {
       // An aborted transfer (e.g. Wi-Fi interrupt timing) can leave a slave holding SDA. Recover
       // at once rather than leaving fall detection off until the 30 s retry.
-      i2cRecover();
-      imuOk = initImu();
-      lastImuInitAttemptMs = now;
-      Serial.println(imuOk ? F("[imu] read glitch - bus recovered, fall detection running")
-                           : F("[imu] read failed - fall detection unavailable, retrying every 30 s"));
+      // One glitch is not a failure: read again before touching the bus.
+      if (readAccel(ax, ay, az)) {
+        lastMagnitudeG = magnitudeG(ax, ay, az, IMU_LSB_PER_G);
+      } else {
+        imuOk = recoverImu();
+        lastImuInitAttemptMs = now;
+        if (!imuOk) lastMagnitudeG = 0;
+        Serial.println(imuOk ? F("[imu] read glitch - bus recovered, fall detection running")
+                             : F("[imu] read failed - fall detection unavailable, retrying every 2 s"));
+      }
     }
-  } else if ((!imuOk || !poxOk) && now - lastImuInitAttemptMs >= 30000UL) {
+  } else if (!imuOk && now - lastImuInitAttemptMs >= 2000UL) {
+    // Fall detection is the core feature: retry the IMU every 2 s, not 30 s.
     lastImuInitAttemptMs = now;
+    imuOk = recoverImu();
+    Serial.println(imuOk ? F("[imu] recovered - fall detection running") : F("[imu] still not responding"));
+  } else if (!poxOk && now - lastPoxInitAttemptMs >= 30000UL) {
+    lastPoxInitAttemptMs = now;
     i2cRecover();
     i2cScan();
-    if (!imuOk) imuOk = initImu();
 #ifndef GCA_PULSE_SENSOR_NONE
     if (!poxOk) {
       poxOk = pox.begin();
+      slowI2c();  // the MAX30100 library forces 400 kHz, which this wiring cannot carry reliably
       if (poxOk) pox.setIRLedCurrent(POX_IR_LED_CURRENT);
       Serial.println(poxOk ? F("[pox] MAX30100 ok (recovered)") : F("[pox] MAX30100 still not found"));
     }
